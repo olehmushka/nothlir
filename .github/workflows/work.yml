@@ -1,0 +1,22 @@
+name: work
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tools/work/go.mod
+          cache: false
+      - run: go -C tools/work vet ./...
+      - run: go -C tools/work test ./...
+      - run: go -C tools/work run . check

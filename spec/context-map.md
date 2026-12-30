@@ -114,3 +114,17 @@ Everything that a user can do in a browser on a computer also works in a browser
 the screen, and only the tree view needs to be moved sideways. An application for phones comes much later.
 
 - Given a phone with a screen 360 pixels wide, when a relative opens a person, then they can read and use the whole page without moving it sideways.
+
+### MAP-011: The interface works in the language of the user
+
+The first languages are English, Ukrainian and Hebrew. The first visit uses the language of the browser if it is one of these, and
+English if not. The user can change the language at any time, and the browser remembers it.
+
+- Given a browser set to Ukrainian, when the user opens Nothlir for the first time, then the page is in Ukrainian.
+- Given a user who changed the language to Hebrew, when they open the page again, then it is in Hebrew.
+
+### MAP-012: The page follows the direction of the language
+
+In Hebrew, the whole page goes from right to left. A name in another language keeps its own direction inside the page.
+
+- Given the interface in Hebrew, when the page shows the name "Olena Koval", then the letters of the name go from left to right.

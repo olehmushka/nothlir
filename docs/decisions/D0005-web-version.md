@@ -25,4 +25,4 @@ shows data and sends commands, but does not decide what the rules allow.
 
 - The offline desktop application must reuse the Go code or repeat the rules in Rust. This is decided before M06.
 - Tests of the rules should keep their examples as data where possible, so that a second implementation can run them too.
-- Still open: the database and the TypeScript framework. Both are decided in E001.
+- The database is decided in [D0006](D0006-database.md), and the TypeScript framework in [D0007](D0007-web-framework.md).

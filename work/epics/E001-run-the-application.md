@@ -22,9 +22,6 @@ and the size of the data are hard to add later, so they are proved here.
 
 ## Requirements
 
-None. This epic has no behaviour of its own.
+- Languages: MAP-011, MAP-012
 
-## Before it starts
-
-- Decide the database and the TypeScript framework, each in a decision record. The rest is in
-  [D0005](../../docs/decisions/D0005-web-version.md).
+The first page also follows MAP-010, which is planned in M05, and the storage test uses MAP-007, which is planned in E005.

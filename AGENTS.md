@@ -1,8 +1,8 @@
 # Instructions for agents
 
-Nothlir is a genealogy application. The client is Qt with Rust, and the backend is Go. Desktop Linux
-comes first, then Windows. The full process is in [docs/process.md](docs/process.md); read it when you
-write specs, plan work or are unsure which path a change takes.
+Nothlir is a genealogy application. The web version comes first, then the desktop version for Linux, then for
+Windows. The backend is Go, and the desktop client is Qt with Rust. The full process is in
+[docs/process.md](docs/process.md). Read it when you write specs, plan work or are unsure which path a change takes.
 
 ## Do a task
 
@@ -29,7 +29,8 @@ change a requirement or an acceptance criterion to match your code.
 - Never hard-code text that a user sees. It goes through translation, and layouts must work right to left.
 - Never commit data about real people, in fixtures, examples or screenshots. Invent it. This repository is public.
 - Never skip, weaken or delete a test to make a change pass.
-- Write documents and code in English, in short plain sentences.
+- Write documents, code comments and pull requests in simplified English: common words, short sentences, one idea in
+  each. Use a term from the glossary when there is one.
 
 ## Keep this file short
 

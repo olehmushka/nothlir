@@ -27,6 +27,14 @@ it is used.
 | New or changed behaviour | Requirement, then task, then code |
 | A choice that is costly to reverse, such as a storage engine or file format | A decision record first |
 
+## Language
+
+Specs, code and other documents are in simplified English:
+
+- Use common words and short sentences, with one idea in each sentence.
+- Use one word for one thing. `spec/glossary.md` gives each domain term in English, Ukrainian and Hebrew.
+- Explain a technical word the first time, or link to its explanation.
+
 ## Spec
 
 The spec says what the product does and what its words mean. It does not say how the code does it. The
@@ -48,7 +56,8 @@ The format is in [work/README.md](../work/README.md).
 
 ### A task is the right size when
 
-- The owner can review the pull request in about 15 minutes. About 400 changed lines, without generated files, is a sign to split.
+- The owner needs 15 minutes at most to review the pull request. Smaller is better: a small task is easier to
+  review, and an agent reads less to do it. Over 200 changed lines, without generated files, is a sign to split.
 - It changes one thing, and `main` works after it is merged.
 - An agent with no memory of the project can do it from the output of the `context` command.
 - Its acceptance criteria can be proved by a test or a command.

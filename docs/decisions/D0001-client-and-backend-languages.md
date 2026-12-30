@@ -6,8 +6,8 @@ status: accepted
 
 ## Context
 
-The first platform is desktop Linux, then Windows, with mobile later. The client works offline on heavily
-related data. Robustness and performance matter more than one shared UI for every platform.
+The web version comes first, then desktop for Linux, then for Windows, with mobile later. Only the desktop
+client works offline, on heavily related data. It syncs later. Robustness and performance matter more than one shared UI for every platform.
 
 ## Decision
 
@@ -18,4 +18,5 @@ one repository.
 
 - Agents and people need toolchains for Qt, Rust and Go.
 - Mobile clients may be separate applications.
-- Still open: the bridge between Qt and Rust, the mobile UI, and the storage engines.
+- Still open: how to build the web client, the bridge between Qt and Rust, the mobile UI, and the storage
+  engines.

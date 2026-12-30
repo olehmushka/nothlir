@@ -1,6 +1,6 @@
 # Work
 
-Milestones, epics and tasks, one Markdown file each. These folders are empty until the spec is ready.
+Milestones, epics and tasks, one Markdown file each. The milestones are numbered in the order we plan to build them.
 
 | Kind | File | Template |
 | :-- | :-- | :-- |
@@ -28,3 +28,8 @@ gives the second. This avoids merge conflicts and stale boards.
 
 Files stay in place when they are done. If two branches take the same new ID, `check` fails, and the later branch
 takes the next free one.
+
+## From requirements to work
+
+Each requirement is planned in one place, under "Requirements" in a milestone. When the milestone is next, we write its epics
+and move the requirements into them. So a milestone without epics is only a direction, and is easy to change.

@@ -1,7 +1,8 @@
 # Instructions for agents
 
 Nothlir is a genealogy application. The web version comes first, then the desktop version for Linux, then for
-Windows. The backend is Go, and the desktop client is Qt with Rust. The full process is in
+Windows. The backend is Go and holds the domain rules. The web client is TypeScript, and the desktop client is Qt with
+Rust. The full process is in
 [docs/process.md](docs/process.md). Read it when you write specs, plan work or are unsure which path a change takes.
 
 ## Do a task

@@ -18,5 +18,6 @@ one repository.
 
 - Agents and people need toolchains for Qt, Rust and Go.
 - Mobile clients may be separate applications.
-- Still open: how to build the web client, the bridge between Qt and Rust, the mobile UI, and the storage
+- The web client is decided in [D0005](D0005-web-version.md).
+- Still open: the bridge between Qt and Rust, the mobile UI, and the storage
   engines.

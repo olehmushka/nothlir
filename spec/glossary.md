@@ -45,3 +45,9 @@ One word for one thing, in the three languages we translate first. The definitio
 | Tree view | Вигляд дерева | תצוגת אילן | |
 | Ancestor | Предок | אב קדמון | |
 | Descendant | Нащадок | צאצא | |
+| Member | Учасник | חבר | User |
+| Owner | Власник | בעלים | Admin |
+| Viewer | Глядач | צופה | Guest |
+| Invitation | Запрошення | הזמנה | |
+| Search | Пошук | חיפוש | |
+| Filter | Фільтр | מסנן | |

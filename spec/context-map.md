@@ -100,3 +100,9 @@ server. No action, except import, export and rebuilding, reads the whole tree.
 ### MAP-008: GEDCOM words stay in Exchange
 
 Exchange translates between GEDCOM and our concepts. The other contexts do not know that GEDCOM exists.
+
+### MAP-009: A change never silently replaces a newer change
+
+This can happen even with one user and two open windows.
+
+- Given a person open in two windows, when both change the same claim, then the second save is refused and shows the newer value.

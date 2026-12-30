@@ -47,7 +47,7 @@ the [context map](../context-map.md).
 
 ### GEN-001: A new claim is open
 
-It becomes accepted or rejected only when the user decides. A claim without a conflict can stay open for ever.
+It becomes accepted or rejected only when the user decides, or when an import says so (EXC-006, EXC-013). A claim without a conflict can stay open for ever.
 
 ### GEN-002: Accepting a claim rejects only the claims that disagree with it
 

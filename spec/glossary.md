@@ -51,3 +51,6 @@ One word for one thing, in the three languages we translate first. The definitio
 | Invitation | Запрошення | הזמנה | |
 | Search | Пошук | חיפוש | |
 | Filter | Фільтр | מסנן | |
+| Import | Імпорт | ייבוא | |
+| Export | Експорт | ייצוא | |
+| Report | Звіт | דוח | |

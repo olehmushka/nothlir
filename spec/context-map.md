@@ -49,6 +49,7 @@ There are three ways to work together:
 | Genealogy, Sources, Places | Search, Kinship | Event | Something was added, changed, merged or deleted |
 | Sources | Genealogy | Event | The reliability of a citation changed, so the shown claim may change |
 | Places | Genealogy | Event | A place moved or was merged, so a conflict may appear or disappear |
+| Exchange | Trees | Command | Create the tree for an import |
 | Exchange | Genealogy, Sources, Places | Command | Save what an import found |
 | Exchange | Genealogy, Sources, Places | Ask | Read a tree for export |
 

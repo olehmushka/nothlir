@@ -39,3 +39,9 @@ One word for one thing, in the three languages we translate first. The definitio
 | Reliability | Надійність | מהימנות | Quality |
 | Archive reference | Архівний шифр | סימול ארכיוני | |
 | Part of | Входить до | חלק מ- | |
+| Kinship | Спорідненість | קרבת משפחה | |
+| Relation | Родинний зв'язок | קשר משפחתי | |
+| Generation | Покоління | דור | |
+| Tree view | Вигляд дерева | תצוגת אילן | |
+| Ancestor | Предок | אב קדמון | |
+| Descendant | Нащадок | צאצא | |

@@ -1,13 +1,13 @@
 # Spec
 
-What Nothlir must do, and what its words mean. This folder is empty until the domain work starts.
+What Nothlir must do, and what its words mean. The context map and the contexts are not written yet.
 
 ## Layout
 
 | Path | What it holds |
 | :-- | :-- |
 | `ontology.md` | The concepts of the domain, the links between them, and rules that hold everywhere |
-| `glossary.md` | Each term in English, Ukrainian and Hebrew, with one definition |
+| `glossary.md` | Each term in English, Ukrainian and Hebrew. The definitions are in the ontology |
 | `context-map.md` | The bounded contexts and how they depend on each other |
 | `contexts/<name>.md` | One bounded context: its model, requirements and events |
 

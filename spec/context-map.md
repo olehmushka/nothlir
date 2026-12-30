@@ -107,3 +107,10 @@ Exchange translates between GEDCOM and our concepts. The other contexts do not k
 This can happen even with one user and two open windows.
 
 - Given a person open in two windows, when both change the same claim, then the second save is refused and shows the newer value.
+
+### MAP-010: The web version works on a phone
+
+Everything that a user can do in a browser on a computer also works in a browser on a phone, by touch. Pages fit the width of
+the screen, and only the tree view needs to be moved sideways. An application for phones comes much later.
+
+- Given a phone with a screen 360 pixels wide, when a relative opens a person, then they can read and use the whole page without moving it sideways.

@@ -36,3 +36,6 @@ One word for one thing, in the three languages we translate first. The definitio
 | Duplicate | Дублікат | כפילות | |
 | Merge | Об'єднання | מיזוג | |
 | Warning | Попередження | אזהרה | Error |
+| Reliability | Надійність | מהימנות | Quality |
+| Archive reference | Архівний шифр | סימול ארכיוני | |
+| Part of | Входить до | חלק מ- | |

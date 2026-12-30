@@ -167,6 +167,7 @@ This holds for every kind of union and parentage.
 
 One name has one or more forms. Each form has a language, a script, the full text and optional parts: given name,
 patronymic, surname, prefix, suffix. One form is marked as the original. Several forms can be shown together.
+When a language has no form, the original is shown.
 
 - Given the name "Олена Коваль", when the form "Olena Koval" is added, then it is still one name with two forms.
 
@@ -178,7 +179,7 @@ Surnames change with sex, marriage and language. The application may suggest one
 
 A date may be exact, only a month or a year, about, before, after, between, or a period. It keeps the original words
 and its calendar: Gregorian, Julian, Hebrew or French Republican. Another calendar may be shown next to it, but never
-replaces it.
+replaces it. Dates of every form, also before year 1 (BCE), can be sorted and compared.
 
 - Given the Julian date 1 March 1900, then it is stored as Julian, and agrees with the Gregorian date 14 March 1900.
 

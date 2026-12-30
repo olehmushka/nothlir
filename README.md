@@ -1,7 +1,7 @@
 # Nothlir
 
-A desktop-first application for genealogy: people, their relations and generations. Other kinds of
-organizations of people come later.
+An open source application for genealogy: people, their relations and generations. The web version comes
+first, then the desktop version. Other kinds of organizations of people come later.
 
 ## Where things are
 

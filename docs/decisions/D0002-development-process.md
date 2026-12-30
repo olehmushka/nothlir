@@ -1,7 +1,7 @@
 ---
 id: D0002
 title: Spec-driven development with plain files in the repository
-status: proposed
+status: accepted
 ---
 
 ## Context
@@ -22,12 +22,9 @@ Two studies shaped the details:
 - `AGENTS.md` is the only instructions file, and it stays short.
 - Requirements have stable IDs. Tasks and tests refer to them.
 - A small Go tool checks the links and prints the context for a task.
-
-These points are defaults that the owner has not confirmed yet:
-
 - The owner approves every spec and every pull request.
-- One task is one pull request that takes about 15 minutes to review.
-- Specs and code are in English, with a glossary in English, Ukrainian and Hebrew.
+- One task is one pull request that takes 15 minutes at most to review.
+- Specs and code are in simplified English, with a glossary in English, Ukrainian and Hebrew.
 
 ## Alternatives
 

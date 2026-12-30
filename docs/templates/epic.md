@@ -13,4 +13,12 @@ status: todo
 
 - [ ] <Something the owner can try or a command can prove>
 
+## Requirements
+
+- <Topic: requirement IDs>
+
+## Before it starts
+
+- <A decision or spec that is still missing. Leave this out if there is none>
+
 ## Not included

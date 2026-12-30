@@ -197,11 +197,11 @@ Names and "part of" links have a language or a period. An event shows the place 
 
 The languages of the interface do not limit names, places, or text copied from sources.
 
+### ONT-046: Media can be only a link to a file
+
+The first version imports links to photos and scans, and keeps them for export. Uploading files comes later.
+
 ## Room for organizations
 
 Military units and other organizations come later, as new things. People will join them through a new kind of claim with a role and a
 period. Until then, military service is an attribute with text. Nothing above should need to change.
-
-## Open questions
-
-- Are photos and scans in the first version? Proposal: import and keep links to files, and add upload later.

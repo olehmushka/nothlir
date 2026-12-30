@@ -1,6 +1,6 @@
 # Spec
 
-What Nothlir must do, and what its words mean. The context map and the contexts are not written yet.
+What Nothlir must do, and what its words mean. The contexts are not written yet.
 
 ## Layout
 

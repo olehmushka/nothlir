@@ -1,7 +1,7 @@
 ---
 id: D0003
 title: The ontology is a written model, with RDF export only if needed
-status: proposed
+status: accepted
 ---
 
 ## Context

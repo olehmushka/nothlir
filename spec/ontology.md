@@ -90,13 +90,13 @@ Two dates agree when they share at least one day. Two locations agree when one i
 
 ### ONT-004: The user resolves a conflict, and can change it later
 
-The user accepts one claim and may write why. The other claims become rejected, but stay visible. New evidence that
+The user accepts one claim and may write why. The claims that disagree with it become rejected, but stay visible. New evidence that
 disagrees opens the conflict again.
 
 ### ONT-005: An open conflict still shows one value
 
-The value with the most reliable citation is shown, or the claim recorded first when they are equal. It is marked as
-disputed.
+An accepted claim stays shown when new evidence disagrees with it. If no claim is accepted, the one with the most reliable
+citation is shown, or the one recorded first when they are equal. The value is marked as disputed.
 
 ### ONT-006: Unlikely facts are warnings
 

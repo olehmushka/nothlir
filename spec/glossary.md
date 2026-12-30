@@ -32,3 +32,7 @@ One word for one thing, in the three languages we translate first. The definitio
 | Accepted | Прийняте | התקבלה | Preferred |
 | Rejected | Відхилене | נדחתה | Deleted |
 | Disputed | Спірне | שנוי במחלוקת | |
+| Main name | Основне ім'я | שם ראשי | |
+| Duplicate | Дублікат | כפילות | |
+| Merge | Об'єднання | מיזוג | |
+| Warning | Попередження | אזהרה | Error |

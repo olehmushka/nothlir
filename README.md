@@ -25,3 +25,8 @@ go -C tools/work run . context T0001   # everything needed to do one task
 go -C tools/work run . board           # progress by milestone and epic
 go -C tools/work run . check           # the check CI runs
 ```
+
+## Licence
+
+Nothlir is free software under the GNU Affero General Public License, version 3 or any later version
+(`AGPL-3.0-or-later`). The full text is in [LICENSE](LICENSE).

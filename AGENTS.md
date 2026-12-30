@@ -28,6 +28,7 @@ change a requirement or an acceptance criterion to match your code.
 - Put the requirement ID in the name or a comment of the test that proves it, such as `GEN-001`.
 - Never hard-code text that a user sees. It goes through translation, and layouts must work right to left.
 - Never commit data about real people, in fixtures, examples or screenshots. Invent it. This repository is public.
+- Before you add a dependency, check that its licence fits [D0004](docs/decisions/D0004-licence.md).
 - Never skip, weaken or delete a test to make a change pass.
 - Write documents, code comments and pull requests in simplified English: common words, short sentences, one idea in
   each. Use a term from the glossary when there is one.

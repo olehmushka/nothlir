@@ -46,8 +46,6 @@ func (c *WebClient) Close() error {
 func (c *WebClient) register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /", c.page)
 	mux.HandleFunc("GET /assets/", c.asset)
-	// Without this, an unknown address of the API would return the page.
-	mux.HandleFunc("GET /api/", http.NotFound)
 }
 
 // asset gives a file whose name changes when its content changes.

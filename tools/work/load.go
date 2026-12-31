@@ -44,6 +44,7 @@ type repository struct {
 	tasks        map[string]*item
 	decisions    map[string]*item
 	requirements map[string]*requirement
+	specs        map[string]string // path of a spec file to its text
 	prefixes     map[string]string // requirement prefix to the file that owns it
 	problems     []string          // found while loading
 }
@@ -53,7 +54,7 @@ func (r *repository) problem(format string, args ...any) {
 }
 
 func load(root string) (*repository, error) {
-	r := &repository{root: root, requirements: map[string]*requirement{}, prefixes: map[string]string{}}
+	r := &repository{root: root, requirements: map[string]*requirement{}, specs: map[string]string{}, prefixes: map[string]string{}}
 	for _, kind := range []struct {
 		dir    string
 		digits int
@@ -150,6 +151,7 @@ var (
 
 func (r *repository) loadSpec() error {
 	return r.walkMarkdown("spec", func(path, text string) {
+		r.specs[path] = text
 		var current *requirement
 		eachLine(text, func(line string, fenced bool) {
 			if !fenced && sectionHeading.MatchString(line) {

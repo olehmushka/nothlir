@@ -2,7 +2,7 @@
 id: T0013
 title: Print the model and all binding rules in the context
 epic: E001
-status: todo
+status: done
 depends: []
 spec: []
 decisions: [D0002]
@@ -29,12 +29,12 @@ An agent gets the exact domain terms and every binding rule of a decision from t
 
 ## Acceptance criteria
 
-- [ ] For a task with a requirement from a bounded context, `context` prints the model, commands and events of that context.
-- [ ] For a task with a requirement from the ontology, `context` prints its things and claims.
-- [ ] Each section is printed once, also when several requirements come from the same file.
-- [ ] A file without these sections causes no error and no empty heading.
-- [ ] The output for T0004 has the rule that one place sets both languages, and the output for T0003 has the rule that the domain does not depend on PostgreSQL.
-- [ ] `check` gives no warning about the length of a context.
+- [x] For a task with a requirement from a bounded context, `context` prints the model, commands and events of that context.
+- [x] For a task with a requirement from the ontology, `context` prints its things and claims.
+- [x] Each section is printed once, also when several requirements come from the same file.
+- [x] A file without these sections causes no error and no empty heading.
+- [x] The output for T0004 has the rule that one place sets both languages, and the output for T0003 has the rule that the domain does not depend on PostgreSQL.
+- [x] `check` gives no warning about the length of a context.
 
 ## Verify
 

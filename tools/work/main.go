@@ -13,7 +13,7 @@ const usage = `usage: go -C tools/work run . <command>
 
   check          report broken links, IDs, fields and statuses
   next           list tasks that can start now
-  context <id>   print a task with its requirements and decisions
+  context <id>   print a task with its requirements, their domain terms and its decisions
   board          show progress by milestone and epic
 `
 

@@ -1,4 +1,9 @@
 {
   "home.summary": "Застосунок для генеалогії",
-  "language.label": "Мова"
+  "language.label": "Мова",
+  "server.askAgain": "Запитати ще раз",
+  "server.databaseUnavailable": "База даних недоступна",
+  "server.noConnection": "Немає з’єднання із сервером",
+  "server.waiting": "Запитуємо сервер…",
+  "server.works": "Усе працює"
 }

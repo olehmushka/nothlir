@@ -2,7 +2,7 @@
 id: T0007
 title: Show on the page if the server works
 epic: E001
-status: todo
+status: done
 depends: [T0003, T0006]
 spec: [MAP-011]
 decisions: [D0005]
@@ -25,11 +25,11 @@ The page asks the server for its health and shows the answer. This is the first 
 
 ## Acceptance criteria
 
-- [ ] The page shows one of three states: everything works, the database is unavailable, or there is no connection to the server.
-- [ ] While the page waits for the answer, it says so.
-- [ ] The user can ask again without loading the page again.
-- [ ] MAP-011: every state has a text in all three languages.
-- [ ] A screen reader is told when the state changes.
+- [x] The page shows one of three states: everything works, the database is unavailable, or there is no connection to the server.
+- [x] While the page waits for the answer, it says so.
+- [x] The user can ask again without loading the page again.
+- [x] MAP-011: every state has a text in all three languages.
+- [x] A screen reader is told when the state changes.
 
 ## Verify
 

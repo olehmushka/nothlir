@@ -17,6 +17,8 @@ beforeEach(() => {
   document.documentElement.lang = "";
   document.documentElement.dir = "";
   setBrowserLanguage("en-US");
+  // These tests are not about the server, so it never answers here.
+  vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => undefined));
 });
 
 afterEach(() => {

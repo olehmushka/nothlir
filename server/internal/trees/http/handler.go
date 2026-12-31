@@ -47,17 +47,49 @@ func (h *Handler) CreateTree(ctx context.Context, request api.CreateTreeRequestO
 	}
 	body := request.Body
 	tree, err := h.service.Create(ctx, user, body.Name, body.MainLanguage, body.SecondLanguage)
-	switch {
-	case errors.Is(err, trees.ErrNameEmpty):
-		return api.CreateTree422JSONResponse{Code: api.TreeNameEmpty}, nil
-	case errors.Is(err, trees.ErrLanguageMalformed):
-		return api.CreateTree422JSONResponse{Code: api.LanguageMalformed}, nil
-	case errors.Is(err, trees.ErrLanguagesEqual):
-		return api.CreateTree422JSONResponse{Code: api.LanguagesEqual}, nil
-	case err != nil:
+	if code, refused := refusal(err); refused {
+		return api.CreateTree422JSONResponse{Code: code}, nil
+	}
+	if err != nil {
 		return nil, err
 	}
 	return api.CreateTree201JSONResponse(message(tree)), nil
+}
+
+// ChangeTree saves the new values, or answers with the code of the refusal. The answer to an old version holds the
+// current tree.
+func (h *Handler) ChangeTree(ctx context.Context, request api.ChangeTreeRequestObject) (api.ChangeTreeResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := request.Body
+	tree, err := h.service.Change(ctx, user, shared.ID(request.TreeId), body.Version, body.Name, body.MainLanguage, body.SecondLanguage)
+	if code, refused := refusal(err); refused {
+		return api.ChangeTree422JSONResponse{Code: code}, nil
+	}
+	switch {
+	case errors.Is(err, trees.ErrNotFound):
+		return api.ChangeTree404JSONResponse{Code: api.NotFound}, nil
+	case errors.Is(err, trees.ErrChanged):
+		return api.ChangeTree409JSONResponse{Code: api.TreeChanged, Tree: message(tree)}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.ChangeTree200JSONResponse(message(tree)), nil
+}
+
+// refusal gives the code for values that a tree can't have.
+func refusal(err error) (code api.ErrorCode, refused bool) {
+	switch {
+	case errors.Is(err, trees.ErrNameEmpty):
+		return api.TreeNameEmpty, true
+	case errors.Is(err, trees.ErrLanguageMalformed):
+		return api.LanguageMalformed, true
+	case errors.Is(err, trees.ErrLanguagesEqual):
+		return api.LanguagesEqual, true
+	}
+	return "", false
 }
 
 // GetTree gives one tree of the user.
@@ -79,6 +111,7 @@ func (h *Handler) GetTree(ctx context.Context, request api.GetTreeRequestObject)
 func message(tree trees.Tree) api.Tree {
 	return api.Tree{
 		Id:             api.ID(tree.ID),
+		Version:        tree.Version,
 		Name:           tree.Name,
 		MainLanguage:   string(tree.MainLanguage),
 		SecondLanguage: (*string)(tree.SecondLanguage),

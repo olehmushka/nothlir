@@ -35,7 +35,9 @@ func (answeringDatabase) Ping(context.Context) error { return nil }
 
 // replaceDatabase lets the application start without PostgreSQL.
 func replaceDatabase() fx.Option {
-	return fx.Decorate(func() (httpserver.Database, trees.Store) { return answeringDatabase{}, nil })
+	return fx.Decorate(func() (httpserver.Database, trees.Store, trees.Changes, trees.Transactions) {
+		return answeringDatabase{}, nil, nil, nil
+	})
 }
 
 // The tests start this test program again as the real server, to see its exit code.

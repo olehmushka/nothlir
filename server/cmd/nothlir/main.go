@@ -85,7 +85,10 @@ func newApp(options ...fx.Option) *fx.App {
 		fx.Provide(settings.FromEnvironment, newDatabase, newWebClient, httpserver.NewHandler, newServer),
 		fx.Provide(
 			func(database *postgres.Database) httpserver.Database { return database },
-			func(database *postgres.Database) trees.Store { return treespostgres.NewStore(database.Pool()) },
+			func(database *postgres.Database) (trees.Store, trees.Changes, trees.Transactions) {
+				store := treespostgres.NewStore(database)
+				return store, store, database
+			},
 			func() trees.Users { return trees.LocalUser{} },
 			trees.NewService,
 			func(service *trees.Service, users trees.Users) httpserver.Trees {

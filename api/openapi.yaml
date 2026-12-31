@@ -88,6 +88,48 @@ paths:
                 $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
+    put:
+      operationId: changeTree
+      summary: Replaces the name and the languages of a tree.
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TreeChange"
+      responses:
+        "200":
+          description: The changed tree, with its new version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tree"
+        "404":
+          description: The tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The version is not the current one, so nothing was saved (MAP-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TreeConflict"
+        "422":
+          description: The code is tree_name_empty, language_malformed or languages_equal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   responses:
     Error:
@@ -129,12 +171,41 @@ components:
           $ref: "#/components/schemas/Language"
         secondLanguage:
           $ref: "#/components/schemas/Language"
+    Version:
+      type: integer
+      format: int64
+      description: A number that grows with each change. A command to change something carries the version that the user saw.
+    TreeChange:
+      type: object
+      description: It holds all the values, and not only the changed ones. Without secondLanguage, the tree has only one language.
+      required: [version, name, mainLanguage]
+      properties:
+        version:
+          $ref: "#/components/schemas/Version"
+        name:
+          type: string
+          description: Spaces at both ends are removed.
+        mainLanguage:
+          $ref: "#/components/schemas/Language"
+        secondLanguage:
+          $ref: "#/components/schemas/Language"
+    TreeConflict:
+      type: object
+      required: [code, tree]
+      properties:
+        code:
+          type: string
+          enum: [tree_changed]
+        tree:
+          $ref: "#/components/schemas/Tree"
     Tree:
       type: object
-      required: [id, name, mainLanguage]
+      required: [id, version, name, mainLanguage]
       properties:
         id:
           $ref: "#/components/schemas/ID"
+        version:
+          $ref: "#/components/schemas/Version"
         name:
           type: string
         mainLanguage:

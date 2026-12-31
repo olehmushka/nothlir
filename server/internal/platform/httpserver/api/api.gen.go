@@ -66,6 +66,21 @@ func (e HealthyStatus) Valid() bool {
 	}
 }
 
+// Defines values for TreeConflictCode.
+const (
+	TreeChanged TreeConflictCode = "tree_changed"
+)
+
+// Valid indicates whether the value is a known member of the TreeConflictCode enum.
+func (e TreeConflictCode) Valid() bool {
+	switch e {
+	case TreeChanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UnhealthyStatus.
 const (
 	DatabaseUnavailable UnhealthyStatus = "database unavailable"
@@ -135,7 +150,38 @@ type Tree struct {
 	//
 	// Examples: uk
 	SecondLanguage *Language `json:"secondLanguage,omitempty"`
+
+	// Version A number that grows with each change. A command to change something carries the version that the user saw.
+	Version Version `json:"version"`
 }
+
+// TreeChange It holds all the values, and not only the changed ones. Without secondLanguage, the tree has only one language.
+type TreeChange struct {
+	// MainLanguage A code of two or three small letters from ISO 639, such as uk.
+	//
+	// Examples: uk
+	MainLanguage Language `json:"mainLanguage"`
+
+	// Name Spaces at both ends are removed.
+	Name string `json:"name"`
+
+	// SecondLanguage A code of two or three small letters from ISO 639, such as uk.
+	//
+	// Examples: uk
+	SecondLanguage *Language `json:"secondLanguage,omitempty"`
+
+	// Version A number that grows with each change. A command to change something carries the version that the user saw.
+	Version Version `json:"version"`
+}
+
+// TreeConflict defines model for TreeConflict.
+type TreeConflict struct {
+	Code TreeConflictCode `json:"code"`
+	Tree Tree             `json:"tree"`
+}
+
+// TreeConflictCode defines model for TreeConflict.Code.
+type TreeConflictCode string
 
 // TreeList defines model for TreeList.
 type TreeList struct {
@@ -150,8 +196,14 @@ type Unhealthy struct {
 // UnhealthyStatus defines model for Unhealthy.Status.
 type UnhealthyStatus string
 
+// Version A number that grows with each change. A command to change something carries the version that the user saw.
+type Version = int64
+
 // CreateTreeJSONRequestBody defines body for CreateTree for application/json ContentType.
 type CreateTreeJSONRequestBody = NewTree
+
+// ChangeTreeJSONRequestBody defines body for ChangeTree for application/json ContentType.
+type ChangeTreeJSONRequestBody = TreeChange
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -167,6 +219,9 @@ type ServerInterface interface {
 	// GetTree Gives one tree.
 	// (GET /api/trees/{treeId})
 	GetTree(w http.ResponseWriter, r *http.Request, treeId ID)
+	// ChangeTree Replaces the name and the languages of a tree.
+	// (PUT /api/trees/{treeId})
+	ChangeTree(w http.ResponseWriter, r *http.Request, treeId ID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -237,6 +292,32 @@ func (siw *ServerInterfaceWrapper) GetTree(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetTree(w, r, treeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeTree operation middleware
+func (siw *ServerInterfaceWrapper) ChangeTree(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeTree(w, r, treeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -370,6 +451,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees", wrapper.ListTrees)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees", wrapper.CreateTree)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}", wrapper.GetTree)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}", wrapper.ChangeTree)
 
 	return m
 }
@@ -572,6 +654,88 @@ func (response GetTreedefaultJSONResponse) VisitGetTreeResponse(w http.ResponseW
 	return err
 }
 
+type ChangeTreeRequestObject struct {
+	TreeId ID `json:"treeId"`
+	Body   *ChangeTreeJSONRequestBody
+}
+
+type ChangeTreeResponseObject interface {
+	VisitChangeTreeResponse(w http.ResponseWriter) error
+}
+
+type ChangeTree200JSONResponse Tree
+
+func (response ChangeTree200JSONResponse) VisitChangeTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeTree404JSONResponse Error
+
+func (response ChangeTree404JSONResponse) VisitChangeTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeTree409JSONResponse TreeConflict
+
+func (response ChangeTree409JSONResponse) VisitChangeTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeTree422JSONResponse Error
+
+func (response ChangeTree422JSONResponse) VisitChangeTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeTreedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChangeTreedefaultJSONResponse) VisitChangeTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Says if the server and its database work.
@@ -586,6 +750,9 @@ type StrictServerInterface interface {
 	// GetTree Gives one tree.
 	// (GET /api/trees/{treeId})
 	GetTree(ctx context.Context, request GetTreeRequestObject) (GetTreeResponseObject, error)
+	// ChangeTree Replaces the name and the languages of a tree.
+	// (PUT /api/trees/{treeId})
+	ChangeTree(ctx context.Context, request ChangeTreeRequestObject) (ChangeTreeResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -728,6 +895,39 @@ func (sh *strictHandler) GetTree(w http.ResponseWriter, r *http.Request, treeId 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTreeResponseObject); ok {
 		if err := validResponse.VisitGetTreeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeTree operation middleware
+func (sh *strictHandler) ChangeTree(w http.ResponseWriter, r *http.Request, treeId ID) {
+	var request ChangeTreeRequestObject
+
+	request.TreeId = treeId
+
+	var body ChangeTreeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeTree(ctx, request.(ChangeTreeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeTree")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeTreeResponseObject); ok {
+		if err := validResponse.VisitChangeTreeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

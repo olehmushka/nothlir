@@ -22,7 +22,7 @@ func open(t *testing.T) (*postgres.Store, *platform.Database) {
 	if err := database.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	return postgres.NewStore(database.Pool()), database
+	return postgres.NewStore(database), database
 }
 
 func add(t *testing.T, store *postgres.Store, owner shared.ID, name string, second *string) trees.Tree {
@@ -75,7 +75,7 @@ func TestTRE001AUserHasAnyNumberOfTreesAndSeesOnlyTheirs(t *testing.T) {
 func TestTRE001TheDatabaseRefusesATreeWithoutAnOwner(t *testing.T) {
 	store, database := open(t)
 	tree := add(t, store, shared.NewID(), "Koval", nil)
-	if _, err := database.Pool().Exec(t.Context(), "UPDATE nothlir.trees SET owner = NULL WHERE id = $1", tree.ID.String()); err == nil {
+	if _, err := database.Connection(t.Context()).Exec(t.Context(), "UPDATE nothlir.trees SET owner = NULL WHERE id = $1", tree.ID.String()); err == nil {
 		t.Error("the tree has no owner now")
 	}
 }

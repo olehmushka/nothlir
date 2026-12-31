@@ -2,7 +2,7 @@
 id: T0014
 title: Check that tasks and tests name their requirements
 epic: E001
-status: todo
+status: done
 depends: [T0013]
 spec: []
 decisions: [D0002]
@@ -27,11 +27,11 @@ decisions: [D0002]
 
 ## Acceptance criteria
 
-- [ ] `check` fails when the text of a `todo` task names a requirement that is not in its `spec`. The error names the task and the ID.
-- [ ] `check` fails when a `done` task lists a requirement that no test file names. The error names the task and the ID.
-- [ ] A retired requirement of a `done` task needs no test.
-- [ ] An ID in `node_modules` or in the tests of `tools/work/` does not count as a test.
-- [ ] `check` passes on this repository.
+- [x] `check` fails when the text of a `todo` task names a requirement that is not in its `spec`. The error names the task and the ID.
+- [x] `check` fails when a `done` task lists a requirement that no test file names. The error names the task and the ID.
+- [x] A retired requirement of a `done` task needs no test.
+- [x] An ID in `node_modules` or in the tests of `tools/work/` does not count as a test.
+- [x] `check` passes on this repository.
 
 ## Verify
 

@@ -19,6 +19,7 @@ import (
 
 	"github.com/olehmushka/nothlir/server/internal/platform/httpserver"
 	"github.com/olehmushka/nothlir/server/internal/platform/postgres/postgrestest"
+	"github.com/olehmushka/nothlir/server/internal/trees"
 )
 
 // Values of NOTHLIR_TEST_RUN_MAIN.
@@ -34,7 +35,7 @@ func (answeringDatabase) Ping(context.Context) error { return nil }
 
 // replaceDatabase lets the application start without PostgreSQL.
 func replaceDatabase() fx.Option {
-	return fx.Decorate(func() httpserver.Database { return answeringDatabase{} })
+	return fx.Decorate(func() (httpserver.Database, trees.Store) { return answeringDatabase{}, nil })
 }
 
 // The tests start this test program again as the real server, to see its exit code.
@@ -242,6 +243,39 @@ func TestHealthFollowsTheDatabase(t *testing.T) {
 	check(http.StatusOK, `{"status":"ok"}`)
 	postgrestest.Drop(t, databaseURL)
 	check(http.StatusServiceUnavailable, `{"status":"database unavailable"}`)
+}
+
+func TestTRE008TreeOfTheLocalUserIsThereAfterARestart(t *testing.T) {
+	address := freeAddress(t)
+	t.Setenv("NOTHLIR_ADDRESS", address)
+	t.Setenv("NOTHLIR_DATABASE_URL", postgrestest.Create(t))
+	// whileRunning starts the server, sends one request, and stops the server.
+	whileRunning := func(method, body string) string {
+		t.Helper()
+		app := newApp()
+		if err := app.Start(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		defer app.Stop(context.Background())
+		request, err := http.NewRequest(method, "http://"+address+"/api/trees", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		answer, err := io.ReadAll(response.Body)
+		if err != nil || response.StatusCode >= 300 {
+			t.Fatalf("answer = %d %s, %v", response.StatusCode, answer, err)
+		}
+		return string(answer)
+	}
+	created := whileRunning(http.MethodPost, `{"name":"Koval","mainLanguage":"uk","secondLanguage":"en"}`)
+	if got, want := whileRunning(http.MethodGet, ""), `{"trees":[`+created+`]}`; got != want {
+		t.Errorf("trees = %s, want %s", got, want)
+	}
 }
 
 func TestWebFolderWithoutPageStopsTheProgram(t *testing.T) {

@@ -2,7 +2,7 @@
 id: T0018
 title: Create trees on the server
 epic: E002
-status: todo
+status: done
 depends: [T0017]
 spec: [TRE-001, TRE-008, TRE-009, MAP-002, MAP-003]
 decisions: [D0005, D0006, D0008, D0009, D0010]
@@ -28,12 +28,12 @@ The server can create a tree, give one tree, and list the trees of the user. Thi
 
 ## Acceptance criteria
 
-- [ ] TRE-001, TRE-008: a new tree has exactly one owner, the local user.
-- [ ] TRE-009: a tree is saved with a main language, and with or without a second one. Equal or malformed languages are refused.
-- [ ] A tree with an empty name is refused with a code.
-- [ ] MAP-002: the application creates the ID, as D0008 says.
-- [ ] MAP-003: for a user who is not a member, a tree gives the same answer as a tree that does not exist.
-- [ ] A test fails when the domain package imports storage, network or `uber.fx`.
+- [x] TRE-001, TRE-008: a new tree has exactly one owner, the local user.
+- [x] TRE-009: a tree is saved with a main language, and with or without a second one. Equal or malformed languages are refused.
+- [x] A tree with an empty name is refused with a code.
+- [x] MAP-002: the application creates the ID, as D0008 says.
+- [x] MAP-003: for a user who is not a member, a tree gives the same answer as a tree that does not exist.
+- [x] A test fails when the domain package imports storage, network or `uber.fx`.
 
 ## Verify
 

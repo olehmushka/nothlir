@@ -10,7 +10,7 @@ import (
 	"github.com/olehmushka/nothlir/server/internal/platform/httpserver/api"
 )
 
-type brokenServer struct{}
+type brokenServer struct{ api.StrictServerInterface }
 
 func (brokenServer) GetHealth(context.Context, api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
 	return nil, errors.New("a text that nobody may see")
@@ -25,7 +25,7 @@ func TestMAP011UnexpectedErrorHasACodeAndNoText(t *testing.T) {
 	}
 }
 
-// No message has a parameter or a body yet, so this test calls the error handlers of the generated code itself.
+// This test calls the error handlers of the generated code itself, so it does not depend on any message.
 func TestMAP011WrongRequestHasACodeAndNoText(t *testing.T) {
 	handlers := map[string]func(http.ResponseWriter, *http.Request, error){
 		"parameter": routeOptions(http.NewServeMux()).ErrorHandlerFunc,

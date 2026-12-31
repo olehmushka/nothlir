@@ -18,9 +18,16 @@ type Database interface {
 	Ping(ctx context.Context) error
 }
 
+// Trees answers the messages about trees. Each context adds an interface like this one.
+type Trees interface {
+	ListTrees(ctx context.Context, request api.ListTreesRequestObject) (api.ListTreesResponseObject, error)
+	CreateTree(ctx context.Context, request api.CreateTreeRequestObject) (api.CreateTreeResponseObject, error)
+	GetTree(ctx context.Context, request api.GetTreeRequestObject) (api.GetTreeResponseObject, error)
+}
+
 // NewHandler returns all addresses that the server answers. Without a web client, it answers only the API.
-func NewHandler(database Database, client *WebClient) http.Handler {
-	messages := newAPIHandler(apiServer{database: database})
+func NewHandler(database Database, trees Trees, client *WebClient) http.Handler {
+	messages := newAPIHandler(apiServer{Trees: trees, database: database})
 	pages := http.NewServeMux()
 	if client != nil {
 		client.register(pages)
@@ -36,6 +43,7 @@ func NewHandler(database Database, client *WebClient) http.Handler {
 
 // apiServer answers the messages of api/openapi.yaml.
 type apiServer struct {
+	Trees
 	database Database
 }
 

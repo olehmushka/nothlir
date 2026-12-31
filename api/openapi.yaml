@@ -26,6 +26,68 @@ paths:
                 $ref: "#/components/schemas/Unhealthy"
         default:
           $ref: "#/components/responses/Error"
+  /api/trees:
+    get:
+      operationId: listTrees
+      summary: Gives the trees of the user, sorted by name.
+      responses:
+        "200":
+          description: The trees. The list is empty when the user has none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TreeList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createTree
+      summary: Creates a tree. The user becomes its owner (TRE-001).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewTree"
+      responses:
+        "201":
+          description: The new tree.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tree"
+        "422":
+          description: The code is tree_name_empty, language_malformed or languages_equal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}:
+    get:
+      operationId: getTree
+      summary: Gives one tree.
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      responses:
+        "200":
+          description: The tree.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tree"
+        "404":
+          description: The tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   responses:
     Error:
@@ -49,6 +111,44 @@ components:
         status:
           type: string
           enum: [database unavailable]
+    ID:
+      type: string
+      format: uuid
+    Language:
+      type: string
+      description: A code of two or three small letters from ISO 639, such as uk.
+      examples: [uk]
+    NewTree:
+      type: object
+      required: [name, mainLanguage]
+      properties:
+        name:
+          type: string
+          description: Spaces at both ends are removed.
+        mainLanguage:
+          $ref: "#/components/schemas/Language"
+        secondLanguage:
+          $ref: "#/components/schemas/Language"
+    Tree:
+      type: object
+      required: [id, name, mainLanguage]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        name:
+          type: string
+        mainLanguage:
+          $ref: "#/components/schemas/Language"
+        secondLanguage:
+          $ref: "#/components/schemas/Language"
+    TreeList:
+      type: object
+      required: [trees]
+      properties:
+        trees:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tree"
     Error:
       type: object
       description: It never holds a text for users. The client chooses the text by the code (MAP-011).
@@ -62,5 +162,8 @@ components:
         - bad_request
         - cross_origin
         - internal_error
+        - language_malformed
+        - languages_equal
         - method_not_allowed
         - not_found
+        - tree_name_empty

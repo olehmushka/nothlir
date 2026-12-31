@@ -65,6 +65,11 @@ func (d *Database) Ping(ctx context.Context) error {
 	return d.pool.Ping(ctx)
 }
 
+// Pool gives the connections to the adapters of the contexts.
+func (d *Database) Pool() *pgxpool.Pool {
+	return d.pool
+}
+
 // Close waits until all connections are free, and closes them.
 func (d *Database) Close() {
 	d.pool.Close()

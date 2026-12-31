@@ -28,7 +28,7 @@ func bothHandlers(t *testing.T) map[string]http.Handler {
 	t.Helper()
 	return map[string]http.Handler{
 		"with a web client":    webHandler(t, webFolder(t)),
-		"without a web client": httpserver.NewHandler(databaseFunc(func(context.Context) error { return nil }), nil),
+		"without a web client": httpserver.NewHandler(databaseFunc(func(context.Context) error { return nil }), nil, nil),
 	}
 }
 
@@ -59,7 +59,7 @@ func TestMAP011APIErrorsHaveACodeAndNoText(t *testing.T) {
 	}
 }
 
-// No address changes data yet. So a request that is let through gets the answer "method not allowed".
+// The address of the health answer changes no data. So a request that is let through gets the answer "method not allowed".
 func TestChangeFromThePageOfAnotherWebsiteIsRefused(t *testing.T) {
 	const host = "127.0.0.1:8080"
 	tests := []struct {

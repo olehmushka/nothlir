@@ -2,7 +2,7 @@
 id: T0003
 title: Connect the server to PostgreSQL
 epic: E001
-status: todo
+status: done
 depends: [T0001]
 spec: []
 decisions: [D0006]
@@ -32,13 +32,13 @@ The server connects to PostgreSQL, applies its migrations when it starts, and sa
 
 ## Acceptance criteria
 
-- [ ] The server applies new migrations when it starts, and a second start changes nothing.
-- [ ] Two servers that start together on an empty database both start.
-- [ ] `GET /api/health` returns status 200 and `{"status":"ok"}` when the database answers. It returns 503 and `{"status":"database unavailable"}` when it does not.
-- [ ] If the database cannot be reached at the start, the program stops with a clear error that does not show the password.
-- [ ] Without `NOTHLIR_DATABASE_URL`, the program stops with an error that names the variable.
-- [ ] The three tests that exist in `server/cmd/nothlir/main_test.go` still pass without PostgreSQL, and are not skipped.
-- [ ] In CI, the database tests fail when `NOTHLIR_TEST_DATABASE_URL` is missing.
+- [x] The server applies new migrations when it starts, and a second start changes nothing.
+- [x] Two servers that start together on an empty database both start.
+- [x] `GET /api/health` returns status 200 and `{"status":"ok"}` when the database answers. It returns 503 and `{"status":"database unavailable"}` when it does not.
+- [x] If the database cannot be reached at the start, the program stops with a clear error that does not show the password.
+- [x] Without `NOTHLIR_DATABASE_URL`, the program stops with an error that names the variable.
+- [x] The three tests that exist in `server/cmd/nothlir/main_test.go` still pass without PostgreSQL, and are not skipped.
+- [x] In CI, the database tests fail when `NOTHLIR_TEST_DATABASE_URL` is missing.
 
 ## Verify
 

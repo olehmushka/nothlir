@@ -2,7 +2,7 @@
 id: T0016
 title: Give findings a next step and correct the size limit
 epic: E001
-status: todo
+status: done
 depends: [T0015]
 spec: []
 decisions: [D0002]
@@ -25,9 +25,9 @@ Problems that an agent finds on the way are not lost, and the limit for the size
 
 ## Acceptance criteria
 
-- [ ] "Review" in `docs/process.md` says that before the merge, the owner decides for each finding: a new task, a spec change, or nothing.
-- [ ] The pull request template asks for a proposal for each finding.
-- [ ] The limit of 200 changed lines does not count tests and generated files.
+- [x] "Review" in `docs/process.md` says that before the merge, the owner decides for each finding: a new task, a spec change, or nothing.
+- [x] The pull request template asks for a proposal for each finding.
+- [x] The limit of 200 changed lines does not count tests and generated files.
 
 ## Verify
 

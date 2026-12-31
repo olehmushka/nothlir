@@ -1,4 +1,9 @@
 {
   "home.summary": "An application for genealogy",
-  "language.label": "Language"
+  "language.label": "Language",
+  "server.askAgain": "Ask again",
+  "server.databaseUnavailable": "The database is unavailable",
+  "server.noConnection": "No connection to the server",
+  "server.waiting": "Asking the server…",
+  "server.works": "Everything works"
 }

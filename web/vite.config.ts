@@ -3,6 +3,12 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    proxy: {
+      // In development the page and the server have different ports. The browser sees only the port of Vite.
+      "/api": "http://127.0.0.1:8080",
+    },
+  },
   test: {
     environment: "jsdom",
   },

@@ -1,4 +1,9 @@
 {
   "home.summary": "יישום לגנאלוגיה",
-  "language.label": "שפה"
+  "language.label": "שפה",
+  "server.askAgain": "לשאול שוב",
+  "server.databaseUnavailable": "מסד הנתונים אינו זמין",
+  "server.noConnection": "אין חיבור לשרת",
+  "server.waiting": "פונים לשרת…",
+  "server.works": "הכול עובד"
 }

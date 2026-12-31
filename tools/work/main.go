@@ -12,7 +12,7 @@ import (
 const usage = `usage: go -C tools/work run . <command>
 
   check          report broken links, IDs, fields and statuses
-  next           list tasks that can start now
+  next           list tasks that can start now, and show which are taken
   context <id>   print a task with its requirements, their domain terms and its decisions
   board          show progress by milestone and epic
 `
@@ -52,7 +52,8 @@ func run(args []string, out io.Writer) error {
 			len(repo.requirements), len(repo.decisions), len(repo.milestones), len(repo.epics), len(repo.tasks))
 		return nil
 	case args[0] == "next" && len(args) == 1:
-		repo.next(out)
+		branches, err := originBranches(root)
+		repo.next(out, branches, err)
 		return nil
 	case args[0] == "board" && len(args) == 1:
 		repo.board(out)

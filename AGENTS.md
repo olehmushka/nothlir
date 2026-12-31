@@ -7,13 +7,15 @@ Rust. The full process is in
 
 ## Do a task
 
-1. Pick the task you were given, or one from `go -C tools/work run . next`.
+1. Pick the task you were given, or one from `go -C tools/work run . next` that is not taken.
 2. Run `go -C tools/work run . context <task id>`. It prints the task, the requirements and the
    decisions it depends on. Start from that, and open other files only when the work needs them.
-3. Work on one branch for this task only. Write a failing test for each acceptance criterion first, then the code.
-4. Stay inside the task's scope. Put anything else you notice in the pull request under "Found on the way".
-5. Run the commands under "Verify" in the task, and `go -C tools/work run . check`.
-6. Tick the acceptance criteria you have proved, set `status: done`, and open one pull request.
+3. Work on one branch for this task only. Name it after the task file, in lower case, such as
+   `t0003-connect-the-database`. Push it before you write code, because the pushed branch shows that the task is taken.
+4. Write a failing test for each acceptance criterion first, then the code.
+5. Stay inside the task's scope. Put anything else you notice in the pull request under "Found on the way".
+6. Run the commands under "Verify" in the task, and `go -C tools/work run . check`.
+7. Tick the acceptance criteria you have proved, set `status: done`, and open one pull request.
 
 ## Stop and ask
 

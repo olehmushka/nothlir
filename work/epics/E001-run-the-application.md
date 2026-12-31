@@ -19,6 +19,7 @@ and the size of the data are hard to add later, so they are proved here.
 - [ ] One command makes an invented tree of any size, and the chosen storage reads four generations from one million
   people in under one second.
 - [ ] CI runs all tests on every pull request.
+- [ ] The `context`, `check` and `next` commands give agents what the domain tasks of E002 need.
 
 ## Requirements
 

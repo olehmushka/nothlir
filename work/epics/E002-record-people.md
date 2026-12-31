@@ -25,6 +25,9 @@ The user can create a tree and keep a list of people in it. A person is the cent
 ## Before it starts
 
 - Decide how the server and the web client describe their messages, so that a mismatch is found before the code runs.
+- Decide if a name is stored as a full claim with a status from the start, although conflicts come in M02. Proposal: yes, because changing the
+  tables later is costly.
+- Specify which user owns the tree and is recorded with a change (TRE-001, MAP-006), because sign-in comes in M05. Proposal: one fixed local user.
 
 ## Not included
 

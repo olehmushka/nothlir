@@ -23,6 +23,10 @@ The user sees the family as a picture and moves through it. This is the main pag
 - Views: KIN-020, KIN-021, KIN-022, KIN-023, KIN-024, KIN-025
 - Speed: MAP-007
 
+## Before it starts
+
+- Specify what "four generations" means in KIN-021 and MAP-007. Proposal: up to four generations of ancestors and four of descendants, as T0012 measures.
+
 ## Not included
 
 - Names of relations, such as "brother's wife". They come in M04.

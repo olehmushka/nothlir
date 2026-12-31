@@ -1,0 +1,66 @@
+openapi: 3.1.0
+info:
+  title: Nothlir
+  description: The messages between the server and its clients.
+  version: 0.0.0
+  license:
+    name: AGPL-3.0-or-later
+    identifier: AGPL-3.0-or-later
+paths:
+  /api/health:
+    get:
+      operationId: getHealth
+      summary: Says if the server and its database work.
+      responses:
+        "200":
+          description: Everything works.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Healthy"
+        "503":
+          description: The server works, but the database does not answer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unhealthy"
+        default:
+          $ref: "#/components/responses/Error"
+components:
+  responses:
+    Error:
+      description: The server did not do what the request asks.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Healthy:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    Unhealthy:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [database unavailable]
+    Error:
+      type: object
+      description: It never holds a text for users. The client chooses the text by the code (MAP-011).
+      required: [code]
+      properties:
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+    ErrorCode:
+      type: string
+      enum:
+        - bad_request
+        - cross_origin
+        - internal_error
+        - method_not_allowed
+        - not_found

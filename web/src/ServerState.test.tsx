@@ -37,7 +37,10 @@ const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   localStorage.clear();
   fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
+  // The client sends one Request. The tests need only its address and its signal.
+  vi.stubGlobal("fetch", (request: Request) =>
+    fetchMock(new URL(request.url).pathname, { signal: request.signal }),
+  );
 });
 
 afterEach(() => {
@@ -91,6 +94,9 @@ test.each([
   ["status 500 from Vite", () => new Response("", { status: 500 })],
   ["a page instead of JSON", () => new Response("<!doctype html>")],
   ["a code that the client does not know", () => Response.json({ status: "other" })],
+  ["status 503 with a code that the client does not know", () => Response.json({ status: "other" }, { status: 503 })],
+  ["status 503 with an error code", () => Response.json({ code: "internal_error" }, { status: 503 })],
+  ["status 503 with a page instead of JSON", () => new Response("<!doctype html>", { status: 503 })],
   ["JSON that is not an object", () => Response.json(null)],
   ["the code ok with status 500", () => Response.json({ status: "ok" }, { status: 500 })],
 ])("%s means that there is no connection", async (_name, answer) => {

@@ -2,7 +2,7 @@
 id: T0017
 title: Describe the messages in one file
 epic: E002
-status: todo
+status: done
 depends: [T0007, T0008]
 spec: [MAP-011]
 decisions: [D0005, D0009]
@@ -27,11 +27,11 @@ The server and the web client use types made from one OpenAPI file. The health m
 
 ## Acceptance criteria
 
-- [ ] One command makes the Go and the TypeScript types, and `README.md` names it.
-- [ ] CI fails when a generated file does not fit `api/openapi.yaml`.
-- [ ] Tests of the health answer pass on both sides without changes to what they expect.
-- [ ] MAP-011: a wrong request and an unknown address under `/api/` get JSON with a code, and no text for users.
-- [ ] A request that changes data is refused when it comes from the page of another website.
+- [x] One command makes the Go and the TypeScript types, and `README.md` names it.
+- [x] CI fails when a generated file does not fit `api/openapi.yaml`.
+- [x] Tests of the health answer pass on both sides without changes to what they expect.
+- [x] MAP-011: a wrong request and an unknown address under `/api/` get JSON with a code, and no text for users.
+- [x] A request that changes data is refused when it comes from the page of another website.
 
 ## Verify
 

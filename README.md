@@ -11,6 +11,7 @@ first, then the desktop version. Other kinds of organizations of people come lat
 | [docs/process.md](docs/process.md) | How an idea becomes a spec, a task and merged code |
 | [docs/decisions/](docs/decisions/) | Decisions that are costly to reverse, and why they were made |
 | [docs/templates/](docs/templates/) | Files to copy for a new spec, milestone, epic, task or decision |
+| [api/openapi.yaml](api/openapi.yaml) | The messages between the server and its clients |
 | [spec/](spec/README.md) | What the product must do: the ontology and the DDD bounded contexts |
 | [work/](work/README.md) | Milestones, epics and tasks |
 | [tools/work/](tools/work/) | A small Go tool that checks and queries the spec and the work files |
@@ -55,6 +56,17 @@ npm --prefix web run dev
 ```
 
 To stop the database, run `docker stop nothlir-dev`.
+
+## Change the messages
+
+The server and the web client use types made from [api/openapi.yaml](api/openapi.yaml). After you change this file, make the
+types again, and commit them. You need Go, Node.js and the packages from `npm --prefix web ci`:
+
+```sh
+go -C api generate
+```
+
+Do not change the generated files by hand. CI makes them again, and fails when they differ.
 
 ## Daily commands
 

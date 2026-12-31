@@ -15,9 +15,50 @@ first, then the desktop version. Other kinds of organizations of people come lat
 | [work/](work/README.md) | Milestones, epics and tasks |
 | [tools/work/](tools/work/) | A small Go tool that checks and queries the spec and the work files |
 
+## Start the application
+
+You need Git and Docker with Compose, or Podman with a Compose program. Run this from the repository root:
+
+```sh
+docker compose up
+```
+
+With Podman, the command is `podman compose up`. The first start takes some minutes, because it builds the application.
+Then open <http://127.0.0.1:8080>. Only your computer can open this address, because there is no sign-in yet.
+
+- To stop, press Ctrl+C, or run `docker compose down`. Your data stays.
+- After you get new code, run `docker compose up --build`.
+- `docker compose down --volumes` **deletes all your data**.
+
+## Start the parts for development
+
+You need Go 1.26 or later, Node.js 26 or later, and Docker or Podman for the database. If the application from the section
+above is running, stop it first, because it uses the same port.
+
+Start the database. It keeps no data after it stops:
+
+```sh
+docker run --rm --detach --name nothlir-dev --env POSTGRES_PASSWORD=dev --publish 127.0.0.1:54321:5432 docker.io/library/postgres:18
+```
+
+Start the server. Wait a few seconds after the first command, because the server stops if the database is not ready:
+
+```sh
+NOTHLIR_DATABASE_URL='postgres://postgres:dev@127.0.0.1:54321/postgres?sslmode=disable' go -C server run ./cmd/nothlir
+```
+
+In another terminal, start the web client. Open the address that it prints. The page changes when you change the code:
+
+```sh
+npm --prefix web ci
+npm --prefix web run dev
+```
+
+To stop the database, run `docker stop nothlir-dev`.
+
 ## Daily commands
 
-Go is the only requirement. Run these from the repository root.
+Go is the only requirement for these. Run these from the repository root.
 
 ```sh
 go -C tools/work run . next            # tasks that can start now

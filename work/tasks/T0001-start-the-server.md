@@ -2,7 +2,7 @@
 id: T0001
 title: Start an empty server
 epic: E001
-status: todo
+status: done
 depends: []
 spec: []
 decisions: [D0005]
@@ -28,11 +28,11 @@ A Go server starts, answers one health request and stops cleanly. All server cod
 
 ## Acceptance criteria
 
-- [ ] `GET /api/health` returns status 200 and `{"status":"ok"}`.
-- [ ] The environment variable `NOTHLIR_ADDRESS` changes the address, and a test proves the default is `127.0.0.1:8080`.
-- [ ] When the program is told to stop, a request that has started is finished first.
-- [ ] An address that is already in use stops the program with a clear error and a non-zero exit code.
-- [ ] CI runs the server tests on every pull request.
+- [x] `GET /api/health` returns status 200 and `{"status":"ok"}`.
+- [x] The environment variable `NOTHLIR_ADDRESS` changes the address, and a test proves the default is `127.0.0.1:8080`.
+- [x] When the program is told to stop, a request that has started is finished first.
+- [x] An address that is already in use stops the program with a clear error and a non-zero exit code.
+- [x] CI runs the server tests on every pull request.
 
 ## Verify
 

@@ -168,3 +168,72 @@ func TestContextHoldsOnlyWhatTheTaskNeeds(t *testing.T) {
 		t.Error("want an error for an unknown task")
 	}
 }
+
+func TestContextPrintsTheModelOfEachSpecFileOnce(t *testing.T) {
+	files := valid()
+	files["spec/library.md"] = "# Library\n\n## Model\n\nA card is an entity.\n\n## Commands and events\n\nIssue card.\n\n" +
+		"## Links to other contexts\n\nNo links.\n\n" + strings.TrimPrefix(files["spec/library.md"], "# Library\n\n")
+	files["spec/ontology.md"] = "# Ontology\n\n## Things\n\nA reader is a human.\n\n## Claims\n\nA reader has a name.\n\n" +
+		"## Event types\n\nBirth.\n\n## Rules\n\n### ONT-001: A name may change\n\nAt any time.\n"
+	files["spec/map.md"] = "# Map\n\n## Model\n\n## Rules\n\n### MAP-001: Plain rule\n\nNo model here.\n"
+	files["work/tasks/T0002-expiry.md"] = task("T0002", "todo", "[]", "[LIB-001, ONT-001, LIB-002, MAP-001]")
+	text, err := build(t, files).context("T0002")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"### Model\n\nA card is an entity.\n\nFrom spec/library.md\n",
+		"### Commands and events\n\nIssue card.\n\nFrom spec/library.md\n",
+		"### Things\n\nA reader is a human.\n\nFrom spec/ontology.md\n",
+		"### Claims\n\nA reader has a name.\n\nFrom spec/ontology.md\n",
+	} {
+		if strings.Count(text, want) != 1 {
+			t.Errorf("want %q once in:\n%s", want, text)
+		}
+	}
+	// The map has an empty model, so only the library prints this heading.
+	if got := strings.Count(text, "### Model"); got != 1 {
+		t.Errorf("want one model heading, got %d in:\n%s", got, text)
+	}
+	for _, unwanted := range []string{"No links.", "Birth."} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("unwanted %q in:\n%s", unwanted, text)
+		}
+	}
+}
+
+func TestContextHasNoEmptyModelHeading(t *testing.T) {
+	text, err := build(t, valid()).context("T0002")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unwanted := range []string{"# Domain terms", "### Model", "### Commands", "### Things", "### Claims"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("unwanted %q in:\n%s", unwanted, text)
+		}
+	}
+}
+
+// The rules that code must follow are in the "Decision" section of the real decisions, so context prints them.
+func TestContextHasTheBindingRulesOfRealDecisions(t *testing.T) {
+	root, err := findRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo, err := load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{
+		"T0003": "The domain must not depend on PostgreSQL.",
+		"T0004": "One place in the client must set both.",
+	} {
+		text, err := repo.context(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(text, want) {
+			t.Errorf("%s: missing %q in:\n%s", id, want, text)
+		}
+	}
+}

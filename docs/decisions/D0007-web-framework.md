@@ -15,6 +15,8 @@ The web client uses React, built with Vite. It is a set of static files that the
 
 - Buttons, menus and other controls come from React Aria, which has texts in Ukrainian and Hebrew and supports right to left.
 - Texts for users go through `react-intl`, in the ICU message format. It handles the plural forms of Ukrainian and Hebrew.
+- `react-intl` and React Aria each need to be told the language. One place in the client must set both.
+- The tree view must draw only what is visible. Reviews must watch that it does not draw the same thing too often.
 
 ## Alternatives
 
@@ -24,7 +26,5 @@ The web client uses React, built with Vite. It is a set of static files that the
 
 ## Consequences
 
-- React does not make a large tree smooth by itself. The tree view must draw only what is visible. How it draws is
-  decided in E005.
-- React code can draw the same thing too often. Reviews must watch for this in the tree view.
-- `react-intl` and React Aria each need to be told the language. One place in the client must set both.
+- React does not make a large tree smooth by itself. How the tree view draws is decided in E005.
+- React code can draw the same thing too often.

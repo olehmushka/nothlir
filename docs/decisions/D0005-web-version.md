@@ -14,6 +14,8 @@ live, and how the pages are made. The desktop application will need the same rul
 The Go server holds all domain rules, with hexagonal architecture and `uber.fx`. The web client is written in TypeScript. It
 shows data and sends commands, but does not decide what the rules allow.
 
+Tests of the rules should keep their examples as data where possible, so that a second implementation can run them too.
+
 ## Alternatives
 
 - **Rules in Rust, shared by the server and the desktop application.** The rules would be written once. But the start is
@@ -24,5 +26,4 @@ shows data and sends commands, but does not decide what the rules allow.
 ## Consequences
 
 - The offline desktop application must reuse the Go code or repeat the rules in Rust. This is decided before M06.
-- Tests of the rules should keep their examples as data where possible, so that a second implementation can run them too.
 - The database is decided in [D0006](D0006-database.md), and the TypeScript framework in [D0007](D0007-web-framework.md).

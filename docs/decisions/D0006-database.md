@@ -25,6 +25,8 @@ Both are far below the limit of one second, so speed did not decide.
 The server uses PostgreSQL 18 or later. Go code uses it through `pgx`, with SQL written by hand and only in
 adapters. `goose` applies migrations, which are SQL files in the repository. Generations are read with recursive queries.
 
+The domain must not depend on PostgreSQL.
+
 ## Alternatives
 
 - **SQLite.** It needs no installation, and was slightly faster. But only one write runs at a time, and search in
@@ -35,4 +37,4 @@ adapters. `goose` applies migrations, which are SQL files in the repository. Gen
 ## Consequences
 
 - A new computer needs Docker or Podman, or an installed PostgreSQL.
-- The desktop application needs another storage engine, which is chosen before M06. The domain must not depend on PostgreSQL.
+- The desktop application needs another storage engine, which is chosen before M06.

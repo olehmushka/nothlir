@@ -12,4 +12,5 @@
 
 ## Found on the way
 
-<!-- Problems outside the scope that you did not fix. -->
+<!-- Problems outside the scope that you did not fix. For each one, propose a next step: a new task, a spec change, or
+nothing. The owner decides before the merge. -->

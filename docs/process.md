@@ -57,7 +57,8 @@ The format is in [work/README.md](../work/README.md).
 ### A task is the right size when
 
 - The owner needs 15 minutes at most to review the pull request. Smaller is better: a small task is easier to
-  review, and an agent reads less to do it. Over 200 changed lines, without generated files, is a sign to split.
+  review, and an agent reads less to do it. Over 200 changed lines, without tests and generated files, is a sign to
+  split. `go.sum` is a generated file. Tests do not count, because the limit must not reward fewer tests.
 - It changes one thing, and `main` works after it is merged.
 - An agent with no memory of the project can do it from the output of the `context` command.
 - Its acceptance criteria can be proved by a test or a command.
@@ -89,6 +90,9 @@ Acceptance criteria are fixed once the task is on `main`. If one is wrong, chang
    but not the author's reasoning. It looks for unmet criteria, behaviour the spec does not mention, and tests that
    would pass even if the code were wrong.
 3. **The owner** reads the pull request description, the tests and the risky parts, and merges.
+
+The section "Found on the way" in the pull request lists problems outside the task's scope. The author proposes a next
+step for each finding. Before the merge, the owner decides for each finding: a new task, a spec change, or nothing.
 
 ## Improve the process
 

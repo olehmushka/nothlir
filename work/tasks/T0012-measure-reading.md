@@ -2,7 +2,7 @@
 id: T0012
 title: Measure reading four generations from a million people
 epic: E001
-status: todo
+status: done
 depends: [T0003, T0011]
 spec: [MAP-007, ONT-027]
 decisions: [D0006]
@@ -30,11 +30,11 @@ We know from a repeatable test that PostgreSQL is fast enough for the tree view,
 
 ## Acceptance criteria
 
-- [ ] A test with the family in ONT-027 as data proves that a read returns the right people, each once.
-- [ ] The command prints the number of people, the time to load, and the middle, 95% and slowest time for 200 random people.
-- [ ] MAP-007: with one million people, the slowest of the 200 reads takes under one second. The command fails if not.
-- [ ] The schema of the test is deleted at the end, also when a read fails.
-- [ ] CI runs the command with one million people.
+- [x] A test with the family in ONT-027 as data proves that a read returns the right people, each once.
+- [x] The command prints the number of people, the time to load, and the middle, 95% and slowest time for 200 random people.
+- [x] MAP-007: with one million people, the slowest of the 200 reads takes under one second. The command fails if not.
+- [x] The schema of the test is deleted at the end, also when a read fails.
+- [x] CI runs the command with one million people.
 
 ## Verify
 

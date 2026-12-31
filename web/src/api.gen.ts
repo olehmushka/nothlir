@@ -21,6 +21,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gives the trees of the user, sorted by name. */
+        get: operations["listTrees"];
+        put?: never;
+        /** Creates a tree. The user becomes its owner (TRE-001). */
+        post: operations["createTree"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trees/{treeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gives one tree. */
+        get: operations["getTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -33,12 +68,34 @@ export interface components {
             /** @enum {string} */
             status: "database unavailable";
         };
+        /** Format: uuid */
+        ID: string;
+        /**
+         * @description A code of two or three small letters from ISO 639, such as uk.
+         * @example uk
+         */
+        Language: string;
+        NewTree: {
+            /** @description Spaces at both ends are removed. */
+            name: string;
+            mainLanguage: components["schemas"]["Language"];
+            secondLanguage?: components["schemas"]["Language"];
+        };
+        Tree: {
+            id: components["schemas"]["ID"];
+            name: string;
+            mainLanguage: components["schemas"]["Language"];
+            secondLanguage?: components["schemas"]["Language"];
+        };
+        TreeList: {
+            trees: components["schemas"]["Tree"][];
+        };
         /** @description It never holds a text for users. The client chooses the text by the code (MAP-011). */
         Error: {
             code: components["schemas"]["ErrorCode"];
         };
         /** @enum {string} */
-        ErrorCode: "bad_request" | "cross_origin" | "internal_error" | "method_not_allowed" | "not_found";
+        ErrorCode: "bad_request" | "cross_origin" | "internal_error" | "language_malformed" | "languages_equal" | "method_not_allowed" | "not_found" | "tree_name_empty";
     };
     responses: {
         /** @description The server did not do what the request asks. */
@@ -83,6 +140,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Unhealthy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listTrees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trees. The list is empty when the user has none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTree"];
+            };
+        };
+        responses: {
+            /** @description The new tree. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tree"];
+                };
+            };
+            /** @description The code is tree_name_empty, language_malformed or languages_equal. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tree. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tree"];
+                };
+            };
+            /** @description The tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             default: components["responses"]["Error"];

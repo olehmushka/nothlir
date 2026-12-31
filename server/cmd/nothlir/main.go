@@ -17,6 +17,9 @@ import (
 	"github.com/olehmushka/nothlir/server/internal/platform/httpserver"
 	"github.com/olehmushka/nothlir/server/internal/platform/postgres"
 	"github.com/olehmushka/nothlir/server/internal/platform/settings"
+	"github.com/olehmushka/nothlir/server/internal/trees"
+	treeshttp "github.com/olehmushka/nothlir/server/internal/trees/http"
+	treespostgres "github.com/olehmushka/nothlir/server/internal/trees/postgres"
 )
 
 // startTimeout is long, because a migration of a large database takes time.
@@ -80,13 +83,22 @@ func newApp(options ...fx.Option) *fx.App {
 		fx.StartTimeout(startTimeout),
 		fx.StopTimeout(stopTimeout),
 		fx.Provide(settings.FromEnvironment, newDatabase, newWebClient, httpserver.NewHandler, newServer),
+		fx.Provide(
+			func(database *postgres.Database) httpserver.Database { return database },
+			func(database *postgres.Database) trees.Store { return treespostgres.NewStore(database.Pool()) },
+			func() trees.Users { return trees.LocalUser{} },
+			trees.NewService,
+			func(service *trees.Service, users trees.Users) httpserver.Trees {
+				return treeshttp.NewHandler(service, users)
+			},
+		),
 		fx.Invoke(func(*httpserver.Server) {}),
 		fx.Options(options...),
 	)
 }
 
 // The server depends on the database, so the migrations are applied before it listens.
-func newDatabase(lifecycle fx.Lifecycle, s settings.Settings) (httpserver.Database, error) {
+func newDatabase(lifecycle fx.Lifecycle, s settings.Settings) (*postgres.Database, error) {
 	if s.DatabaseURL == "" {
 		return nil, fmt.Errorf("%s is not set", settings.DatabaseURLVariable)
 	}

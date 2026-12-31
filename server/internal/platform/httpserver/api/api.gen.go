@@ -12,15 +12,19 @@ import (
 	"net/http"
 
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for ErrorCode.
 const (
-	BadRequest       ErrorCode = "bad_request"
-	CrossOrigin      ErrorCode = "cross_origin"
-	InternalError    ErrorCode = "internal_error"
-	MethodNotAllowed ErrorCode = "method_not_allowed"
-	NotFound         ErrorCode = "not_found"
+	BadRequest        ErrorCode = "bad_request"
+	CrossOrigin       ErrorCode = "cross_origin"
+	InternalError     ErrorCode = "internal_error"
+	LanguageMalformed ErrorCode = "language_malformed"
+	LanguagesEqual    ErrorCode = "languages_equal"
+	MethodNotAllowed  ErrorCode = "method_not_allowed"
+	NotFound          ErrorCode = "not_found"
+	TreeNameEmpty     ErrorCode = "tree_name_empty"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -32,9 +36,15 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case InternalError:
 		return true
+	case LanguageMalformed:
+		return true
+	case LanguagesEqual:
+		return true
 	case MethodNotAllowed:
 		return true
 	case NotFound:
+		return true
+	case TreeNameEmpty:
 		return true
 	default:
 		return false
@@ -87,6 +97,51 @@ type Healthy struct {
 // HealthyStatus defines model for Healthy.Status.
 type HealthyStatus string
 
+// ID defines model for ID.
+type ID = openapi_types.UUID
+
+// Language A code of two or three small letters from ISO 639, such as uk.
+//
+// Examples: uk
+type Language = string
+
+// NewTree defines model for NewTree.
+type NewTree struct {
+	// MainLanguage A code of two or three small letters from ISO 639, such as uk.
+	//
+	// Examples: uk
+	MainLanguage Language `json:"mainLanguage"`
+
+	// Name Spaces at both ends are removed.
+	Name string `json:"name"`
+
+	// SecondLanguage A code of two or three small letters from ISO 639, such as uk.
+	//
+	// Examples: uk
+	SecondLanguage *Language `json:"secondLanguage,omitempty"`
+}
+
+// Tree defines model for Tree.
+type Tree struct {
+	Id ID `json:"id"`
+
+	// MainLanguage A code of two or three small letters from ISO 639, such as uk.
+	//
+	// Examples: uk
+	MainLanguage Language `json:"mainLanguage"`
+	Name         string   `json:"name"`
+
+	// SecondLanguage A code of two or three small letters from ISO 639, such as uk.
+	//
+	// Examples: uk
+	SecondLanguage *Language `json:"secondLanguage,omitempty"`
+}
+
+// TreeList defines model for TreeList.
+type TreeList struct {
+	Trees []Tree `json:"trees"`
+}
+
 // Unhealthy defines model for Unhealthy.
 type Unhealthy struct {
 	Status UnhealthyStatus `json:"status"`
@@ -95,11 +150,23 @@ type Unhealthy struct {
 // UnhealthyStatus defines model for Unhealthy.Status.
 type UnhealthyStatus string
 
+// CreateTreeJSONRequestBody defines body for CreateTree for application/json ContentType.
+type CreateTreeJSONRequestBody = NewTree
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetHealth Says if the server and its database work.
 	// (GET /api/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListTrees Gives the trees of the user, sorted by name.
+	// (GET /api/trees)
+	ListTrees(w http.ResponseWriter, r *http.Request)
+	// CreateTree Creates a tree. The user becomes its owner (TRE-001).
+	// (POST /api/trees)
+	CreateTree(w http.ResponseWriter, r *http.Request)
+	// GetTree Gives one tree.
+	// (GET /api/trees/{treeId})
+	GetTree(w http.ResponseWriter, r *http.Request, treeId ID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -116,6 +183,60 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTrees operation middleware
+func (siw *ServerInterfaceWrapper) ListTrees(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrees(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateTree operation middleware
+func (siw *ServerInterfaceWrapper) CreateTree(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateTree(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTree operation middleware
+func (siw *ServerInterfaceWrapper) GetTree(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTree(w, r, treeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -246,6 +367,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees", wrapper.ListTrees)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees", wrapper.CreateTree)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}", wrapper.GetTree)
 
 	return m
 }
@@ -304,11 +428,164 @@ func (response GetHealthdefaultJSONResponse) VisitGetHealthResponse(w http.Respo
 	return err
 }
 
+type ListTreesRequestObject struct {
+}
+
+type ListTreesResponseObject interface {
+	VisitListTreesResponse(w http.ResponseWriter) error
+}
+
+type ListTrees200JSONResponse TreeList
+
+func (response ListTrees200JSONResponse) VisitListTreesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTreesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListTreesdefaultJSONResponse) VisitListTreesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTreeRequestObject struct {
+	Body *CreateTreeJSONRequestBody
+}
+
+type CreateTreeResponseObject interface {
+	VisitCreateTreeResponse(w http.ResponseWriter) error
+}
+
+type CreateTree201JSONResponse Tree
+
+func (response CreateTree201JSONResponse) VisitCreateTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTree422JSONResponse Error
+
+func (response CreateTree422JSONResponse) VisitCreateTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTreedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateTreedefaultJSONResponse) VisitCreateTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTreeRequestObject struct {
+	TreeId ID `json:"treeId"`
+}
+
+type GetTreeResponseObject interface {
+	VisitGetTreeResponse(w http.ResponseWriter) error
+}
+
+type GetTree200JSONResponse Tree
+
+func (response GetTree200JSONResponse) VisitGetTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTree404JSONResponse Error
+
+func (response GetTree404JSONResponse) VisitGetTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTreedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetTreedefaultJSONResponse) VisitGetTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Says if the server and its database work.
 	// (GET /api/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// ListTrees Gives the trees of the user, sorted by name.
+	// (GET /api/trees)
+	ListTrees(ctx context.Context, request ListTreesRequestObject) (ListTreesResponseObject, error)
+	// CreateTree Creates a tree. The user becomes its owner (TRE-001).
+	// (POST /api/trees)
+	CreateTree(ctx context.Context, request CreateTreeRequestObject) (CreateTreeResponseObject, error)
+	// GetTree Gives one tree.
+	// (GET /api/trees/{treeId})
+	GetTree(ctx context.Context, request GetTreeRequestObject) (GetTreeResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -370,6 +647,87 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTrees operation middleware
+func (sh *strictHandler) ListTrees(w http.ResponseWriter, r *http.Request) {
+	var request ListTreesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTrees(ctx, request.(ListTreesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTrees")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTreesResponseObject); ok {
+		if err := validResponse.VisitListTreesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateTree operation middleware
+func (sh *strictHandler) CreateTree(w http.ResponseWriter, r *http.Request) {
+	var request CreateTreeRequestObject
+
+	var body CreateTreeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateTree(ctx, request.(CreateTreeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateTree")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateTreeResponseObject); ok {
+		if err := validResponse.VisitCreateTreeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTree operation middleware
+func (sh *strictHandler) GetTree(w http.ResponseWriter, r *http.Request, treeId ID) {
+	var request GetTreeRequestObject
+
+	request.TreeId = treeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTree(ctx, request.(GetTreeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTree")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTreeResponseObject); ok {
+		if err := validResponse.VisitGetTreeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

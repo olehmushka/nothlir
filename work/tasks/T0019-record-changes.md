@@ -2,7 +2,7 @@
 id: T0019
 title: Change a tree and record every change
 epic: E002
-status: todo
+status: done
 depends: [T0018]
 spec: [TRE-009, MAP-001, MAP-006, MAP-009]
 decisions: [D0006, D0009, D0010]
@@ -25,12 +25,12 @@ The name and the languages of a tree can be changed. Every change is recorded, a
 
 ## Acceptance criteria
 
-- [ ] MAP-006: creating and changing a tree each write one record with the user, the time, the command and the value before.
-- [ ] MAP-006: when the record can't be saved, the change is not saved either.
-- [ ] MAP-009: a change with an old version is refused, and the answer holds the newer value.
-- [ ] MAP-009: when two changes with the same version arrive at the same moment, exactly one is saved.
-- [ ] MAP-001: only the packages of Trees write to the table of trees.
-- [ ] TRE-009: the second language can be added, changed and removed.
+- [x] MAP-006: creating and changing a tree each write one record with the user, the time, the command and the value before.
+- [x] MAP-006: when the record can't be saved, the change is not saved either.
+- [x] MAP-009: a change with an old version is refused, and the answer holds the newer value.
+- [x] MAP-009: when two changes with the same version arrive at the same moment, exactly one is saved.
+- [x] MAP-001: only the packages of Trees write to the table of trees.
+- [x] TRE-009: the second language can be added, changed and removed.
 
 ## Verify
 

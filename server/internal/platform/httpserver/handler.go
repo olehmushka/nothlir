@@ -23,6 +23,7 @@ type Trees interface {
 	ListTrees(ctx context.Context, request api.ListTreesRequestObject) (api.ListTreesResponseObject, error)
 	CreateTree(ctx context.Context, request api.CreateTreeRequestObject) (api.CreateTreeResponseObject, error)
 	GetTree(ctx context.Context, request api.GetTreeRequestObject) (api.GetTreeResponseObject, error)
+	ChangeTree(ctx context.Context, request api.ChangeTreeRequestObject) (api.ChangeTreeResponseObject, error)
 }
 
 // NewHandler returns all addresses that the server answers. Without a web client, it answers only the API.

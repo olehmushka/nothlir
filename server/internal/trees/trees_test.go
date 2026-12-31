@@ -3,6 +3,7 @@ package trees_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/olehmushka/nothlir/server/internal/shared"
@@ -35,11 +36,38 @@ func (m memory) TreesOf(_ context.Context, user shared.ID) ([]trees.Tree, error)
 	return list, nil
 }
 
+func (m memory) TreeForChange(ctx context.Context, id shared.ID) (trees.Tree, error) {
+	return m.Tree(ctx, id)
+}
+
+func (m memory) Save(ctx context.Context, tree trees.Tree) error {
+	return m.Add(ctx, tree)
+}
+
+// records keeps the recorded changes without a database.
+type records []trees.Change
+
+func (r *records) Record(_ context.Context, change trees.Change) error {
+	*r = append(*r, change)
+	return nil
+}
+
+// atOnce runs the work without a transaction. The tests of the adapter prove that a real one works.
+type atOnce struct{}
+
+func (atOnce) InTransaction(ctx context.Context, work func(context.Context) error) error {
+	return work(ctx)
+}
+
+func serviceWith(store memory) *trees.Service {
+	return trees.NewService(store, &records{}, atOnce{})
+}
+
 func second(code string) *string { return &code }
 
 // TRE-001
 func TestTRE001TheUserWhoCreatesATreeIsItsOwner(t *testing.T) {
-	service := trees.NewService(memory{})
+	service := serviceWith(memory{})
 	user := shared.NewID()
 	created, err := service.Create(t.Context(), user, "Koval", "uk", nil)
 	if err != nil {
@@ -87,7 +115,7 @@ func TestNewTree(t *testing.T) {
 	for _, tt := range tests {
 		t.Run("TRE-009 "+tt.name, func(t *testing.T) {
 			store := memory{}
-			tree, err := trees.NewService(store).Create(t.Context(), shared.NewID(), tt.tree, tt.main, tt.second)
+			tree, err := serviceWith(store).Create(t.Context(), shared.NewID(), tt.tree, tt.main, tt.second)
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("error = %v, want %v", err, tt.want)
 			}
@@ -108,7 +136,7 @@ func TestNewTree(t *testing.T) {
 }
 
 func TestSpacesAroundTheNameAreRemoved(t *testing.T) {
-	tree, err := trees.NewService(memory{}).Create(t.Context(), shared.NewID(), "  Family Koval ", "uk", nil)
+	tree, err := serviceWith(memory{}).Create(t.Context(), shared.NewID(), "  Family Koval ", "uk", nil)
 	if err != nil || tree.Name != "Family Koval" {
 		t.Errorf("name = %q, %v", tree.Name, err)
 	}
@@ -116,7 +144,7 @@ func TestSpacesAroundTheNameAreRemoved(t *testing.T) {
 
 // MAP-003
 func TestMAP003OnlyAMemberHasAccess(t *testing.T) {
-	service := trees.NewService(memory{})
+	service := serviceWith(memory{})
 	owner, stranger := shared.NewID(), shared.NewID()
 	tree, err := service.Create(t.Context(), owner, "Koval", "uk", nil)
 	if err != nil {
@@ -143,6 +171,96 @@ func TestMAP003OnlyAMemberHasAccess(t *testing.T) {
 			_, err := service.Get(t.Context(), tt.user, tt.tree)
 			if tt.want && err != nil || !tt.want && err != trees.ErrNotFound {
 				t.Errorf("get: error = %v", err)
+			}
+		})
+	}
+}
+
+// MAP-006
+func TestMAP006CreatingAndChangingEachWriteOneRecord(t *testing.T) {
+	changes := &records{}
+	service := trees.NewService(memory{}, changes, atOnce{})
+	user := shared.NewID()
+	created, err := service.Create(t.Context(), user, "Koval", "uk", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, err := service.Change(t.Context(), user, created.ID, created.Version, "Melnyk", "uk", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed.Name != "Melnyk" || changed.Version <= created.Version {
+		t.Errorf("changed tree = %+v", changed)
+	}
+	want := records{
+		{Tree: created.ID, User: user, Command: "create_tree"},
+		{Tree: created.ID, User: user, Command: "change_tree", Before: &created},
+	}
+	if !reflect.DeepEqual(*changes, want) {
+		t.Errorf("records = %+v, want %+v", *changes, want)
+	}
+}
+
+// MAP-006
+func TestMAP006SavingTheSameValuesIsNotAChange(t *testing.T) {
+	changes := &records{}
+	service := trees.NewService(memory{}, changes, atOnce{})
+	user := shared.NewID()
+	created, err := service.Create(t.Context(), user, "Koval", "uk", second("en"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := service.Change(t.Context(), user, created.ID, created.Version, " Koval ", "uk", second("en"))
+	if err != nil || !reflect.DeepEqual(same, created) {
+		t.Errorf("tree = %+v, %v, want %+v", same, err, created)
+	}
+	if len(*changes) != 1 {
+		t.Errorf("records = %+v, want only the creation", *changes)
+	}
+}
+
+func TestRefusedChangeSavesNothing(t *testing.T) {
+	owner := shared.NewID()
+	tests := []struct {
+		name       string
+		user       shared.ID
+		oldVersion bool
+		tree, main string
+		second     *string
+		want       error
+	}{
+		{"MAP-009 old version", owner, true, "Melnyk", "uk", nil, trees.ErrChanged},
+		{"MAP-003 stranger", shared.NewID(), false, "Melnyk", "uk", nil, trees.ErrNotFound},
+		{"MAP-003 stranger with an old version", shared.NewID(), true, "Melnyk", "uk", nil, trees.ErrNotFound},
+		{"empty name", owner, false, " ", "uk", nil, trees.ErrNameEmpty},
+		{"TRE-009 malformed language", owner, false, "Koval", "u", nil, trees.ErrLanguageMalformed},
+		{"TRE-009 equal languages", owner, false, "Koval", "uk", second("uk"), trees.ErrLanguagesEqual},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, changes := memory{}, &records{}
+			service := trees.NewService(store, changes, atOnce{})
+			created, err := service.Create(t.Context(), owner, "Koval", "uk", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			version := created.Version
+			if tt.oldVersion {
+				version--
+			}
+			got, err := service.Change(t.Context(), tt.user, created.ID, version, tt.tree, tt.main, tt.second)
+			if !errors.Is(err, tt.want) {
+				t.Errorf("error = %v, want %v", err, tt.want)
+			}
+			// Only a member may see the current tree.
+			if want := (trees.Tree{}); tt.want != trees.ErrChanged && got != want {
+				t.Errorf("tree = %+v, want none", got)
+			}
+			if tt.want == trees.ErrChanged && got != created {
+				t.Errorf("tree = %+v, want the current one %+v", got, created)
+			}
+			if store[created.ID] != created || len(*changes) != 1 {
+				t.Errorf("saved %+v and %d records", store[created.ID], len(*changes))
 			}
 		})
 	}

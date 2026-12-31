@@ -48,7 +48,8 @@ export interface paths {
         };
         /** Gives one tree. */
         get: operations["getTree"];
-        put?: never;
+        /** Replaces the name and the languages of a tree. */
+        put: operations["changeTree"];
         post?: never;
         delete?: never;
         options?: never;
@@ -81,8 +82,27 @@ export interface components {
             mainLanguage: components["schemas"]["Language"];
             secondLanguage?: components["schemas"]["Language"];
         };
+        /**
+         * Format: int64
+         * @description A number that grows with each change. A command to change something carries the version that the user saw.
+         */
+        Version: number;
+        /** @description It holds all the values, and not only the changed ones. Without secondLanguage, the tree has only one language. */
+        TreeChange: {
+            version: components["schemas"]["Version"];
+            /** @description Spaces at both ends are removed. */
+            name: string;
+            mainLanguage: components["schemas"]["Language"];
+            secondLanguage?: components["schemas"]["Language"];
+        };
+        TreeConflict: {
+            /** @enum {string} */
+            code: "tree_changed";
+            tree: components["schemas"]["Tree"];
+        };
         Tree: {
             id: components["schemas"]["ID"];
+            version: components["schemas"]["Version"];
             name: string;
             mainLanguage: components["schemas"]["Language"];
             secondLanguage?: components["schemas"]["Language"];
@@ -222,6 +242,60 @@ export interface operations {
             };
             /** @description The tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeTree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreeChange"];
+            };
+        };
+        responses: {
+            /** @description The changed tree, with its new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tree"];
+                };
+            };
+            /** @description The tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The version is not the current one, so nothing was saved (MAP-009). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeConflict"];
+                };
+            };
+            /** @description The code is tree_name_empty, language_malformed or languages_equal. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

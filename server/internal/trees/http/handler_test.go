@@ -40,12 +40,31 @@ func (s *store) TreesOf(_ context.Context, user shared.ID) ([]trees.Tree, error)
 	return list, nil
 }
 
+func (s *store) TreeForChange(ctx context.Context, id shared.ID) (trees.Tree, error) {
+	return s.Tree(ctx, id)
+}
+
+func (s *store) Save(_ context.Context, changed trees.Tree) error {
+	for i, tree := range s.trees {
+		if tree.ID == changed.ID {
+			s.trees[i] = changed
+		}
+	}
+	return nil
+}
+
+func (s *store) Record(context.Context, trees.Change) error { return nil }
+
+func (s *store) InTransaction(ctx context.Context, work func(context.Context) error) error {
+	return work(ctx)
+}
+
 type signedIn shared.ID
 
 func (u signedIn) CurrentUser(context.Context) (shared.ID, error) { return shared.ID(u), nil }
 
 func handlerFor(s *store, user shared.ID) http.Handler {
-	return httpserver.NewHandler(nil, treeshttp.NewHandler(trees.NewService(s), signedIn(user)), nil)
+	return httpserver.NewHandler(nil, treeshttp.NewHandler(trees.NewService(s, s, s), signedIn(user)), nil)
 }
 
 func ask(handler http.Handler, method, target, body string) (int, string) {
@@ -72,9 +91,9 @@ func TestTRE009CreatedTreeIsGivenAndListed(t *testing.T) {
 			t.Errorf("empty list = %d %s", status, body)
 		}
 		id := create(t, handler, `{"name":"Koval",`+languages+`}`)
-		want := `{"id":"` + id + `","mainLanguage":"uk","name":"Koval"}`
+		want := `{"id":"` + id + `","mainLanguage":"uk","name":"Koval","version":1}`
 		if strings.Contains(languages, "second") {
-			want = `{"id":"` + id + `","mainLanguage":"uk","name":"Koval","secondLanguage":"en"}`
+			want = `{"id":"` + id + `","mainLanguage":"uk","name":"Koval","secondLanguage":"en","version":1}`
 		}
 		if status, body := ask(handler, http.MethodGet, "/api/trees/"+id, ""); status != http.StatusOK || body != want {
 			t.Errorf("tree = %d %s, want %s", status, body, want)
@@ -135,5 +154,59 @@ func TestMAP003StrangerCanNotLearnThatATreeExists(t *testing.T) {
 	}
 	if status, body := ask(stranger, http.MethodGet, "/api/trees", ""); status != http.StatusOK || body != `{"trees":[]}` {
 		t.Errorf("list = %d %s", status, body)
+	}
+}
+
+func TestTRE009LanguagesAreChangedAndTheSecondIsRemoved(t *testing.T) {
+	handler := handlerFor(&store{}, shared.NewID())
+	id := create(t, handler, `{"name":"Koval","mainLanguage":"uk","secondLanguage":"en"}`)
+	status, body := ask(handler, http.MethodPut, "/api/trees/"+id, `{"version":1,"name":"Melnyk","mainLanguage":"he"}`)
+	want := `{"id":"` + id + `","mainLanguage":"he","name":"Melnyk","version":2}`
+	if status != http.StatusOK || body != want {
+		t.Errorf("answer = %d %s, want %s", status, body, want)
+	}
+	if status, body := ask(handler, http.MethodGet, "/api/trees/"+id, ""); status != http.StatusOK || body != want {
+		t.Errorf("tree = %d %s, want %s", status, body, want)
+	}
+}
+
+func TestMAP009OldVersionIsRefusedWithTheNewerValue(t *testing.T) {
+	handler := handlerFor(&store{}, shared.NewID())
+	id := create(t, handler, `{"name":"Koval","mainLanguage":"uk"}`)
+	_, newer := ask(handler, http.MethodPut, "/api/trees/"+id, `{"version":1,"name":"Melnyk","mainLanguage":"uk"}`)
+	for _, version := range []string{`"version":1,`, `"version":3,`, ``} {
+		status, body := ask(handler, http.MethodPut, "/api/trees/"+id, `{`+version+`"name":"Lysenko","mainLanguage":"uk"}`)
+		if want := `{"code":"tree_changed","tree":` + newer + `}`; status != http.StatusConflict || body != want {
+			t.Errorf("%s answer = %d %s, want %s", version, status, body, want)
+		}
+	}
+	if _, body := ask(handler, http.MethodGet, "/api/trees/"+id, ""); body != newer {
+		t.Errorf("tree = %s, want %s", body, newer)
+	}
+}
+
+func TestMAP011RefusedChangeHasACode(t *testing.T) {
+	handler := handlerFor(&store{}, shared.NewID())
+	id := create(t, handler, `{"name":"Koval","mainLanguage":"uk"}`)
+	for values, code := range map[string]string{
+		`"name":" ","mainLanguage":"uk"`:                           "tree_name_empty",
+		`"name":"Koval","mainLanguage":"u"`:                        "language_malformed",
+		`"name":"Koval","mainLanguage":"uk","secondLanguage":"uk"`: "languages_equal",
+	} {
+		status, body := ask(handler, http.MethodPut, "/api/trees/"+id, `{"version":1,`+values+`}`)
+		if want := `{"code":"` + code + `"}`; status != http.StatusUnprocessableEntity || body != want {
+			t.Errorf("answer = %d %s, want %s", status, body, want)
+		}
+	}
+}
+
+func TestMAP003StrangerCanNotChangeATree(t *testing.T) {
+	s := &store{}
+	id := create(t, handlerFor(s, shared.NewID()), `{"name":"Koval","mainLanguage":"uk"}`)
+	for _, target := range []string{id, shared.NewID().String()} {
+		status, body := ask(handlerFor(s, shared.NewID()), http.MethodPut, "/api/trees/"+target, `{"version":7,"name":"Melnyk","mainLanguage":"uk"}`)
+		if status != http.StatusNotFound || body != `{"code":"not_found"}` {
+			t.Errorf("answer = %d %s", status, body)
+		}
 	}
 }

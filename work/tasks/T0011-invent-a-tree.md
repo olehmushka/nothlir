@@ -2,7 +2,7 @@
 id: T0011
 title: Invent a tree of any size
 epic: E001
-status: todo
+status: done
 depends: [T0001]
 spec: [ONT-020, ONT-022, ONT-023, ONT-027]
 decisions: [D0005]
@@ -29,12 +29,12 @@ One command makes an invented tree with as many people as asked. Tests of speed 
 
 ## Acceptance criteria
 
-- [ ] The same size and seed always give the same tree. Another seed gives another tree.
-- [ ] The tree has exactly the number of people asked for, also for 1 and for 0.
-- [ ] ONT-022: nobody is their own ancestor.
-- [ ] ONT-023: two people have at most one union.
-- [ ] ONT-027: a tree of 10,000 people has at least one pair of families that is joined by two unions, and people with more than one union.
-- [ ] One million people are made in under one minute, with less than 500 MB of memory. The pull request shows the numbers.
+- [x] The same size and seed always give the same tree. Another seed gives another tree.
+- [x] The tree has exactly the number of people asked for, also for 1 and for 0.
+- [x] ONT-022: nobody is their own ancestor.
+- [x] ONT-023: two people have at most one union.
+- [x] ONT-027: a tree of 10,000 people has at least one pair of families that is joined by two unions, and people with more than one union.
+- [x] One million people are made in under one minute, with less than 500 MB of memory. The pull request shows the numbers.
 
 ## Verify
 

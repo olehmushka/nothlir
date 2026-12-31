@@ -11,5 +11,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Without this, a test that reads a style file gets an empty text.
+    css: true,
   },
 });

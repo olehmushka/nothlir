@@ -1,9 +1,13 @@
 import { expect, type Locator, test } from "@playwright/test";
 
-import { changeLanguage, english, expectWorkingPage, hebrew, ukrainian } from "./languages";
+import { lowContrastTexts } from "./contrast";
+import { changeLanguage, english, expectWorkingPage, hebrew, type Language, ukrainian } from "./languages";
 
-// Add every new page here, so that MAP-010 is checked for it too.
-const paths = ["/"];
+// Add every new page here, with a text that only it shows, so that MAP-010 and MAP-013 are checked for it too.
+const pages = [
+  { path: "/", text: "home.summary" },
+  { path: "/no/such/page", text: "notFound.heading" },
+] as const;
 
 test("the page shows that the server and the database work", async ({ page }) => {
   await page.goto("/");
@@ -43,10 +47,48 @@ test("MAP-012: in Hebrew, the heading is on the right side of the screen", async
   expect((await textEdges(heading)).left).toBeGreaterThan(middle);
 });
 
+test("MAP-012: in Hebrew, the frame goes from right to left", async ({ page }) => {
+  await page.goto("/");
+  const name = page.getByRole("banner").getByRole("link", { name: "Nothlir" });
+  const state = page.getByRole("status");
+  const languageButton = (language: Language) =>
+    page.getByRole("banner").getByRole("button", { name: language.texts["language.label"] });
+  const askAgain = (language: Language) => page.getByRole("button", { name: language.texts["server.askAgain"] });
+
+  await expectWorkingPage(page, english);
+  expect(await leftEdge(name)).toBeLessThan(await leftEdge(languageButton(english)));
+  expect(await leftEdge(state)).toBeLessThan(await leftEdge(askAgain(english)));
+
+  await changeLanguage(page, english, hebrew);
+  await expectWorkingPage(page, hebrew);
+  expect(await leftEdge(name)).toBeGreaterThan(await leftEdge(languageButton(hebrew)));
+  expect(await leftEdge(state)).toBeGreaterThan(await leftEdge(askAgain(hebrew)));
+});
+
+for (const { path, text } of pages) {
+  test(`MAP-013: ${path} follows the light or dark setting of the device, and its text is easy to read`, async ({
+    page,
+  }) => {
+    const backgrounds: string[] = [];
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(path);
+      await expectWorkingPage(page, english, text);
+      backgrounds.push(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+      expect(await page.evaluate(lowContrastTexts), `texts of the ${colorScheme} page`).toEqual([]);
+
+      await page.getByRole("button", { name: english.texts["language.label"] }).click();
+      await expect(page.getByRole("option", { name: hebrew.name })).toBeVisible();
+      expect(await page.evaluate(lowContrastTexts), `texts of the ${colorScheme} page with an open list`).toEqual([]);
+    }
+    expect(backgrounds[0]).not.toBe(backgrounds[1]);
+  });
+}
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
 
-  for (const path of paths) {
+  for (const { path, text } of pages) {
     test(`MAP-010: ${path} can't be moved sideways in any language`, async ({ page }) => {
       await page.goto(path);
 
@@ -55,7 +97,7 @@ test.describe("on a phone", () => {
         if (next !== current) {
           await changeLanguage(page, current, next);
         }
-        await expectWorkingPage(page, next);
+        await expectWorkingPage(page, next, text);
 
         // The browser counts everything that a user can reach by moving the page, also to the left in Hebrew.
         const width = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -65,6 +107,11 @@ test.describe("on a phone", () => {
     });
   }
 });
+
+/** The distance from the left edge of the screen. */
+async function leftEdge(element: Locator) {
+  return element.evaluate((node) => node.getBoundingClientRect().left);
+}
 
 /** The heading element is as wide as the page, so its own edges say nothing. The edges of its text do. */
 function textEdges(heading: Locator) {

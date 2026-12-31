@@ -2,7 +2,7 @@
 id: T0002
 title: Show an empty page
 epic: E001
-status: todo
+status: done
 depends: []
 spec: [MAP-010]
 decisions: [D0005, D0007]
@@ -27,11 +27,11 @@ The web client builds, and shows a page with the name Nothlir. Agents have one c
 
 ## Acceptance criteria
 
-- [ ] The page shows the heading "Nothlir", and a test proves it.
-- [ ] `npm --prefix web run dev` starts the page for development.
-- [ ] The scripts `lint`, `test` and `build` exist, and `build` fails on a type error.
-- [ ] MAP-010: the page tells phones to use the real width of the screen, and has no fixed widths.
-- [ ] CI runs lint, tests and build on every pull request.
+- [x] The page shows the heading "Nothlir", and a test proves it.
+- [x] `npm --prefix web run dev` starts the page for development.
+- [x] The scripts `lint`, `test` and `build` exist, and `build` fails on a type error.
+- [x] MAP-010: the page tells phones to use the real width of the screen, and has no fixed widths.
+- [x] CI runs lint, tests and build on every pull request.
 
 ## Verify
 

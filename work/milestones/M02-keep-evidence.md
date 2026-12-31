@@ -24,6 +24,11 @@ import needs all of this, so it comes first.
 - Sources: ONT-046, SRC-001, SRC-002, SRC-003, SRC-004, SRC-006, MAP-004
 - Places: ONT-044, PLC-001, PLC-002, PLC-003, PLC-004, PLC-005, PLC-008
 
+## Before it starts
+
+- Specify how reliable a claim without a citation is, compared with the levels in SRC-004. ONT-005 needs it to choose the shown value. Proposal:
+  lower than every citation.
+
 ## Not included
 
 - Uploading photos and scans. Only links to them are kept.

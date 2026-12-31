@@ -4,7 +4,7 @@ title: Measure reading four generations from a million people
 epic: E001
 status: todo
 depends: [T0003, T0011]
-spec: [MAP-007]
+spec: [MAP-007, ONT-027]
 decisions: [D0006]
 ---
 
@@ -40,7 +40,10 @@ We know from a repeatable test that PostgreSQL is fast enough for the tree view,
 
 ```sh
 go -C server vet ./...
-NOTHLIR_TEST_DATABASE_URL=<address of an empty database> go -C server test ./...
-NOTHLIR_DATABASE_URL=<address of an empty database> go -C server run ./cmd/measure -people 1000000
+docker run --rm --detach --name nothlir-test --env POSTGRES_PASSWORD=test --publish 127.0.0.1:54320:5432 postgres:18
+until docker exec nothlir-test pg_isready --host 127.0.0.1; do sleep 1; done
+NOTHLIR_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:54320/postgres?sslmode=disable' go -C server test -count=1 ./...
+NOTHLIR_DATABASE_URL='postgres://postgres:test@127.0.0.1:54320/postgres?sslmode=disable' go -C server run ./cmd/measure -people 1000000
+docker stop nothlir-test
 go -C tools/work run . check
 ```

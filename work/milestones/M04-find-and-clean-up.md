@@ -22,3 +22,8 @@ duplicates and mistakes.
 - Relations: KIN-001, KIN-002, KIN-003, KIN-004, KIN-005, KIN-006, KIN-007, KIN-008
 - Duplicates: ONT-026, GEN-020, GEN-021, GEN-022, GEN-023, PLC-006, PLC-007, SRC-005
 - Warnings: ONT-006, GEN-030, GEN-031, GEN-032
+
+## Before it starts
+
+- Correct when two paths are different in KIN-001. Ann reaches her brother Chen through both Alice and Bob, so the rule gives more relations than the two in its
+  example. Proposal: paths through both parents of full siblings count as one.

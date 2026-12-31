@@ -63,7 +63,7 @@ func newApp(options ...fx.Option) *fx.App {
 		fx.NopLogger,
 		fx.StartTimeout(startTimeout),
 		fx.StopTimeout(stopTimeout),
-		fx.Provide(settings.FromEnvironment, newDatabase, httpserver.NewHandler, newServer),
+		fx.Provide(settings.FromEnvironment, newDatabase, newWebClient, httpserver.NewHandler, newServer),
 		fx.Invoke(func(*httpserver.Server) {}),
 		fx.Options(options...),
 	)
@@ -80,6 +80,19 @@ func newDatabase(lifecycle fx.Lifecycle, s settings.Settings) (httpserver.Databa
 	}
 	lifecycle.Append(fx.StartStopHook(database.Start, database.Close))
 	return database, nil
+}
+
+// newWebClient returns nil when the folder is not set, as in development.
+func newWebClient(lifecycle fx.Lifecycle, s settings.Settings) (*httpserver.WebClient, error) {
+	if s.WebDir == "" {
+		return nil, nil
+	}
+	client, err := httpserver.OpenWebClient(s.WebDir)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", settings.WebDirVariable, err)
+	}
+	lifecycle.Append(fx.StopHook(client.Close))
+	return client, nil
 }
 
 func newServer(lifecycle fx.Lifecycle, shutdowner fx.Shutdowner, s settings.Settings, handler http.Handler) *httpserver.Server {

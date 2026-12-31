@@ -34,7 +34,7 @@ func TestHealth(t *testing.T) {
 			// The clock in the bubble is not real, so the silent database takes no time.
 			synctest.Test(t, func(t *testing.T) {
 				answer := httptest.NewRecorder()
-				httpserver.NewHandler(tt.database).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/api/health", nil))
+				httpserver.NewHandler(tt.database, nil).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/api/health", nil))
 
 				if answer.Code != tt.code {
 					t.Errorf("status = %d, want %d", answer.Code, tt.code)

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -215,4 +216,54 @@ func TestHealthFollowsTheDatabase(t *testing.T) {
 	check(http.StatusOK, `{"status":"ok"}`)
 	postgrestest.Drop(t, databaseURL)
 	check(http.StatusServiceUnavailable, `{"status":"database unavailable"}`)
+}
+
+func TestWebFolderWithoutPageStopsTheProgram(t *testing.T) {
+	folder := t.TempDir()
+	cmd, output := program(t, withoutDatabase, freeAddress(t), "NOTHLIR_WEB_DIR="+folder)
+	var exit *exec.ExitError
+	if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
+		t.Fatalf("result = %v, want exit code 1", err)
+	}
+	got := output.String()
+	if !strings.HasPrefix(got, "nothlir: cannot start: NOTHLIR_WEB_DIR: ") ||
+		!strings.Contains(got, folder) || !strings.Contains(got, "index.html") {
+		t.Errorf("the error is not clear: %s", got)
+	}
+}
+
+func TestWebFolderIsOptional(t *testing.T) {
+	folder := t.TempDir()
+	if err := os.WriteFile(filepath.Join(folder, "index.html"), []byte("page"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, folder string
+		want         int
+	}{
+		{"set", folder, http.StatusOK},
+		{"empty", "", http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			address := freeAddress(t)
+			t.Setenv("NOTHLIR_ADDRESS", address)
+			t.Setenv("NOTHLIR_WEB_DIR", tt.folder)
+			app := newApp(replaceDatabase())
+			if err := app.Start(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			defer app.Stop(context.Background())
+			for path, want := range map[string]int{"/": tt.want, "/api/health": http.StatusOK} {
+				response, err := http.Get("http://" + address + path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				response.Body.Close()
+				if response.StatusCode != want {
+					t.Errorf("%s: status = %d, want %d", path, response.StatusCode, want)
+				}
+			}
+		})
+	}
 }

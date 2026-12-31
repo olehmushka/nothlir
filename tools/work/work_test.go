@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -18,6 +19,7 @@ func valid() map[string]string {
 		"work/tasks/T0001-owner.md":     task("T0001", "done", "[]", "[LIB-002]"),
 		"work/tasks/T0002-expiry.md":    task("T0002", "todo", "[T0001]", "[LIB-001]"),
 		"work/tasks/T0003-report.md":    task("T0003", "todo", "[T0002]", "[]"),
+		"server/owner_test.go":          "package server\n\n// LIB-002: a card has one owner.\n",
 	}
 }
 
@@ -117,6 +119,75 @@ func TestCheckReportsProblems(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCheckFindsRequirementsMissingFromSpec(t *testing.T) {
+	const second, done = "work/tasks/T0002-expiry.md", "work/tasks/T0001-owner.md"
+	for name, test := range map[string]struct {
+		path, old, new string
+		want           []string
+	}{
+		"in the criteria": {second, "] Works", "] LIB-002: works, and LIB-002 again", []string{second + ": names LIB-002, which is not in its spec"}},
+		"in the title":    {second, "title: Do", "title: LIB-002 Do", []string{second + ": names LIB-002, which is not in its spec"}},
+		"in a code block": {second, "\ntrue\n", "\ntest LIB-002\n", []string{second + ": names LIB-002, which is not in its spec"}},
+		"does not exist":  {second, "] Works", "] LIB-007: works", []string{second + ": names LIB-007, which is not in its spec"}},
+		"in the spec":     {second, "] Works", "] LIB-001: works", nil},
+		"not a prefix":    {second, "] Works", "] SHA-256 works", nil},
+		"in a done task":  {done, "] Works", "] LIB-001: works", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			files := valid()
+			changed := strings.Replace(files[test.path], test.old, test.new, 1)
+			if changed == files[test.path] {
+				t.Fatalf("nothing to replace: %q", test.old)
+			}
+			files[test.path] = changed
+			if problems, _ := build(t, files).check(); !slices.Equal(problems, test.want) {
+				t.Fatalf("want %q, got %q", test.want, problems)
+			}
+		})
+	}
+}
+
+func TestCheckFindsRequirementsWithoutTest(t *testing.T) {
+	const text = "// LIB-002: a card has one owner.\n"
+	missing := []string{"work/tasks/T0001-owner.md: is done, but no test names LIB-002"}
+	for path, want := range map[string][]string{
+		"server/a_test.go":                   nil,
+		"web/src/a.test.ts":                  nil,
+		"web/src/a.test.tsx":                 nil,
+		"e2e/tests/a.spec.ts":                nil,
+		"tools/other/a_test.go":              nil,
+		"server/a.go":                        missing,
+		"web/node_modules/lib/a.test.ts":     missing,
+		"server/vendor/lib/a_test.go":        missing,
+		"tools/work/a_test.go":               missing,
+		"tools/work/internal/deep/a_test.go": missing,
+	} {
+		t.Run(path, func(t *testing.T) {
+			files := valid()
+			delete(files, "server/owner_test.go")
+			files[path] = text
+			if problems, _ := build(t, files).check(); !slices.Equal(problems, want) {
+				t.Fatalf("want %q, got %q", want, problems)
+			}
+		})
+	}
+	t.Run("longer number", func(t *testing.T) {
+		files := valid()
+		files["server/owner_test.go"] = "// LIB-0021\n"
+		if problems, _ := build(t, files).check(); !slices.Equal(problems, missing) {
+			t.Fatalf("want %q, got %q", missing, problems)
+		}
+	})
+	t.Run("retired requirement", func(t *testing.T) {
+		files := valid()
+		delete(files, "server/owner_test.go")
+		files["spec/library.md"] = strings.Replace(files["spec/library.md"], "A card has an owner", "A card has an owner (retired)", 1)
+		if problems, _ := build(t, files).check(); len(problems) > 0 {
+			t.Fatalf("unexpected: %q", problems)
+		}
+	})
 }
 
 func TestCheckWarnsAboutLargeContext(t *testing.T) {

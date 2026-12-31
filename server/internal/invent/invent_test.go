@@ -87,6 +87,19 @@ func TestNobodyIsTheirOwnAncestor(t *testing.T) {
 	}
 }
 
+// ONT-020: each parent has a separate link, so a child can have only one known parent.
+func TestSomeChildrenHaveOneKnownParent(t *testing.T) {
+	for seed := range uint64(5) {
+		children := map[int]int{}
+		for _, parents := range collect(10_000, seed).parents {
+			children[len(parents)]++
+		}
+		if children[1] == 0 || children[2] == 0 {
+			t.Errorf("seed %d: %d children have one known parent and %d have two, want some of both", seed, children[1], children[2])
+		}
+	}
+}
+
 // ONT-023, and ONT-031: nobody is their own partner.
 func TestTwoPeopleHaveOneUnion(t *testing.T) {
 	for seed := range uint64(5) {

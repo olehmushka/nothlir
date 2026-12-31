@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -184,6 +185,11 @@ func (r *repository) loadSpec() error {
 
 // walkMarkdown calls visit for each Markdown file below dir, with a path relative to the root.
 func (r *repository) walkMarkdown(dir string, visit func(path, text string)) error {
+	return r.walk(dir, []string{".md"}, visit)
+}
+
+// walk calls visit for each file below dir with one of the endings. It skips folders with files that we did not write.
+func (r *repository) walk(dir string, endings []string, visit func(path, text string)) error {
 	start := filepath.Join(r.root, dir)
 	if _, err := os.Stat(start); errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -199,7 +205,8 @@ func (r *repository) walkMarkdown(dir string, visit func(path, text string)) err
 				return filepath.SkipDir
 			}
 		}
-		if entry.IsDir() || filepath.Ext(path) != ".md" {
+		hasEnding := func(ending string) bool { return strings.HasSuffix(path, ending) }
+		if entry.IsDir() || !slices.ContainsFunc(endings, hasEnding) {
 			return nil
 		}
 		text, err := readText(path)

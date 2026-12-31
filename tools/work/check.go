@@ -18,6 +18,8 @@ var (
 	decisionStatuses = []string{"proposed", "accepted", "superseded"}
 	markdownLink     = regexp.MustCompile(`\]\(([^)\s]+)\)`)
 	inlineCode       = regexp.MustCompile("`[^`]*`")
+	requirementID    = regexp.MustCompile(`\b([A-Z]{2,6})-\d{3}\b`)
+	testEndings      = []string{"_test.go", ".test.ts", ".test.tsx", ".spec.ts"}
 )
 
 func sorted[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
@@ -44,6 +46,7 @@ func (r *repository) check() (problems, warnings []string) {
 		}
 	}
 	r.checkCycles()
+	r.checkTests()
 	if err := r.walkMarkdown(".", r.checkLinks); err != nil {
 		r.problem("%v", err)
 	}
@@ -124,11 +127,58 @@ func (r *repository) checkTask(task *item) {
 			r.problem("%s: requirement %s is retired", task.path, id)
 		}
 	}
+	if task.status() == "todo" {
+		for _, id := range r.requirementIDs(task.title() + "\n" + task.body) {
+			if !slices.Contains(task.list("spec"), id) {
+				r.problem("%s: names %s, which is not in its spec", task.path, id)
+			}
+		}
+	}
 	for _, id := range task.list("decisions") {
 		if decision := r.decisions[id]; decision == nil {
 			r.problem("%s: decision %s does not exist", task.path, id)
 		} else if decision.status() == "superseded" && task.status() == "todo" {
 			r.problem("%s: decision %s is superseded", task.path, id)
+		}
+	}
+}
+
+// requirementIDs returns each requirement ID in the text once. The spec must use the prefix, so SHA-256 is not an ID.
+func (r *repository) requirementIDs(text string) []string {
+	var out []string
+	for _, match := range requirementID.FindAllStringSubmatch(text, -1) {
+		if _, known := r.prefixes[match[1]]; known && !slices.Contains(out, match[0]) {
+			out = append(out, match[0])
+		}
+	}
+	return out
+}
+
+// checkTests checks that a test names each requirement of the done tasks. It can't tell if the test is good.
+func (r *repository) checkTests() {
+	tested := map[string]bool{}
+	err := r.walk(".", testEndings, func(path, text string) {
+		// The tests of this tool use IDs only as examples.
+		if strings.HasPrefix(path, "tools/work/") {
+			return
+		}
+		for _, id := range r.requirementIDs(text) {
+			tested[id] = true
+		}
+	})
+	if err != nil {
+		r.problem("%v", err)
+		return
+	}
+	for _, id := range sorted(r.tasks) {
+		task := r.tasks[id]
+		if task.status() != "done" {
+			continue
+		}
+		for _, id := range task.list("spec") {
+			if req := r.requirements[id]; req != nil && !req.retired && !tested[id] {
+				r.problem("%s: is done, but no test names %s", task.path, id)
+			}
 		}
 	}
 }

@@ -2,7 +2,7 @@
 id: T0005
 title: Add Hebrew with right-to-left layout
 epic: E001
-status: todo
+status: done
 depends: [T0004]
 spec: [MAP-011, MAP-012]
 decisions: [D0007]
@@ -27,10 +27,10 @@ The page works in Hebrew from right to left, and a check stops styles that work 
 
 ## Acceptance criteria
 
-- [ ] MAP-011: the user can choose "עברית", and all texts are in Hebrew.
-- [ ] MAP-012: `dir` is `rtl` in Hebrew and `ltr` in English and Ukrainian, also after a change of language.
-- [ ] MAP-012: there is one component for showing a name from the data, and a test proves that it keeps the direction of the name.
-- [ ] `npm --prefix web run lint` fails on a style such as `margin-left` or `text-align: right`.
+- [x] MAP-011: the user can choose "עברית", and all texts are in Hebrew.
+- [x] MAP-012: `dir` is `rtl` in Hebrew and `ltr` in English and Ukrainian, also after a change of language.
+- [x] MAP-012: there is one component for showing a name from the data, and a test proves that it keeps the direction of the name.
+- [x] `npm --prefix web run lint` fails on a style such as `margin-left` or `text-align: right`.
 
 ## Verify
 

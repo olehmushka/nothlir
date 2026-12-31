@@ -7,11 +7,15 @@ import { App } from "./App";
 const summary = {
   en: "An application for genealogy",
   uk: "Застосунок для генеалогії",
+  he: "יישום לגנאלוגיה",
 };
+
+const direction = { en: "ltr", uk: "ltr", he: "rtl" };
 
 beforeEach(() => {
   localStorage.clear();
   document.documentElement.lang = "";
+  document.documentElement.dir = "";
   setBrowserLanguage("en-US");
 });
 
@@ -27,12 +31,14 @@ function setBrowserLanguage(tag: string) {
 function expectPageIn(language: keyof typeof summary) {
   expect(screen.getByText(summary[language])).toBeDefined();
   expect(document.documentElement.lang).toBe(language);
+  // MAP-012: the direction always follows the language.
+  expect(document.documentElement.dir).toBe(direction[language]);
 }
 
-async function chooseUkrainian() {
+async function chooseLanguage(name: string) {
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: /Language/ }));
-  await user.click(screen.getByRole("option", { name: "Українська" }));
+  await user.click(screen.getByRole("button", { name: /Language|Мова|שפה/ }));
+  await user.click(screen.getByRole("option", { name }));
 }
 
 test("the page shows the heading Nothlir", () => {
@@ -45,6 +51,8 @@ test.each([
   ["uk", "uk"],
   ["uk-UA", "uk"],
   ["en-GB", "en"],
+  ["he", "he"],
+  ["he-IL", "he"],
   ["fr-FR", "en"],
 ] as const)("MAP-011: the first visit with a browser in %s is in %s", (tag, language) => {
   setBrowserLanguage(tag);
@@ -59,7 +67,7 @@ test("MAP-011: the user changes the language without loading the page again", as
   const heading = screen.getByRole("heading", { level: 1 });
   expectPageIn("en");
 
-  await chooseUkrainian();
+  await chooseLanguage("Українська");
 
   expectPageIn("uk");
   expect(screen.queryByText(summary.en)).toBeNull();
@@ -67,11 +75,42 @@ test("MAP-011: the user changes the language without loading the page again", as
   expect(screen.getByRole("heading", { level: 1 })).toBe(heading);
 });
 
-test("MAP-011: the chosen language is used when the page is opened again", async () => {
+test("MAP-011, MAP-012: the texts and the direction follow each change of language", async () => {
+  render(<App />);
+  expectPageIn("en");
+
+  await chooseLanguage("עברית");
+  expectPageIn("he");
+  expect(screen.getByRole("button", { name: /שפה/ })).toBeDefined();
+
+  await chooseLanguage("Українська");
+  expectPageIn("uk");
+
+  await chooseLanguage("עברית");
+  expectPageIn("he");
+
+  await chooseLanguage("English");
+  expectPageIn("en");
+});
+
+test("MAP-011: Hebrew is used when the page is opened again", async () => {
   const { unmount } = render(<App />);
-  await chooseUkrainian();
+  await chooseLanguage("עברית");
   unmount();
   document.documentElement.lang = "";
+  document.documentElement.dir = "";
+
+  render(<App />);
+
+  expectPageIn("he");
+});
+
+test("MAP-011: the chosen language is used when the page is opened again", async () => {
+  const { unmount } = render(<App />);
+  await chooseLanguage("Українська");
+  unmount();
+  document.documentElement.lang = "";
+  document.documentElement.dir = "";
 
   render(<App />);
 
@@ -109,7 +148,7 @@ test("MAP-011: the language can change when the browser blocks storage", async (
 
   render(<App />);
   expectPageIn("en");
-  await chooseUkrainian();
+  await chooseLanguage("Українська");
 
   expectPageIn("uk");
 });

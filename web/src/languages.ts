@@ -1,10 +1,12 @@
 import en from "./messages/en.json";
+import he from "./messages/he.json";
 import uk from "./messages/uk.json";
 
 // The only list of languages. Each name is written in its own language.
 export const languages = [
-  { code: "en", name: "English", messages: en },
-  { code: "uk", name: "Українська", messages: uk },
+  { code: "en", name: "English", direction: "ltr", messages: en },
+  { code: "uk", name: "Українська", direction: "ltr", messages: uk },
+  { code: "he", name: "עברית", direction: "rtl", messages: he },
 ] as const;
 
 export type Language = (typeof languages)[number];

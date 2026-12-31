@@ -11,6 +11,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useLayoutEffect(() => {
     document.documentElement.lang = language.code;
+    document.documentElement.dir = language.direction;
   }, [language]);
 
   function changeLanguage(next: Language) {

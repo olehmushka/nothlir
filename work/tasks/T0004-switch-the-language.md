@@ -2,7 +2,7 @@
 id: T0004
 title: Switch the page between English and Ukrainian
 epic: E001
-status: todo
+status: done
 depends: [T0002]
 spec: [MAP-011]
 decisions: [D0007]
@@ -27,11 +27,11 @@ The user chooses the language of the page. Every later text has a place to go. H
 
 ## Acceptance criteria
 
-- [ ] MAP-011: the first visit uses the language of the browser, and English when we do not have that language.
-- [ ] MAP-011: the user changes the language, and the text and `lang` change without loading the page again.
-- [ ] MAP-011: after the page is opened again, the chosen language is still used.
-- [ ] A saved language that we do not have does not break the page. It is treated as a first visit.
-- [ ] The control works with only the keyboard.
+- [x] MAP-011: the first visit uses the language of the browser, and English when we do not have that language.
+- [x] MAP-011: the user changes the language, and the text and `lang` change without loading the page again.
+- [x] MAP-011: after the page is opened again, the chosen language is still used.
+- [x] A saved language that we do not have does not break the page. It is treated as a first visit.
+- [x] The control works with only the keyboard.
 
 ## Verify
 

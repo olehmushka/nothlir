@@ -108,3 +108,8 @@ The user can choose a second language. Then each person shows the name in both, 
 ### KIN-025: The view follows the direction of the language
 
 In Hebrew and Arabic, the order of people goes from right to left.
+
+### KIN-026: The tree view is the main page of a tree
+
+Opening a tree shows the tree view around the person who is shown first. Until the user chooses this person, it is the first one that was added. The list of
+people is a second page. An empty tree offers to add the first person.

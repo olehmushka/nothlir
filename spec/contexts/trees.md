@@ -67,3 +67,12 @@ The owner types the name of the tree to confirm. After 30 days everything in it 
 ### TRE-007: There is no limit on the size of a tree
 
 The application never asks the user to pay or to delete people because a tree is large.
+
+### TRE-008: Without sign-in, there is one local user
+
+Until sign-in exists, every request comes from this user, who owns every tree that they create. Later these trees can be given to a real user.
+
+### TRE-009: A tree has a main language for names, and may have a second one
+
+The user chooses them when the tree is created, and can change them later. The form first offers Ukrainian and English. The fields for a new name
+offer these languages, and the user can add a form in any other language.

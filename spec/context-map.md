@@ -128,3 +128,7 @@ English if not. The user can change the language at any time, and the browser re
 In Hebrew, the whole page goes from right to left. A name in another language keeps its own direction inside the page.
 
 - Given the interface in Hebrew, when the page shows the name "Olena Koval", then the letters of the name go from left to right.
+
+### MAP-013: The page can be light or dark
+
+It follows the setting of the device. Text is easy to read in both.

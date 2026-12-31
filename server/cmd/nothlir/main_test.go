@@ -15,23 +15,44 @@ import (
 	"time"
 
 	"go.uber.org/fx"
+
+	"github.com/olehmushka/nothlir/server/internal/platform/httpserver"
+	"github.com/olehmushka/nothlir/server/internal/platform/postgres/postgrestest"
 )
+
+// Values of NOTHLIR_TEST_RUN_MAIN.
+const (
+	withDatabase    = "with database"
+	withoutDatabase = "without database"
+)
+
+type answeringDatabase struct{}
+
+func (answeringDatabase) Ping(context.Context) error { return nil }
+
+// replaceDatabase lets the application start without PostgreSQL.
+func replaceDatabase() fx.Option {
+	return fx.Decorate(func() httpserver.Database { return answeringDatabase{} })
+}
 
 // The tests start this test program again as the real server, to see its exit code.
 func TestMain(m *testing.M) {
-	if os.Getenv("NOTHLIR_TEST_RUN_MAIN") == "1" {
+	switch os.Getenv("NOTHLIR_TEST_RUN_MAIN") {
+	case withDatabase:
 		main()
-		return
+	case withoutDatabase:
+		os.Exit(exitCode(run(replaceDatabase())))
 	}
 	os.Exit(m.Run())
 }
 
-func program(t *testing.T, address string) (*exec.Cmd, *bytes.Buffer) {
+func program(t *testing.T, mode, address string, environment ...string) (*exec.Cmd, *bytes.Buffer) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, os.Args[0])
-	cmd.Env = append(os.Environ(), "NOTHLIR_TEST_RUN_MAIN=1", "NOTHLIR_ADDRESS="+address)
+	cmd.Env = append(os.Environ(), "NOTHLIR_TEST_RUN_MAIN="+mode, "NOTHLIR_ADDRESS="+address)
+	cmd.Env = append(cmd.Env, environment...)
 	output := &bytes.Buffer{}
 	cmd.Stderr = output
 	return cmd, output
@@ -66,7 +87,7 @@ func TestAddressInUseStopsTheProgram(t *testing.T) {
 	defer listener.Close()
 	address := listener.Addr().String()
 
-	cmd, output := program(t, address)
+	cmd, output := program(t, withoutDatabase, address)
 	var exit *exec.ExitError
 	if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
 		t.Fatalf("result = %v, want exit code 1", err)
@@ -78,7 +99,7 @@ func TestAddressInUseStopsTheProgram(t *testing.T) {
 
 func TestStopSignalStopsTheProgramCleanly(t *testing.T) {
 	address := freeAddress(t)
-	cmd, output := program(t, address)
+	cmd, output := program(t, withoutDatabase, address)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +116,7 @@ func TestStopWaitsForStartedRequest(t *testing.T) {
 	address := freeAddress(t)
 	t.Setenv("NOTHLIR_ADDRESS", address)
 	started, finish := make(chan struct{}), make(chan struct{})
-	app := newApp(fx.Decorate(func(http.Handler) http.Handler {
+	app := newApp(replaceDatabase(), fx.Decorate(func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			close(started)
 			<-finish
@@ -138,4 +159,60 @@ func TestStopWaitsForStartedRequest(t *testing.T) {
 	if err := <-stopped; err != nil {
 		t.Errorf("stop: %v", err)
 	}
+}
+
+func TestDatabaseProblemStopsTheProgram(t *testing.T) {
+	closed := freeAddress(t)
+	tests := []struct{ name, databaseURL, want string }{
+		{"not set", "", "NOTHLIR_DATABASE_URL is not set"},
+		{"not valid", "postgres://nothlir:secret@127.0.0.1:wrong/nothlir", "NOTHLIR_DATABASE_URL: the address of the database is not valid"},
+		{"not reachable", "postgres://nothlir:secret@" + closed + "/nothlir", "cannot connect to the database"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd, output := program(t, withDatabase, freeAddress(t), "NOTHLIR_DATABASE_URL="+tt.databaseURL)
+			var exit *exec.ExitError
+			if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
+				t.Fatalf("result = %v, want exit code 1", err)
+			}
+			got := output.String()
+			if !strings.HasPrefix(got, "nothlir: cannot start: "+tt.want) {
+				t.Errorf("the error is not clear: %s", got)
+			}
+			if strings.Contains(got, "secret") {
+				t.Errorf("the error shows the password: %s", got)
+			}
+		})
+	}
+}
+
+func TestHealthFollowsTheDatabase(t *testing.T) {
+	databaseURL := postgrestest.Create(t)
+	address := freeAddress(t)
+	t.Setenv("NOTHLIR_ADDRESS", address)
+	t.Setenv("NOTHLIR_DATABASE_URL", databaseURL)
+	app := newApp()
+	if err := app.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	defer app.Stop(context.Background())
+
+	check := func(wantCode int, wantBody string) {
+		t.Helper()
+		response, err := http.Get("http://" + address + "/api/health")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.StatusCode != wantCode || string(body) != wantBody {
+			t.Errorf("answer = %d %s, want %d %s", response.StatusCode, body, wantCode, wantBody)
+		}
+	}
+	check(http.StatusOK, `{"status":"ok"}`)
+	postgrestest.Drop(t, databaseURL)
+	check(http.StatusServiceUnavailable, `{"status":"database unavailable"}`)
 }

@@ -9,31 +9,42 @@ import (
 	"os"
 	"time"
 
+	"go.uber.org/dig"
 	"go.uber.org/fx"
 
 	"github.com/olehmushka/nothlir/server/internal/platform/httpserver"
+	"github.com/olehmushka/nothlir/server/internal/platform/postgres"
 	"github.com/olehmushka/nothlir/server/internal/platform/settings"
 )
+
+// startTimeout is long, because a migration of a large database takes time.
+const startTimeout = 10 * time.Minute
 
 // stopTimeout is how long a started request may take after the program is told to stop.
 const stopTimeout = 30 * time.Second
 
 func main() {
-	code, err := run()
+	os.Exit(exitCode(run()))
+}
+
+// exitCode shows the error, if there is one, and returns the exit code of the program.
+func exitCode(code int, err error) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "nothlir:", err)
-		os.Exit(1)
+		return 1
 	}
-	os.Exit(code)
+	return code
 }
 
 // run starts the application, waits for a signal to stop, and returns the exit code.
-func run() (int, error) {
-	app := newApp()
+// Tests use the options to replace a part.
+func run(options ...fx.Option) (int, error) {
+	app := newApp(options...)
 	startCtx, cancelStart := context.WithTimeout(context.Background(), app.StartTimeout())
 	defer cancelStart()
 	if err := app.Start(startCtx); err != nil {
-		return 1, fmt.Errorf("cannot start: %w", err)
+		// Without RootCause, the error starts with a long list of Go functions.
+		return 1, fmt.Errorf("cannot start: %w", dig.RootCause(err))
 	}
 
 	signal := <-app.Wait()
@@ -50,11 +61,25 @@ func run() (int, error) {
 func newApp(options ...fx.Option) *fx.App {
 	return fx.New(
 		fx.NopLogger,
+		fx.StartTimeout(startTimeout),
 		fx.StopTimeout(stopTimeout),
-		fx.Provide(settings.FromEnvironment, httpserver.NewHandler, newServer),
+		fx.Provide(settings.FromEnvironment, newDatabase, httpserver.NewHandler, newServer),
 		fx.Invoke(func(*httpserver.Server) {}),
 		fx.Options(options...),
 	)
+}
+
+// The server depends on the database, so the migrations are applied before it listens.
+func newDatabase(lifecycle fx.Lifecycle, s settings.Settings) (httpserver.Database, error) {
+	if s.DatabaseURL == "" {
+		return nil, fmt.Errorf("%s is not set", settings.DatabaseURLVariable)
+	}
+	database, err := postgres.New(s.DatabaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", settings.DatabaseURLVariable, err)
+	}
+	lifecycle.Append(fx.StartStopHook(database.Start, database.Close))
+	return database, nil
 }
 
 func newServer(lifecycle fx.Lifecycle, shutdowner fx.Shutdowner, s settings.Settings, handler http.Handler) *httpserver.Server {

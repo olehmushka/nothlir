@@ -2,7 +2,7 @@
 id: T0010
 title: Test the application in a real browser
 epic: E001
-status: todo
+status: done
 depends: [T0007, T0009]
 spec: [MAP-010, MAP-011, MAP-012]
 decisions: [D0007]
@@ -27,11 +27,11 @@ A test opens the whole application in a browser, as a user does. Every later epi
 
 ## Acceptance criteria
 
-- [ ] The page opens and shows that the server and the database work.
-- [ ] MAP-011: the user changes between the three languages, and the choice is still there after the page is opened again.
-- [ ] MAP-012: in Hebrew, the heading is on the right side of the screen.
-- [ ] MAP-010: on a screen 360 pixels wide, no page can be moved sideways in any of the three languages.
-- [ ] CI runs the test on every pull request.
+- [x] The page opens and shows that the server and the database work.
+- [x] MAP-011: the user changes between the three languages, and the choice is still there after the page is opened again.
+- [x] MAP-012: in Hebrew, the heading is on the right side of the screen.
+- [x] MAP-010: on a screen 360 pixels wide, no page can be moved sideways in any of the three languages.
+- [x] CI runs the test on every pull request.
 
 ## Verify
 

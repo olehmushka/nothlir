@@ -1,0 +1,33 @@
+name: e2e
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: e2e/package.json
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: docker compose up --build --detach --wait
+      - run: npm --prefix e2e ci
+      - run: npm --prefix e2e run check:types
+      - run: npm --prefix e2e exec -- playwright install --with-deps chromium
+      - run: npm --prefix e2e test
+      - if: failure()
+        run: docker compose logs
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: e2e/test-results/
+          if-no-files-found: ignore

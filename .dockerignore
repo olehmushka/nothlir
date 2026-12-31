@@ -1,0 +1,6 @@
+# The image needs only the server and the web client.
+*
+!server
+!web
+web/node_modules
+web/dist

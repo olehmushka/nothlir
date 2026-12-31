@@ -1,0 +1,43 @@
+name: nothlir
+
+services:
+  server:
+    build: .
+    environment:
+      NOTHLIR_DATABASE_URL: postgres://postgres:nothlir@database:5432/nothlir?sslmode=disable
+    ports:
+      # There is no sign-in yet, so only this computer may open the page. Do not remove 127.0.0.1.
+      - 127.0.0.1:8080:8080
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, --quiet, --output-document=-, http://127.0.0.1:8080/api/health]
+      interval: 2s
+      timeout: 5s
+      retries: 5
+      # The server may take this long to apply migrations. The first success ends this time early.
+      start_period: 10m
+    # The server gives started requests 30 seconds to finish.
+    stop_grace_period: 35s
+
+  database:
+    image: docker.io/library/postgres:18
+    # The port is not published, so only the server can reach the database. That is why the password can be here.
+    # The user must not be called nothlir. The schema has that name, so PostgreSQL would look there first, and the
+    # server would not find its list of applied migrations at the second start.
+    environment:
+      POSTGRES_PASSWORD: nothlir
+      POSTGRES_DB: nothlir
+    volumes:
+      # From version 18, the volume belongs here and not in /var/lib/postgresql/data.
+      - database:/var/lib/postgresql
+    healthcheck:
+      # With --host, the check fails while the image prepares a new database, because that step uses only a socket.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=postgres, --dbname=nothlir]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  database:

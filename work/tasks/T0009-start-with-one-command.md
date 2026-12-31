@@ -2,7 +2,7 @@
 id: T0009
 title: Start the application with one command
 epic: E001
-status: todo
+status: done
 depends: [T0003, T0008]
 spec: []
 decisions: [D0006]
@@ -28,11 +28,11 @@ Someone with a new Linux computer and Docker or Podman gets a working applicatio
 
 ## Acceptance criteria
 
-- [ ] On a computer with only Git and Docker, `docker compose up` starts everything, and `http://127.0.0.1:8080` shows the page.
-- [ ] The page can't be opened from another computer in the network.
-- [ ] Data in the database is still there after `docker compose down` and `docker compose up`.
-- [ ] The server does not run as root in its container.
-- [ ] `README.md` says how to start the application, and how to start the parts for development.
+- [x] On a computer with only Git and Docker, `docker compose up` starts everything, and `http://127.0.0.1:8080` shows the page.
+- [x] The page can't be opened from another computer in the network.
+- [x] Data in the database is still there after `docker compose down` and `docker compose up`.
+- [x] The server does not run as root in its container.
+- [x] `README.md` says how to start the application, and how to start the parts for development.
 
 ## Verify
 

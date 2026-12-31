@@ -17,10 +17,13 @@ type Database interface {
 	Ping(ctx context.Context) error
 }
 
-// NewHandler returns all addresses that the server answers.
-func NewHandler(database Database) http.Handler {
+// NewHandler returns all addresses that the server answers. Without a web client, it answers only the API.
+func NewHandler(database Database, client *WebClient) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", health(database))
+	if client != nil {
+		client.register(mux)
+	}
 	return mux
 }
 

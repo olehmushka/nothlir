@@ -21,3 +21,12 @@ func TestAddress(t *testing.T) {
 		})
 	}
 }
+
+func TestWebDir(t *testing.T) {
+	for _, want := range []string{"", "/srv/web"} {
+		t.Setenv("NOTHLIR_WEB_DIR", want)
+		if got := settings.FromEnvironment().WebDir; got != want {
+			t.Errorf("folder = %q, want %q", got, want)
+		}
+	}
+}

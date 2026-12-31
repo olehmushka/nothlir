@@ -2,7 +2,7 @@
 id: T0008
 title: Serve the web client from the server
 epic: E001
-status: todo
+status: done
 depends: [T0001, T0002]
 spec: []
 decisions: [D0005, D0007]
@@ -26,11 +26,11 @@ One program gives both the page and the API, so there is one address to open.
 
 ## Acceptance criteria
 
-- [ ] `GET /` returns `index.html`, and so does an unknown address such as `/trees/1`.
-- [ ] An unknown address under `/api/` returns status 404 and not the page. So does a missing file under `/assets/`.
-- [ ] Files under `/assets/` may be kept by the browser for a year. `index.html` is checked again each time.
-- [ ] A request can never read a file outside the folder.
-- [ ] When the folder is set but has no `index.html`, the program stops at the start with a clear error.
+- [x] `GET /` returns `index.html`, and so does an unknown address such as `/trees/1`.
+- [x] An unknown address under `/api/` returns status 404 and not the page. So does a missing file under `/assets/`.
+- [x] Files under `/assets/` may be kept by the browser for a year. `index.html` is checked again each time.
+- [x] A request can never read a file outside the folder.
+- [x] When the folder is set but has no `index.html`, the program stops at the start with a clear error.
 
 ## Verify
 

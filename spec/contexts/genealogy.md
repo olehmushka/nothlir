@@ -75,8 +75,8 @@ This is used to compare dates. The original words stay as they are.
 
 ### GEN-010: A relative is added in one step
 
-From a person, the user can add a parent, child, partner, brother or sister, either new or already in the tree. The needed
-parentages or union are created together, or none of them are.
+From a person, the user can add a parent, child, partner, brother or sister, or a person with another link (an association), either
+new or already in the tree. The person and the needed links are created together, or none of them are.
 
 ### GEN-011: A brother or sister gets the same parents
 
@@ -109,6 +109,53 @@ Dead means that a death, burial or cremation is known. A person born over 110 ye
 ### GEN-017: Deleting a person shows what will be lost
 
 The application first shows the links to other people, then asks. A deleted person can be restored with the same links.
+
+### GEN-018: The form for a new person asks how they are related
+
+The user chooses a person in the tree and the link, such as father, daughter, wife or friend. "No relation" is also possible. When the form is
+opened from a person, that person is already chosen. A link that says the sex, such as "father", fills in the sex, and the user can
+change it.
+
+- Given Ann, when the user adds her daughter Maya, then Maya is saved as female and as a child of Ann.
+
+### GEN-019: The sex may be left out
+
+It is then shown as unknown. The application never guesses it from a name.
+
+## Requirements: names
+
+### GEN-040: The user types a given name and a surname
+
+The application makes the full name from them, with the given name first. The user can correct the full name, and then it stays as the user
+wrote it. Every part can be left out, and a person can be saved without any name.
+
+The form does not ask for a patronymic, because it comes from the father. A patronymic from an import is kept.
+
+### GEN-041: The surname at birth and the surname after marriage are different names
+
+The form for a new person asks for the birth name, and says that the surname is the one at birth. A married name is added as another name.
+
+- Given Olena, born Koval and married Bondar, then she has the birth name "Olena Koval" and the married name "Olena Bondar". The birth name is the
+  main name until the user chooses the other one.
+
+### GEN-042: One name can have several forms in the same language
+
+Records spell a name in different ways. Where one form is needed, the first one that was added in that language is shown.
+
+- Given the form "Oleh Koval", when "Oleg Koval" is added in the same language, then both are kept, and "Oleh Koval" is shown.
+
+## Requirements: list of people
+
+### GEN-050: The people of a tree are in a list
+
+It is sorted by surname and then by given name, and it is loaded in parts. Each person is shown once, with the main name in the main language of
+the tree. People without a surname come last. When two people have equal names, their order stays the same each time.
+
+### GEN-051: The list can be filtered by the start of a name
+
+The filter looks at the given name and the surname in every form of every name. Upper case does not matter. The rules for finding similar names are in [Search](search.md).
+
+- Given Olena, born Koval and married Bondar, when the user types "bon", then she is in the list.
 
 ## Requirements: duplicates
 

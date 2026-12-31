@@ -11,6 +11,7 @@ The user sees the family as a picture and moves through it. This is the main pag
 
 ## Done when
 
+- [ ] Opening a tree shows the tree view, and the list of people is a second page.
 - [ ] The user opens ancestors, descendants or the whole family of a person, and opens more generations branch by
   branch.
 - [ ] When every branch from Ann in ONT-027 is open, nine people are drawn, each one once.
@@ -20,7 +21,7 @@ The user sees the family as a picture and moves through it. This is the main pag
 
 ## Requirements
 
-- Views: KIN-020, KIN-021, KIN-022, KIN-023, KIN-024, KIN-025
+- Views: KIN-020, KIN-021, KIN-022, KIN-023, KIN-024, KIN-025, KIN-026
 - Speed: MAP-007
 
 ## Before it starts

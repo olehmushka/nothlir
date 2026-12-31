@@ -3,7 +3,6 @@ import { FormattedMessage } from "react-intl";
 
 import { useLanguage } from "./LanguageContext";
 import { findLanguage, languages } from "./languages";
-import "./LanguageSelect.css";
 
 export function LanguageSelect() {
   const { language, changeLanguage } = useLanguage();
@@ -24,7 +23,7 @@ export function LanguageSelect() {
       <Button>
         <SelectValue />
       </Button>
-      <Popover className="language-list">
+      <Popover>
         <ListBox>
           {languages.map(({ code, name }) => (
             <ListBoxItem key={code} id={code} textValue={name}>

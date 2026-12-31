@@ -1,6 +1,8 @@
 {
   "home.summary": "An application for genealogy",
   "language.label": "Language",
+  "notFound.firstPage": "Go to the first page",
+  "notFound.heading": "Page not found",
   "server.askAgain": "Ask again",
   "server.databaseUnavailable": "The database is unavailable",
   "server.noConnection": "No connection to the server",

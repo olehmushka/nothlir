@@ -1,6 +1,8 @@
 {
   "home.summary": "Застосунок для генеалогії",
   "language.label": "Мова",
+  "notFound.firstPage": "На головну сторінку",
+  "notFound.heading": "Сторінку не знайдено",
   "server.askAgain": "Запитати ще раз",
   "server.databaseUnavailable": "База даних недоступна",
   "server.noConnection": "Немає з’єднання із сервером",

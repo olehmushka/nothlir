@@ -34,7 +34,7 @@ export function ServerState() {
   }
 
   return (
-    <section>
+    <div className="server-state">
       {/* A screen reader reads each change in this element aloud, so the element itself always stays on the page. */}
       <p role="status">
         <FormattedMessage id={messageIds[state]} />
@@ -42,6 +42,6 @@ export function ServerState() {
       <Button onPress={askAgain}>
         <FormattedMessage id="server.askAgain" />
       </Button>
-    </section>
+    </div>
   );
 }

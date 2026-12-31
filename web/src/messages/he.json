@@ -1,6 +1,8 @@
 {
   "home.summary": "יישום לגנאלוגיה",
   "language.label": "שפה",
+  "notFound.firstPage": "לדף הראשי",
+  "notFound.heading": "הדף לא נמצא",
   "server.askAgain": "לשאול שוב",
   "server.databaseUnavailable": "מסד הנתונים אינו זמין",
   "server.noConnection": "אין חיבור לשרת",

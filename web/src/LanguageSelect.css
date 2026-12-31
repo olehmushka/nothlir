@@ -1,5 +1,0 @@
-/* The list opens over the page, so it needs its own background. */
-.language-list {
-  background: Canvas;
-  border: 1px solid;
-}

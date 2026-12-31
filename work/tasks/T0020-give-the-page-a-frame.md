@@ -2,7 +2,7 @@
 id: T0020
 title: Give the pages a frame and a style
 epic: E002
-status: todo
+status: done
 depends: [T0007, T0010]
 spec: [MAP-010, MAP-012, MAP-013]
 decisions: [D0007]
@@ -28,11 +28,11 @@ All pages share a frame with a header, and have one simple, compact and modern s
 
 ## Acceptance criteria
 
-- [ ] An unknown address shows a "page not found" page with a link to the first page.
-- [ ] MAP-013: the page follows the light or dark setting of the device, and the contrast of text is at least 4.5 to 1 in both.
-- [ ] MAP-010: at a width of 360 pixels, no page moves sideways in any language.
-- [ ] MAP-012: in Hebrew, the frame goes from right to left.
-- [ ] The pull request shows screenshots in light, dark, Hebrew and phone size.
+- [x] An unknown address shows a "page not found" page with a link to the first page.
+- [x] MAP-013: the page follows the light or dark setting of the device, and the contrast of text is at least 4.5 to 1 in both.
+- [x] MAP-010: at a width of 360 pixels, no page moves sideways in any language.
+- [x] MAP-012: in Hebrew, the frame goes from right to left.
+- [x] The pull request shows screenshots in light, dark, Hebrew and phone size.
 
 ## Verify
 

@@ -1,23 +1,21 @@
-import { FormattedMessage } from "react-intl";
+import { BrowserRouter, Route, Routes } from "react-router";
 
+import { FirstPage } from "./FirstPage";
+import { Frame } from "./Frame";
 import { LanguageProvider } from "./LanguageProvider";
-import { LanguageSelect } from "./LanguageSelect";
-import { ServerState } from "./ServerState";
-
-// The name of the application is the same in every language, so it is not in the language files.
-const applicationName = "Nothlir";
+import { NotFoundPage } from "./NotFoundPage";
 
 export function App() {
   return (
     <LanguageProvider>
-      <main>
-        <h1>{applicationName}</h1>
-        <p>
-          <FormattedMessage id="home.summary" />
-        </p>
-        <LanguageSelect />
-        <ServerState />
-      </main>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Frame />}>
+            <Route index element={<FirstPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
     </LanguageProvider>
   );
 }

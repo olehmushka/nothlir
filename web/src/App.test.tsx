@@ -14,6 +14,7 @@ const direction = { en: "ltr", uk: "ltr", he: "rtl" };
 
 beforeEach(() => {
   localStorage.clear();
+  window.history.replaceState(null, "", "/");
   document.documentElement.lang = "";
   document.documentElement.dir = "";
   setBrowserLanguage("en-US");
@@ -160,6 +161,8 @@ test("MAP-011: the language can be changed with only the keyboard", async () => 
   render(<App />);
 
   await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole("link", { name: "Nothlir" }));
+  await user.tab();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: /Language/ }));
   await user.keyboard("{Enter}{ArrowDown}{Enter}");
 
@@ -168,4 +171,33 @@ test("MAP-011: the language can be changed with only the keyboard", async () => 
   await waitFor(() => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /Мова/ }));
   });
+});
+
+test.each([
+  ["en-US", "Page not found", "Go to the first page"],
+  ["uk", "Сторінку не знайдено", "На головну сторінку"],
+  ["he", "הדף לא נמצא", "לדף הראשי"],
+])("in a browser in %s, an unknown address shows a page with a link to the first page", async (tag, heading, link) => {
+  const user = userEvent.setup();
+  setBrowserLanguage(tag);
+  window.history.replaceState(null, "", "/no/such/page");
+  render(<App />);
+
+  expect(screen.getByRole("heading", { level: 1, name: heading })).toBeDefined();
+  const language = screen.getByRole("button", { name: /Language|Мова|שפה/ });
+  await user.click(screen.getByRole("link", { name: link }));
+
+  expect(window.location.pathname).toBe("/");
+  expect(screen.getByRole("heading", { level: 1, name: "Nothlir" })).toBeDefined();
+  expect(screen.queryByText(heading)).toBeNull();
+  // The frame stays, so the browser did not load the page again.
+  expect(screen.getByRole("button", { name: /Language|Мова|שפה/ })).toBe(language);
+});
+
+test("the state of the server is in the frame of every page", () => {
+  window.history.replaceState(null, "", "/no/such/page");
+  render(<App />);
+
+  const footer = screen.getByRole("contentinfo");
+  expect(footer.contains(screen.getByRole("status"))).toBe(true);
 });

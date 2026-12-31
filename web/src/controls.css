@@ -1,0 +1,169 @@
+/* The style of the controls from React Aria. It gives each control a class and the attributes with "data-". */
+
+/* Button. The main button of a form or a dialog also has the class "main-button". */
+.react-aria-Button {
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.react-aria-Button[data-hovered],
+.react-aria-Button[data-pressed] {
+  background: var(--color-hover);
+}
+
+.react-aria-Button.main-button {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.react-aria-Button.main-button[data-hovered],
+.react-aria-Button.main-button[data-pressed] {
+  text-decoration: underline;
+}
+
+.react-aria-Button[data-disabled],
+.react-aria-Button.main-button[data-disabled] {
+  border: 1px dashed var(--color-control-line);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  cursor: default;
+}
+
+/* Text field. */
+.react-aria-TextField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.react-aria-Label {
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+.react-aria-Input {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  /* Safari on a phone zooms the page when the text of a field is smaller than 16 pixels. */
+  font: inherit;
+}
+
+.react-aria-Input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.react-aria-Input[data-invalid] {
+  border-color: var(--color-danger);
+}
+
+.react-aria-Input[data-disabled] {
+  border-style: dashed;
+  color: var(--color-muted);
+  /* Safari makes the text of a disabled field lighter without these. */
+  opacity: 1;
+  -webkit-text-fill-color: currentcolor;
+}
+
+.react-aria-FieldError {
+  color: var(--color-danger);
+  font-size: var(--text-small);
+}
+
+/* Select and its list. */
+.react-aria-Select {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.react-aria-Select .react-aria-Button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The small arrow that points down. */
+.react-aria-Select .react-aria-Button::after {
+  content: "";
+  inline-size: 0.6em;
+  block-size: 0.35em;
+  background: currentcolor;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.react-aria-Popover {
+  min-inline-size: var(--trigger-width);
+  overflow: auto;
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.react-aria-ListBox {
+  padding: var(--space-1);
+  outline: none;
+}
+
+.react-aria-ListBoxItem {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.react-aria-ListBoxItem[data-hovered],
+.react-aria-ListBoxItem[data-focused] {
+  background: var(--color-hover);
+}
+
+.react-aria-ListBoxItem[data-selected] {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.react-aria-ListBoxItem[data-focus-visible] {
+  outline-offset: -2px;
+}
+
+/* Dialog, inside a Modal. */
+.react-aria-ModalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  background: rgb(0 0 0 / 50%);
+}
+
+.react-aria-Modal {
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  max-block-size: 100%;
+  overflow: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.react-aria-Dialog {
+  padding: var(--space-4);
+  outline: none;
+}

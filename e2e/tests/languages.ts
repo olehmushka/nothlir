@@ -16,9 +16,9 @@ export async function changeLanguage(page: Page, from: Language, to: Language) {
   await page.getByRole("option", { name: to.name }).click();
 }
 
-/** Checks the page after the server has answered, so no text on it changes later. */
-export async function expectWorkingPage(page: Page, { name, texts }: Language) {
+/** Checks the page, which shows the given text, after the server has answered, so no text on it changes later. */
+export async function expectWorkingPage(page: Page, { name, texts }: Language, text: keyof typeof en = "home.summary") {
   await expect(page.getByRole("button", { name: texts["language.label"] })).toContainText(name);
-  await expect(page.getByText(texts["home.summary"])).toBeVisible();
+  await expect(page.getByText(texts[text])).toBeVisible();
   await expect(page.getByRole("status")).toHaveText(texts["server.works"]);
 }

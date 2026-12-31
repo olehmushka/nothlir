@@ -2,7 +2,7 @@
 id: T0015
 title: Show which tasks are taken
 epic: E001
-status: todo
+status: done
 depends: [T0014]
 spec: []
 decisions: [D0002]
@@ -27,11 +27,11 @@ Agents that work in parallel do not start the same task. The branch on GitHub sh
 
 ## Acceptance criteria
 
-- [ ] `next` marks a task as taken when `origin` has a branch that starts with its ID and a hyphen, and shows the name of the branch.
-- [ ] A branch such as `t00031-other` does not mark T0003.
-- [ ] When `origin` can't be read, `next` still lists the tasks, and says that it does not know which are taken.
-- [ ] `AGENTS.md` says how to name the branch and when to push it.
-- [ ] `AGENTS.md`, `docs/process.md` and `work/README.md` say the same about work in progress.
+- [x] `next` marks a task as taken when `origin` has a branch that starts with its ID and a hyphen, and shows the name of the branch.
+- [x] A branch such as `t00031-other` does not mark T0003.
+- [x] When `origin` can't be read, `next` still lists the tasks, and says that it does not know which are taken.
+- [x] `AGENTS.md` says how to name the branch and when to push it.
+- [x] `AGENTS.md`, `docs/process.md` and `work/README.md` say the same about work in progress.
 
 ## Verify
 

@@ -75,8 +75,10 @@ Split the task then.
 ## Build
 
 One agent works on one task, on one branch, in a fresh session. Tasks that `next` lists together can run in
-parallel, if they do not change the same files. An open pull request shows that a task is in progress, so no
-file records it.
+parallel, if they do not change the same files. The pushed branch shows that a task is in progress, so no
+file records it. The branch is named after the task file, in lower case, and the agent pushes it before it writes
+code. `next` marks a task that has a branch as taken. A branch can be left behind, so look at it before you decide
+that nobody works on the task.
 
 Acceptance criteria are fixed once the task is on `main`. If one is wrong, change it in a separate pull request.
 

@@ -18,16 +18,25 @@ func (r *repository) waitingFor(task *item) []string {
 	return out
 }
 
-func (r *repository) next(out io.Writer) {
+// next lists the tasks that can start, and marks the ones that have a branch. The error says why the branches
+// could not be read, if they could not.
+func (r *repository) next(out io.Writer, branches []string, err error) {
 	found := false
 	for _, id := range sorted(r.tasks) {
 		if task := r.tasks[id]; task.status() == "todo" && len(r.waitingFor(task)) == 0 {
-			fmt.Fprintf(out, "%s  %s\n", id, task.title())
+			line := id + "  " + task.title()
+			if taken := branchesOf(id, branches); len(taken) > 0 {
+				line += " (taken: " + strings.Join(taken, ", ") + ")"
+			}
+			fmt.Fprintln(out, line)
 			found = true
 		}
 	}
 	if !found {
 		fmt.Fprintln(out, "No task can start now.")
+	}
+	if err != nil {
+		fmt.Fprintf(out, "It is not known which tasks are taken, because origin can't be read: %v\n", err)
 	}
 }
 

@@ -201,7 +201,7 @@ func TestCheckWarnsAboutLargeContext(t *testing.T) {
 
 func TestNextListsOnlyReadyTasks(t *testing.T) {
 	var out strings.Builder
-	build(t, valid()).next(&out)
+	build(t, valid()).next(&out, nil, nil)
 	if out.String() != "T0002  Do T0002\n" {
 		t.Fatalf("got %q", out.String())
 	}

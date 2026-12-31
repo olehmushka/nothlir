@@ -23,8 +23,8 @@ Each file starts with fields between `---` lines. A field is `name: value` or `n
 | `spec` | task | Requirement IDs. Empty only for work with no visible behaviour, such as build setup |
 | `decisions` | task | Decision IDs from `docs/decisions/` |
 
-There is no status for work in progress or blocked work. An open pull request shows the first, and `depends`
-gives the second. This avoids merge conflicts and stale boards.
+There is no status for work in progress or blocked work. The pushed branch of the task shows the first, and
+`depends` gives the second. This avoids merge conflicts and stale boards.
 
 Files stay in place when they are done. If two branches take the same new ID, `check` fails, and the later branch
 takes the next free one.

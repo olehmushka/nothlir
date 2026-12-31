@@ -2,7 +2,7 @@
 id: T0006
 title: Fail when a text is not translated
 epic: E001
-status: todo
+status: done
 depends: [T0005]
 spec: [MAP-011]
 decisions: [D0007]
@@ -27,11 +27,11 @@ CI stops a pull request that adds a text for users in only one language, or writ
 
 ## Acceptance criteria
 
-- [ ] The check fails when a key is missing in one language.
-- [ ] The check fails when a language has a key that English does not have.
-- [ ] The check fails when a translation loses a variable, such as `{count}`.
-- [ ] Lint fails when a component contains text for users that does not come from the language files.
-- [ ] CI runs these checks on every pull request.
+- [x] The check fails when a key is missing in one language.
+- [x] The check fails when a language has a key that English does not have.
+- [x] The check fails when a translation loses a variable, such as `{count}`.
+- [x] Lint fails when a component contains text for users that does not come from the language files.
+- [x] CI runs these checks on every pull request.
 
 ## Verify
 

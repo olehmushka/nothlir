@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"go.uber.org/dig"
@@ -40,21 +42,35 @@ func exitCode(code int, err error) int {
 // Tests use the options to replace a part.
 func run(options ...fx.Option) (int, error) {
 	app := newApp(options...)
-	startCtx, cancelStart := context.WithTimeout(context.Background(), app.StartTimeout())
+	// This comes before the start. Without it, a signal kills the program until app.Wait is called, also when the address is
+	// already open.
+	signalled, ignoreSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer ignoreSignals()
+
+	startCtx, cancelStart := context.WithTimeout(signalled, app.StartTimeout())
 	defer cancelStart()
 	if err := app.Start(startCtx); err != nil {
+		if signalled.Err() != nil {
+			// Someone asked the program to stop while it was starting. This is not a failure.
+			return 0, nil
+		}
 		// Without RootCause, the error starts with a long list of Go functions.
 		return 1, fmt.Errorf("cannot start: %w", dig.RootCause(err))
 	}
 
-	signal := <-app.Wait()
+	code := 0
+	select {
+	case <-signalled.Done():
+	case shutdown := <-app.Wait():
+		code = shutdown.ExitCode
+	}
 
 	stopCtx, cancelStop := context.WithTimeout(context.Background(), app.StopTimeout())
 	defer cancelStop()
 	if err := app.Stop(stopCtx); err != nil {
 		return 1, fmt.Errorf("cannot stop cleanly: %w", err)
 	}
-	return signal.ExitCode, nil
+	return code, nil
 }
 
 // newApp wires the parts together. Tests use the options to replace a part.

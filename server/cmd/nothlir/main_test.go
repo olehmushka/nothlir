@@ -25,6 +25,7 @@ import (
 const (
 	withDatabase    = "with database"
 	withoutDatabase = "without database"
+	signalInStart   = "signal in start"
 )
 
 type answeringDatabase struct{}
@@ -43,8 +44,26 @@ func TestMain(m *testing.M) {
 		main()
 	case withoutDatabase:
 		os.Exit(exitCode(run(replaceDatabase())))
+	case signalInStart:
+		os.Exit(exitCode(run(replaceDatabase(), fx.Invoke(stopInStart))))
 	}
 	os.Exit(m.Run())
+}
+
+// stopInStart sends the stop signal when the address is already open, but the start has not ended. The start then takes
+// longer than the test allows, like a long migration, unless the signal ends it.
+func stopInStart(lifecycle fx.Lifecycle) {
+	lifecycle.Append(fx.StartHook(func(ctx context.Context) error {
+		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Minute):
+			return errors.New("the signal did not end the start")
+		}
+	}))
 }
 
 func program(t *testing.T, mode, address string, environment ...string) (*exec.Cmd, *bytes.Buffer) {
@@ -109,6 +128,13 @@ func TestStopSignalStopsTheProgramCleanly(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := cmd.Wait(); err != nil {
+		t.Fatalf("result = %v, want exit code 0. Output: %s", err, output)
+	}
+}
+
+func TestStopSignalInStartStopsTheProgramCleanly(t *testing.T) {
+	cmd, output := program(t, signalInStart, freeAddress(t))
+	if err := cmd.Run(); err != nil {
 		t.Fatalf("result = %v, want exit code 0. Output: %s", err, output)
 	}
 }

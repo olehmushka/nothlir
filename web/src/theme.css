@@ -22,6 +22,20 @@
   --color-line: light-dark(#d5dcd9, #333d3a);
   --color-control-line: light-dark(#7b8782, #75827d);
 
+  /* The sign of a person in the tree. Its shape shows the sex too. */
+  --color-male: light-dark(#cfe0ee, #2b4560);
+  --color-on-male: light-dark(#1d4569, #cfe3f5);
+  --color-female: light-dark(#f3d9cf, #663d30);
+  --color-on-female: light-dark(#7a3219, #fbdccf);
+
+  /* Each couple in the tree and the lines to its children. With more couples, the colours repeat. */
+  --color-couple-1: light-dark(#1c674c, #7fcaa8);
+  --color-couple-2: light-dark(#b4532a, #f0a27e);
+  --color-couple-3: light-dark(#2c6799, #8fc1ec);
+  --color-couple-4: light-dark(#8a6a00, #e0c259);
+  --color-couple-5: light-dark(#7c4a86, #d3a5dd);
+  --color-couple-6: light-dark(#a8325e, #f08fb4);
+
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;

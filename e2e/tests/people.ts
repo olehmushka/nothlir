@@ -5,11 +5,13 @@ export async function addPerson(
   request: APIRequestContext,
   tree: string,
   names: { ukrainian: string; english: string },
+  sex: "female" | "male" = "female",
 ): Promise<{ id: string }> {
-  return sendPerson(request, tree, [
+  const forms = [
     { language: "uk", original: true, fullName: names.ukrainian },
     { language: "en", original: false, fullName: names.english },
-  ]);
+  ];
+  return sendPerson(request, tree, forms, sex);
 }
 
 /** Adds a person whose birth name has a given name and a surname. The list is sorted and filtered by these two. */
@@ -25,9 +27,9 @@ export async function addPersonWithParts(
   ]);
 }
 
-async function sendPerson(request: APIRequestContext, tree: string, forms: object[]) {
+async function sendPerson(request: APIRequestContext, tree: string, forms: object[], sex = "female") {
   const answer = await request.post(`/api/trees/${tree}/people`, {
-    data: { names: [{ type: "birth", forms }], sex: "female" },
+    data: { names: [{ type: "birth", forms }], sex },
   });
   expect(answer.status()).toBe(201);
   return (await answer.json()) as { id: string };

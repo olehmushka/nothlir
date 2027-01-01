@@ -40,7 +40,7 @@ test("ONT-040, GEN-015, GEN-041, GEN-051, MAP-006: recorded people are still the
     await page.getByText(texts["sex.female"], { exact: true }).click();
     await page.getByRole("button", { name: texts["person.add"] }).click();
     // KIN-026: the tree opens around her. Her card leads to her page.
-    await page.getByRole("main").getByRole("link", { name: "Олена Коваль Olena Koval" }).click();
+    await page.getByRole("main").getByRole("button", { name: "Олена Коваль Olena Koval" }).click();
     await expect(heading).toHaveText("Олена Коваль Olena Koval");
     await expect(birth.getByRole("definition")).toHaveText(["Олена Коваль", "Olena Koval"]);
     await expect(sex.getByText(texts["sex.female"], { exact: true })).toBeVisible();

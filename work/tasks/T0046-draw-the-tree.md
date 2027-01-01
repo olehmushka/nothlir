@@ -2,7 +2,7 @@
 id: T0046
 title: Draw the tree
 epic: E003
-status: todo
+status: done
 depends: [T0043, T0045]
 spec: [KIN-020, KIN-022, KIN-024, KIN-025, KIN-026, ONT-027, MAP-012, MAP-013]
 decisions: [D0007, D0011]
@@ -27,12 +27,12 @@ The page of the tree shows everyone from the answer of the server as cards with 
 
 ## Acceptance criteria
 
-- [ ] KIN-020, ONT-027: a browser test sees the nine people of the family, each one once.
-- [ ] KIN-022: both partners of Ann are next to her.
-- [ ] KIN-024: each card has both names when both exist. Without a second language, it has one.
-- [ ] KIN-025, MAP-012: in Hebrew, the picture goes from right to left and an English name keeps its direction.
-- [ ] A very long name does not make the card larger, and the whole name can still be read by a screen reader.
-- [ ] MAP-013: cards, lines and labels are easy to see in both themes.
+- [x] KIN-020, ONT-027: a browser test sees the nine people of the family, each one once.
+- [x] KIN-022: both partners of Ann are next to her.
+- [x] KIN-024: each card has both names when both exist. Without a second language, it has one.
+- [x] KIN-025, MAP-012: in Hebrew, the picture goes from right to left and an English name keeps its direction.
+- [x] A very long name does not make the card larger, and the whole name can still be read by a screen reader.
+- [x] MAP-013: cards, lines and labels are easy to see in both themes.
 
 ## Verify
 

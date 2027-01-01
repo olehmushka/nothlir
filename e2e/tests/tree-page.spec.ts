@@ -9,7 +9,7 @@ const olena = { ukrainian: "Олена Коваль", english: "Olena Koval" };
 const taras = { ukrainian: "Тарас Шевчук", english: "Taras Shevchuk" };
 
 const inMiddle = (page: Page, person: typeof olena) =>
-  page.getByRole("main").getByRole("link", { name: `${person.ukrainian} ${person.english}` });
+  page.getByRole("main").getByRole("button", { name: `${person.ukrainian} ${person.english}` });
 
 test("KIN-026: a tree opens around its first person, in the middle of a page that fills the window", async ({
   page,
@@ -113,7 +113,7 @@ test.describe("on a phone", () => {
       await page.getByRole("textbox", { name: texts["name.givenName"], exact: true }).first().fill(long);
       await page.getByRole("button", { name: texts["person.add"] }).tap();
 
-      await expect(page.getByRole("main").getByRole("link", { name: long })).toBeVisible();
+      await expect(page.getByRole("main").getByRole("button", { name: long })).toBeVisible();
       expect(new URL(page.url()).pathname).toBe(`/trees/${tree.id}`);
       await expectWorkingPage(page, language, "tree.family");
       await expectFits();

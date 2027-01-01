@@ -629,6 +629,35 @@ paths:
         default:
           $ref: "#/components/responses/Error"
   /api/trees/{treeId}/people/{personId}/relatives:
+    get:
+      operationId: getRelatives
+      summary: Gives the parents, partners, children, brothers and sisters of a person (KIN-027).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      responses:
+        "200":
+          description: The relatives of the person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Relatives"
+        "404":
+          description: The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
     post:
       operationId: addRelative
       summary: Adds a parent, child, partner, brother or sister of a person in one step (GEN-010).
@@ -1322,6 +1351,118 @@ components:
           maxItems: 2
           items:
             $ref: "#/components/schemas/ID"
+    Relatives:
+      type: object
+      description: >-
+        The same person can be in more than one list. The answer has no words such as "brother", because the client chooses them from the
+        sex.
+      required: [people, parents, partners, children, siblings]
+      properties:
+        people:
+          type: array
+          description: Everyone who is named by an ID in the other lists, each one once. The person who was asked about is the first.
+          items:
+            $ref: "#/components/schemas/RelatedPerson"
+        parents:
+          type: array
+          items:
+            $ref: "#/components/schemas/RelatedParent"
+        partners:
+          type: array
+          description: They are in the order in which the unions were added.
+          items:
+            $ref: "#/components/schemas/RelatedPartner"
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/RelatedChild"
+        siblings:
+          type: array
+          description: Everyone else who has a parent of this person, by a link of any kind.
+          items:
+            $ref: "#/components/schemas/RelatedSibling"
+    RelatedPerson:
+      type: object
+      required: [id]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        name:
+          description: >-
+            The main name in the main language of the tree, or its original if it has no form in this language (ONT-040). It is left out
+            when the person has no name.
+          $ref: "#/components/schemas/NameForm"
+        secondName:
+          description: >-
+            The main name in the second language of the tree, or its original (KIN-024). It is left out when the tree has no second
+            language, and when it would be the same form as the name.
+          $ref: "#/components/schemas/NameForm"
+        sex:
+          description: It is left out when the sex is unknown (GEN-019).
+          $ref: "#/components/schemas/SexValue"
+    RelatedParent:
+      type: object
+      required: [personId, parentages]
+      properties:
+        personId:
+          $ref: "#/components/schemas/ID"
+        parentages:
+          type: array
+          description: All links from the child to this parent. There can be more than one, of different kinds (ONT-020).
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Parentage"
+    RelatedPartner:
+      type: object
+      required: [personId, union]
+      properties:
+        personId:
+          $ref: "#/components/schemas/ID"
+        union:
+          $ref: "#/components/schemas/Union"
+    RelatedChild:
+      type: object
+      required: [personId, parentages, otherParents]
+      properties:
+        personId:
+          $ref: "#/components/schemas/ID"
+        parentages:
+          type: array
+          description: All links from this child to the person who was asked about.
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Parentage"
+        otherParents:
+          type: array
+          description: All other parents of this child, also those who are no partners of the person. It is empty when none is known.
+          items:
+            $ref: "#/components/schemas/RelatedParent"
+    RelatedSibling:
+      type: object
+      description: >-
+        With two shared birth parents, the two are full siblings. With one, they are half-siblings, or it is not known if a birth parent
+        is missing (KIN-004). With none, they are siblings only by other links, such as adoptive ones.
+      required: [personId, sharedParents, birthParentMissing]
+      properties:
+        personId:
+          $ref: "#/components/schemas/ID"
+        sharedParents:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/SharedParent"
+        birthParentMissing:
+          type: boolean
+          description: It is true when at least one of the two has fewer than two birth parents in the tree.
+    SharedParent:
+      type: object
+      required: [personId, birth]
+      properties:
+        personId:
+          $ref: "#/components/schemas/ID"
+        birth:
+          type: boolean
+          description: It is true when this is a birth parent of both.
     NameChange:
       type: object
       description: It holds the whole name, and not only the changed values. A form that is not here is removed.

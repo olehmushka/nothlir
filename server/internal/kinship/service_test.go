@@ -46,13 +46,23 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 		{"no answer", answers{mayRead: true, accessError: failure}, failure, 0},
 		{"member", answers{mayRead: true}, nil, 1},
 	} {
-		var limits []int
-		service := kinship.NewService(answers{limits: &limits}, tt.access)
-		if _, err := service.TreeView(t.Context(), shared.NewID(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.want) {
-			t.Errorf("%s: %v, want %v", tt.name, err, tt.want)
-		}
-		if len(limits) != tt.asked || tt.asked == 1 && limits[0] != 3 {
-			t.Errorf("%s: Genealogy was asked with the limits %v, want %d questions with 3", tt.name, limits, tt.asked)
+		for question, ask := range map[string]func(*kinship.Service) error{
+			"tree view": func(service *kinship.Service) error {
+				_, err := service.TreeView(t.Context(), shared.NewID(), shared.NewID(), shared.NewID())
+				return err
+			},
+			"relatives": func(service *kinship.Service) error {
+				_, err := service.Relatives(t.Context(), shared.NewID(), shared.NewID(), shared.NewID())
+				return err
+			},
+		} {
+			var limits []int
+			if err := ask(kinship.NewService(answers{limits: &limits}, tt.access)); !errors.Is(err, tt.want) {
+				t.Errorf("%s, %s: %v, want %v", question, tt.name, err, tt.want)
+			}
+			if len(limits) != tt.asked || tt.asked == 1 && limits[0] != 3 {
+				t.Errorf("%s, %s: Genealogy was asked with the limits %v, want %d questions with 3", question, tt.name, limits, tt.asked)
+			}
 		}
 	}
 }

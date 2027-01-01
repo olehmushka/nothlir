@@ -623,8 +623,68 @@ type Person struct {
 	Version Version `json:"version"`
 }
 
+// RelatedChild defines model for RelatedChild.
+type RelatedChild struct {
+	// OtherParents All other parents of this child, also those who are no partners of the person. It is empty when none is known.
+	OtherParents []RelatedParent `json:"otherParents"`
+
+	// Parentages All links from this child to the person who was asked about.
+	Parentages []Parentage `json:"parentages"`
+	PersonId   ID          `json:"personId"`
+}
+
+// RelatedParent defines model for RelatedParent.
+type RelatedParent struct {
+	// Parentages All links from the child to this parent. There can be more than one, of different kinds (ONT-020).
+	Parentages []Parentage `json:"parentages"`
+	PersonId   ID          `json:"personId"`
+}
+
+// RelatedPartner defines model for RelatedPartner.
+type RelatedPartner struct {
+	PersonId ID    `json:"personId"`
+	Union    Union `json:"union"`
+}
+
+// RelatedPerson defines model for RelatedPerson.
+type RelatedPerson struct {
+	Id ID `json:"id"`
+
+	// Name The main name in the main language of the tree, or its original if it has no form in this language (ONT-040). It is left out when the person has no name.
+	Name *NameForm `json:"name,omitempty"`
+
+	// SecondName The main name in the second language of the tree, or its original (KIN-024). It is left out when the tree has no second language, and when it would be the same form as the name.
+	SecondName *NameForm `json:"secondName,omitempty"`
+
+	// Sex It is left out when the sex is unknown (GEN-019).
+	Sex *SexValue `json:"sex,omitempty"`
+}
+
+// RelatedSibling With two shared birth parents, the two are full siblings. With one, they are half-siblings, or it is not known if a birth parent is missing (KIN-004). With none, they are siblings only by other links, such as adoptive ones.
+type RelatedSibling struct {
+	// BirthParentMissing It is true when at least one of the two has fewer than two birth parents in the tree.
+	BirthParentMissing bool           `json:"birthParentMissing"`
+	PersonId           ID             `json:"personId"`
+	SharedParents      []SharedParent `json:"sharedParents"`
+}
+
 // Relation What the relative is to the person. A sibling is a brother or a sister.
 type Relation string
+
+// Relatives The same person can be in more than one list. The answer has no words such as "brother", because the client chooses them from the sex.
+type Relatives struct {
+	Children []RelatedChild  `json:"children"`
+	Parents  []RelatedParent `json:"parents"`
+
+	// Partners They are in the order in which the unions were added.
+	Partners []RelatedPartner `json:"partners"`
+
+	// People Everyone who is named by an ID in the other lists, each one once. The person who was asked about is the first.
+	People []RelatedPerson `json:"people"`
+
+	// Siblings Everyone else who has a parent of this person, by a link of any kind.
+	Siblings []RelatedSibling `json:"siblings"`
+}
 
 // SeenSex A sex that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough.
 type SeenSex struct {
@@ -676,6 +736,13 @@ type SexConflictCode string
 
 // SexValue defines model for SexValue.
 type SexValue string
+
+// SharedParent defines model for SharedParent.
+type SharedParent struct {
+	// Birth It is true when this is a birth parent of both.
+	Birth    bool `json:"birth"`
+	PersonId ID   `json:"personId"`
+}
 
 // Tree defines model for Tree.
 type Tree struct {
@@ -945,6 +1012,9 @@ type ServerInterface interface {
 	// ChangeParentage Changes the kind of a link to a parent (ONT-020).
 	// (PUT /api/trees/{treeId}/people/{personId}/parentages/{parentageId})
 	ChangeParentage(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, parentageId ID)
+	// GetRelatives Gives the parents, partners, children, brothers and sisters of a person (KIN-027).
+	// (GET /api/trees/{treeId}/people/{personId}/relatives)
+	GetRelatives(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
 	// AddRelative Adds a parent, child, partner, brother or sister of a person in one step (GEN-010).
 	// (POST /api/trees/{treeId}/people/{personId}/relatives)
 	AddRelative(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
@@ -1497,6 +1567,41 @@ func (siw *ServerInterfaceWrapper) ChangeParentage(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetRelatives operation middleware
+func (siw *ServerInterfaceWrapper) GetRelatives(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRelatives(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddRelative operation middleware
 func (siw *ServerInterfaceWrapper) AddRelative(w http.ResponseWriter, r *http.Request) {
 
@@ -1872,6 +1977,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages", wrapper.AddParentage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.DeleteParentage)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.ChangeParentage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/relatives", wrapper.GetRelatives)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/relatives", wrapper.AddRelative)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/tree-view", wrapper.GetTreeView)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/unions", wrapper.AddUnion)
@@ -2860,6 +2966,60 @@ func (response ChangeParentagedefaultJSONResponse) VisitChangeParentageResponse(
 	return err
 }
 
+type GetRelativesRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+}
+
+type GetRelativesResponseObject interface {
+	VisitGetRelativesResponse(w http.ResponseWriter) error
+}
+
+type GetRelatives200JSONResponse Relatives
+
+func (response GetRelatives200JSONResponse) VisitGetRelativesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRelatives404JSONResponse Error
+
+func (response GetRelatives404JSONResponse) VisitGetRelativesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRelativesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetRelativesdefaultJSONResponse) VisitGetRelativesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AddRelativeRequestObject struct {
 	TreeId   ID `json:"treeId"`
 	PersonId ID `json:"personId"`
@@ -3356,6 +3516,9 @@ type StrictServerInterface interface {
 	// ChangeParentage Changes the kind of a link to a parent (ONT-020).
 	// (PUT /api/trees/{treeId}/people/{personId}/parentages/{parentageId})
 	ChangeParentage(ctx context.Context, request ChangeParentageRequestObject) (ChangeParentageResponseObject, error)
+	// GetRelatives Gives the parents, partners, children, brothers and sisters of a person (KIN-027).
+	// (GET /api/trees/{treeId}/people/{personId}/relatives)
+	GetRelatives(ctx context.Context, request GetRelativesRequestObject) (GetRelativesResponseObject, error)
 	// AddRelative Adds a parent, child, partner, brother or sister of a person in one step (GEN-010).
 	// (POST /api/trees/{treeId}/people/{personId}/relatives)
 	AddRelative(ctx context.Context, request AddRelativeRequestObject) (AddRelativeResponseObject, error)
@@ -3866,6 +4029,33 @@ func (sh *strictHandler) ChangeParentage(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeParentageResponseObject); ok {
 		if err := validResponse.VisitChangeParentageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRelatives operation middleware
+func (sh *strictHandler) GetRelatives(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request GetRelativesRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRelatives(ctx, request.(GetRelativesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRelatives")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRelativesResponseObject); ok {
+		if err := validResponse.VisitGetRelativesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

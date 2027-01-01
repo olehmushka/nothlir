@@ -39,13 +39,21 @@ func (f Families) Around(ctx context.Context, user, tree, person shared.ID, limi
 	}
 	for _, link := range around.Parentages {
 		family.Parentages = append(family.Parentages, kinship.Parentage{
-			ID: link.ID, Kind: kinship.ParentageKind(link.Kind), Child: link.Child, Parent: link.Parent,
+			ID: link.ID, Status: string(link.Status), Version: link.Version, Kind: kinship.ParentageKind(link.Kind), Child: link.Child, Parent: link.Parent,
 		})
 	}
 	for _, union := range around.Unions {
-		family.Unions = append(family.Unions, kinship.Union{ID: union.ID, Partners: union.Partners})
+		family.Unions = append(family.Unions, kinship.Union{ID: union.ID, Partners: union.Partners, Kind: unionKind(union.Kind)})
 	}
 	return family, nil
+}
+
+// unionKind returns nil for a kind that is not known.
+func unionKind(kind *genealogy.UnionKind) *kinship.UnionKind {
+	if kind == nil {
+		return nil
+	}
+	return &kinship.UnionKind{ID: kind.ID, Status: string(kind.Status), Version: kind.Version, Value: string(kind.Value)}
 }
 
 // nameForm returns nil for a form that is not shown.

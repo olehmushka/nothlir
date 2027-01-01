@@ -209,7 +209,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Gives the parents, partners, children, brothers and sisters of a person (KIN-027). */
+        get: operations["getRelatives"];
         put?: never;
         /**
          * Adds a parent, child, partner, brother or sister of a person in one step (GEN-010).
@@ -540,6 +541,54 @@ export interface components {
             id: components["schemas"]["ID"];
             /** @description The two people. Their order has no meaning. */
             partnerIds: components["schemas"]["ID"][];
+        };
+        /** @description The same person can be in more than one list. The answer has no words such as "brother", because the client chooses them from the sex. */
+        Relatives: {
+            /** @description Everyone who is named by an ID in the other lists, each one once. The person who was asked about is the first. */
+            people: components["schemas"]["RelatedPerson"][];
+            parents: components["schemas"]["RelatedParent"][];
+            /** @description They are in the order in which the unions were added. */
+            partners: components["schemas"]["RelatedPartner"][];
+            children: components["schemas"]["RelatedChild"][];
+            /** @description Everyone else who has a parent of this person, by a link of any kind. */
+            siblings: components["schemas"]["RelatedSibling"][];
+        };
+        RelatedPerson: {
+            id: components["schemas"]["ID"];
+            /** @description The main name in the main language of the tree, or its original if it has no form in this language (ONT-040). It is left out when the person has no name. */
+            name?: components["schemas"]["NameForm"];
+            /** @description The main name in the second language of the tree, or its original (KIN-024). It is left out when the tree has no second language, and when it would be the same form as the name. */
+            secondName?: components["schemas"]["NameForm"];
+            /** @description It is left out when the sex is unknown (GEN-019). */
+            sex?: components["schemas"]["SexValue"];
+        };
+        RelatedParent: {
+            personId: components["schemas"]["ID"];
+            /** @description All links from the child to this parent. There can be more than one, of different kinds (ONT-020). */
+            parentages: components["schemas"]["Parentage"][];
+        };
+        RelatedPartner: {
+            personId: components["schemas"]["ID"];
+            union: components["schemas"]["Union"];
+        };
+        RelatedChild: {
+            personId: components["schemas"]["ID"];
+            /** @description All links from this child to the person who was asked about. */
+            parentages: components["schemas"]["Parentage"][];
+            /** @description All other parents of this child, also those who are no partners of the person. It is empty when none is known. */
+            otherParents: components["schemas"]["RelatedParent"][];
+        };
+        /** @description With two shared birth parents, the two are full siblings. With one, they are half-siblings, or it is not known if a birth parent is missing (KIN-004). With none, they are siblings only by other links, such as adoptive ones. */
+        RelatedSibling: {
+            personId: components["schemas"]["ID"];
+            sharedParents: components["schemas"]["SharedParent"][];
+            /** @description It is true when at least one of the two has fewer than two birth parents in the tree. */
+            birthParentMissing: boolean;
+        };
+        SharedParent: {
+            personId: components["schemas"]["ID"];
+            /** @description It is true when this is a birth parent of both. */
+            birth: boolean;
         };
         /** @description It holds the whole name, and not only the changed values. A form that is not here is removed. */
         NameChange: {
@@ -1294,6 +1343,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParentageConflict"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRelatives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The relatives of the person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Relatives"];
+                };
+            };
+            /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             default: components["responses"]["Error"];

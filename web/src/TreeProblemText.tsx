@@ -22,6 +22,7 @@ const messageIds = {
   secondBirthMother: "relative.secondBirthMother",
   thirdBirthParent: "relative.thirdBirthParent",
   thirdGeneticParent: "relative.thirdGeneticParent",
+  unionExists: "relative.alreadyCouple",
 } as const satisfies Record<Problem, string>;
 
 /** The texts for a form about a person. */

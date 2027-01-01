@@ -16,6 +16,7 @@ export type Sex = components["schemas"]["Sex"];
 type NewName = components["schemas"]["NewName"];
 type NewPerson = components["schemas"]["NewPerson"];
 export type NewRelative = components["schemas"]["NewRelative"];
+type Union = components["schemas"]["Union"];
 export type ParentageKind = components["schemas"]["ParentageKind"];
 
 export const typeMessageIds = {
@@ -65,6 +66,9 @@ export function useRelatives(treeId: string, personId: string) {
       ),
   });
 }
+
+/** How long a filter waits after a letter: long enough to type the next one, and short enough to feel quick. */
+export const filterWaitInMilliseconds = 300;
 
 /** Reads the list of people in parts (GEN-050). With a filter, it has only the people whose name starts so (GEN-051). */
 export function usePeople(treeId: string, nameStart: string) {
@@ -136,11 +140,11 @@ interface PersonPath {
   personId: string;
 }
 
-/** Adds a relative of a person, with all links in one step (GEN-010). */
+/** Adds a relative of a person, with all links in one step (GEN-010). If the two are a couple, the error has it (ONT-023). */
 export function useAddRelative(path: PersonPath) {
   const queries = useQueryClient();
   const forgetViews = useForgetViews(path.treeId);
-  return useMutation<Person, TreeError, NewRelative>({
+  return useMutation<Person, TreeError<Union>, NewRelative>({
     mutationFn: (relative) =>
       ask(undefined, (stop) =>
         client.POST("/api/trees/{treeId}/people/{personId}/relatives", {
@@ -250,6 +254,11 @@ function useChangePerson<Change, Newer>(
 
 function withName(person: Person, newer: Name | undefined): Person {
   return { ...person, names: person.names.map((name) => (name.id === newer?.id ? newer : name)) };
+}
+
+/** Gives the forms of the name of a person in a list: in the main language of the tree, and then in the second one. */
+export function formsOf({ name, secondName }: ListedPerson): NameForm[] {
+  return [name, secondName].filter((form) => form !== undefined);
 }
 
 /**

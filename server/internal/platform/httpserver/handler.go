@@ -36,6 +36,8 @@ type People interface {
 	GetLinks(ctx context.Context, request api.GetLinksRequestObject) (api.GetLinksResponseObject, error)
 	GetPaths(ctx context.Context, request api.GetPathsRequestObject) (api.GetPathsResponseObject, error)
 	DeletePerson(ctx context.Context, request api.DeletePersonRequestObject) (api.DeletePersonResponseObject, error)
+	ListDeletedPeople(ctx context.Context, request api.ListDeletedPeopleRequestObject) (api.ListDeletedPeopleResponseObject, error)
+	RestorePerson(ctx context.Context, request api.RestorePersonRequestObject) (api.RestorePersonResponseObject, error)
 	RemoveNamesAndSex(ctx context.Context, request api.RemoveNamesAndSexRequestObject) (api.RemoveNamesAndSexResponseObject, error)
 	AddName(ctx context.Context, request api.AddNameRequestObject) (api.AddNameResponseObject, error)
 	ChangeName(ctx context.Context, request api.ChangeNameRequestObject) (api.ChangeNameResponseObject, error)

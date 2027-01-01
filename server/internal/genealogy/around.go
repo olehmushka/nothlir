@@ -80,12 +80,7 @@ func (s *Service) Around(ctx context.Context, user, tree, person shared.ID, limi
 		return s.Around(ctx, user, tree, person, limit)
 	}
 	for _, id := range ids {
-		person := found[id]
-		var mainName *Name
-		if name, ok := person.MainName(); ok {
-			mainName = &name
-		}
-		around.People = append(around.People, PersonAround{ListedPerson: languages.listed(id, mainName), Sex: person.Sex})
+		around.People = append(around.People, PersonAround{ListedPerson: languages.listedPerson(found[id]), Sex: found[id].Sex})
 	}
 	return around, nil
 }

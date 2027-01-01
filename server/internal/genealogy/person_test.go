@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/olehmushka/nothlir/server/internal/genealogy"
 	"github.com/olehmushka/nothlir/server/internal/shared"
@@ -154,6 +155,16 @@ func (p *ports) DeletePerson(context.Context, shared.ID, shared.ID) error {
 	return nil
 }
 
+func (p *ports) RestorePerson(context.Context, shared.ID, shared.ID) (time.Time, error) {
+	p.used = append(p.used, "restore person")
+	return time.Time{}, nil
+}
+
+func (p *ports) DeletedPart(context.Context, shared.ID, *genealogy.DeletedPlace, int) ([]genealogy.DeletedEntry, error) {
+	p.used = append(p.used, "deleted part")
+	return nil, nil
+}
+
 func (p *ports) AddName(context.Context, shared.ID, shared.ID, genealogy.Name) error {
 	p.used = append(p.used, "add name")
 	return nil
@@ -189,7 +200,7 @@ func (p *ports) Parents(context.Context, shared.ID, shared.ID) ([]genealogy.Pare
 	return nil, nil
 }
 
-func (p *ports) IsAncestor(context.Context, shared.ID, shared.ID, shared.ID) (bool, error) {
+func (p *ports) IsAncestor(context.Context, shared.ID, shared.ID, shared.ID, []shared.ID) (bool, error) {
 	p.used = append(p.used, "is ancestor")
 	return false, nil
 }

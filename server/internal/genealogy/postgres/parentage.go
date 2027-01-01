@@ -11,13 +11,13 @@ import (
 )
 
 // selectIsAncestor goes up from a person, and each step reads only the links of the people found in the step before.
-// UNION drops people who were already found, so the search always ends.
+// UNION drops people who were already found, so the search always ends. Without links to ignore, $5 can be NULL.
 const selectIsAncestor = `WITH RECURSIVE ancestors (person) AS (
-		SELECT parent FROM nothlir.current_parentages WHERE tree = $1 AND child = $3 AND kind = ANY($4)
+		SELECT parent FROM nothlir.current_parentages WHERE tree = $1 AND child = $3 AND kind = ANY($4) AND (id = ANY($5::uuid[])) IS NOT TRUE
 		UNION
 		SELECT parentages.parent
 		FROM ancestors JOIN nothlir.current_parentages AS parentages ON parentages.child = ancestors.person
-		WHERE parentages.tree = $1 AND parentages.kind = ANY($4)
+		WHERE parentages.tree = $1 AND parentages.kind = ANY($4) AND (parentages.id = ANY($5::uuid[])) IS NOT TRUE
 	)
 	SELECT EXISTS (SELECT FROM ancestors WHERE person = $2)`
 
@@ -67,10 +67,10 @@ func (s *Store) parents(ctx context.Context, query string, arguments ...any) ([]
 	return parents, nil
 }
 
-// IsAncestor says if birth and genetic links lead up from the person to the ancestor.
-func (s *Store) IsAncestor(ctx context.Context, tree, ancestor, person shared.ID) (bool, error) {
+// IsAncestor says if birth and genetic links lead up from the person to the ancestor, without the ignored ones.
+func (s *Store) IsAncestor(ctx context.Context, tree, ancestor, person shared.ID, ignored []shared.ID) (bool, error) {
 	var is bool
-	err := s.database.Connection(ctx).QueryRow(ctx, selectIsAncestor, tree, ancestor, person, genealogy.AncestorKinds).Scan(&is)
+	err := s.database.Connection(ctx).QueryRow(ctx, selectIsAncestor, tree, ancestor, person, genealogy.AncestorKinds, ignored).Scan(&is)
 	if err != nil {
 		return false, fmt.Errorf("cannot look for the ancestor: %w", err)
 	}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/olehmushka/nothlir/server/internal/genealogy"
 	genealogyhttp "github.com/olehmushka/nothlir/server/internal/genealogy/http"
@@ -22,6 +23,15 @@ type store struct {
 	parentages  []genealogy.Parentage
 	unions      []genealogy.Union
 	first       *genealogy.FirstPerson
+	deleted     deletedRows
+}
+
+// deletedRows are what a deletion hides. The oldest deletion is the first one.
+type deletedRows struct {
+	people     []genealogy.Person
+	times      []time.Time
+	parentages []genealogy.Parentage
+	unions     []genealogy.Union
 }
 
 func newStore() *store { return &store{owner: shared.NewID(), tree: shared.NewID()} }
@@ -57,12 +67,65 @@ func (s *store) PersonForDeletion(ctx context.Context, tree, id shared.ID) (gene
 	return s.Person(ctx, tree, id)
 }
 
-// DeletePerson removes everything for good, because the database has its own tests for what stays.
+// move takes the rows that match out of one list, and returns both lists.
+func move[T any](from, to []T, matches func(T) bool) (left, moved []T) {
+	for _, row := range from {
+		if matches(row) {
+			to = append(to, row)
+		} else {
+			left = append(left, row)
+		}
+	}
+	return left, to
+}
+
+// DeletePerson gives each deletion a time of its own, one microsecond after the one before.
 func (s *store) DeletePerson(_ context.Context, _, id shared.ID) error {
-	s.people = slices.DeleteFunc(s.people, func(person genealogy.Person) bool { return person.ID == id })
-	s.parentages = slices.DeleteFunc(s.parentages, func(link genealogy.Parentage) bool { return link.Child == id || link.Parent == id })
-	s.unions = slices.DeleteFunc(s.unions, func(union genealogy.Union) bool { return slices.Contains(union.Partners[:], id) })
+	s.people, s.deleted.people = move(s.people, s.deleted.people, func(person genealogy.Person) bool { return person.ID == id })
+	s.parentages, s.deleted.parentages = move(s.parentages, s.deleted.parentages,
+		func(link genealogy.Parentage) bool { return link.Child == id || link.Parent == id })
+	s.unions, s.deleted.unions = move(s.unions, s.deleted.unions,
+		func(union genealogy.Union) bool { return slices.Contains(union.Partners[:], id) })
+	last := time.Date(2027, 1, 1, 10, 0, 0, 0, time.UTC)
+	if count := len(s.deleted.times); count > 0 {
+		last = s.deleted.times[count-1]
+	}
+	s.deleted.times = append(s.deleted.times, last.Add(time.Microsecond))
 	return nil
+}
+
+func (s *store) RestorePerson(_ context.Context, tree, id shared.ID) (time.Time, error) {
+	index := slices.IndexFunc(s.deleted.people, func(person genealogy.Person) bool { return person.ID == id && person.Tree == tree })
+	if index < 0 {
+		return time.Time{}, genealogy.ErrNotFound
+	}
+	deletedAt := s.deleted.times[index]
+	s.people = append(s.people, s.deleted.people[index])
+	s.deleted.people = slices.Delete(s.deleted.people, index, index+1)
+	s.deleted.times = slices.Delete(s.deleted.times, index, index+1)
+	isBack := func(id shared.ID) bool {
+		return slices.ContainsFunc(s.people, func(person genealogy.Person) bool { return person.ID == id })
+	}
+	s.deleted.parentages, s.parentages = move(s.deleted.parentages, s.parentages,
+		func(link genealogy.Parentage) bool { return isBack(link.Child) && isBack(link.Parent) })
+	s.deleted.unions, s.unions = move(s.deleted.unions, s.unions,
+		func(union genealogy.Union) bool { return isBack(union.Partners[0]) && isBack(union.Partners[1]) })
+	return deletedAt, nil
+}
+
+func (s *store) DeletedPart(_ context.Context, _ shared.ID, after *genealogy.DeletedPlace, count int) ([]genealogy.DeletedEntry, error) {
+	var entries []genealogy.DeletedEntry
+	for i, person := range slices.Backward(s.deleted.people) {
+		if after != nil && !s.deleted.times[i].Before(after.DeletedAt) || len(entries) == count {
+			continue
+		}
+		entry := genealogy.DeletedEntry{Place: genealogy.DeletedPlace{DeletedAt: s.deleted.times[i], Person: person.ID}}
+		if name, ok := person.MainName(); ok {
+			entry.MainName = &name
+		}
+		entries = append(entries, entry)
+	}
+	return entries, nil
 }
 
 func (s *store) AddedFirst(context.Context, shared.ID) (shared.ID, error) {
@@ -166,15 +229,15 @@ func (s *store) Parents(ctx context.Context, tree, child shared.ID) ([]genealogy
 	return parents, nil
 }
 
-func (s *store) IsAncestor(ctx context.Context, tree, ancestor, person shared.ID) (bool, error) {
+func (s *store) IsAncestor(ctx context.Context, tree, ancestor, person shared.ID, ignored []shared.ID) (bool, error) {
 	for _, parentage := range s.parentages {
-		if parentage.Child != person || !slices.Contains(genealogy.AncestorKinds, parentage.Kind) {
+		if parentage.Child != person || !slices.Contains(genealogy.AncestorKinds, parentage.Kind) || slices.Contains(ignored, parentage.ID) {
 			continue
 		}
 		if parentage.Parent == ancestor {
 			return true, nil
 		}
-		if found, _ := s.IsAncestor(ctx, tree, ancestor, parentage.Parent); found {
+		if found, _ := s.IsAncestor(ctx, tree, ancestor, parentage.Parent, ignored); found {
 			return true, nil
 		}
 	}

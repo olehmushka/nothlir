@@ -16,12 +16,12 @@ import (
 const (
 	selectParentagesOf = `SELECT DISTINCT links.*
 		FROM unnest($2::uuid[]) AS wanted (person) CROSS JOIN LATERAL (
-			SELECT id, status, version, kind, child, parent FROM nothlir.current_parentages WHERE tree = $1 AND child = wanted.person
+			SELECT id, status, version, kind, child, parent, position FROM nothlir.current_parentages WHERE tree = $1 AND child = wanted.person
 			UNION ALL
-			SELECT id, status, version, kind, child, parent FROM nothlir.current_parentages WHERE tree = $1 AND parent = wanted.person
+			SELECT id, status, version, kind, child, parent, position FROM nothlir.current_parentages WHERE tree = $1 AND parent = wanted.person
 			OFFSET 0
 		) AS links
-		ORDER BY id`
+		ORDER BY position`
 	selectUnionsOf = selectUnions + `
 		WHERE unions.tree = $1 AND unions.id IN (
 			SELECT links.id FROM unnest($2::uuid[]) AS wanted (person) CROSS JOIN LATERAL (
@@ -34,14 +34,14 @@ const (
 		ORDER BY unions.position`
 )
 
-// LinksOf returns all links that have at least one of these people, each one once. Unions are in the order in which they
-// were added.
+// LinksOf returns all links that have at least one of these people, each one once. Both lists are in the order in which
+// the links were added.
 func (s *Store) LinksOf(ctx context.Context, tree shared.ID, people []shared.ID) ([]genealogy.Parentage, []genealogy.Union, error) {
 	connection := s.database.Connection(ctx)
 	rows, _ := connection.Query(ctx, selectParentagesOf, tree, people)
 	parentages, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (genealogy.Parentage, error) {
 		var link genealogy.Parentage
-		return link, row.Scan(&link.ID, &link.Status, &link.Version, &link.Kind, &link.Child, &link.Parent)
+		return link, row.Scan(&link.ID, &link.Status, &link.Version, &link.Kind, &link.Child, &link.Parent, nil)
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("cannot read the parentages: %w", err)

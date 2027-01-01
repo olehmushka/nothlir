@@ -57,6 +57,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees/{treeId}/deleted-people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gives a part of the deleted people of a tree (GEN-026). The newest deletion is the first one. */
+        get: operations["listDeletedPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trees/{treeId}/deleted-people/{personId}/restoration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restores a deleted person with their links (GEN-026).
+         * @description A link to someone who is still deleted comes back when that person is restored too. The tree still opens around the same person as before, but in an empty tree the restored person becomes the first one (KIN-026).
+         */
+        post: operations["restorePerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trees/{treeId}/first-person": {
         parameters: {
             query?: never;
@@ -493,6 +530,29 @@ export interface components {
             name?: components["schemas"]["NameForm"];
             /** @description The main name in the second language of the tree, or its original. It is left out when the tree has no second language, and when it would be the same form as the name. */
             secondName?: components["schemas"]["NameForm"];
+        };
+        DeletedPeoplePart: {
+            people: components["schemas"]["DeletedPerson"][];
+            /** @description Send it as "after" to get the next part. It is left out in the last part. Its content has no meaning for the client. */
+            next?: string;
+        };
+        DeletedPerson: {
+            person: components["schemas"]["ListedPerson"];
+            /** Format: date-time */
+            deletedAt: string;
+        };
+        RestoredPerson: {
+            person: components["schemas"]["Person"];
+            /** @description The links that did not come back, because each of them would now break a rule. They are deleted for good. */
+            lostLinks: components["schemas"]["LostLink"][];
+        };
+        LostLink: {
+            /** @description The link as it was. A union never breaks a rule. */
+            parentage: components["schemas"]["Parentage"];
+            /** @description The person at the other end of the link. */
+            person: components["schemas"]["ListedPerson"];
+            /** @description The same code as for a new parentage that breaks this rule, such as own_ancestor. */
+            reason: components["schemas"]["ErrorCode"];
         };
         Name: {
             id: components["schemas"]["ID"];
@@ -948,6 +1008,83 @@ export interface operations {
             };
             /** @description The code is tree_name_empty, language_malformed or languages_equal. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDeletedPeople: {
+        parameters: {
+            query?: {
+                /** @description The value "next" of the part before. Without it, the answer is the first part. */
+                after?: string;
+            };
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A part of the list. It is empty when nobody is deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedPeoplePart"];
+                };
+            };
+            /** @description The code is bad_request. The value "after" does not come from a part of this list. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restorePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person is restored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoredPerson"];
+                };
+            };
+            /** @description The person or the tree does not exist, the person is not deleted, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

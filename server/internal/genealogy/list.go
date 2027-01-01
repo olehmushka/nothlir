@@ -127,3 +127,11 @@ func (l Languages) listed(id shared.ID, mainName *Name) ListedPerson {
 	}
 	return person
 }
+
+// listedPerson returns the person with their main name.
+func (l Languages) listedPerson(person Person) ListedPerson {
+	if name, ok := person.MainName(); ok {
+		return l.listed(person.ID, &name)
+	}
+	return l.listed(person.ID, nil)
+}

@@ -2,6 +2,7 @@ package genealogy_test
 
 import (
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -507,5 +508,43 @@ func TestGEN017DeletedPersonIsNotInTheTreeViewOrAmongTheRelatives(t *testing.T) 
 		if slices.ContainsFunc(relatives.People, func(person kinship.Person) bool { return person.ID == antony }) {
 			t.Errorf("Antony is among the relatives of %s", name)
 		}
+	}
+}
+
+// GEN-026, KIN-020: after a deletion and a restoration, every view is the same as before.
+func TestGEN026RestoredPersonIsInTheTreeViewAgain(t *testing.T) {
+	f := twoFamilies(t)
+	antony := f.ids["Antony"]
+	views := func() map[string]kinship.View {
+		views := map[string]kinship.View{}
+		for name, id := range f.ids {
+			view, err := f.kinship.TreeView(t.Context(), f.user, f.tree, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			views[name] = view
+		}
+		return views
+	}
+	before := views()
+	links, err := f.people.Links(t.Context(), f.user, f.tree, antony)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen []shared.ID
+	for _, link := range links.Parentages {
+		seen = append(seen, link.ID)
+	}
+	for _, union := range links.Unions {
+		seen = append(seen, union.ID)
+	}
+	if _, err := f.people.Delete(t.Context(), f.user, f.tree, antony, seen); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.people.Restore(t.Context(), f.user, f.tree, antony); err != nil {
+		t.Fatal(err)
+	}
+	if after := views(); !reflect.DeepEqual(after, before) {
+		t.Errorf("views = %+v, want %+v", after, before)
 	}
 }

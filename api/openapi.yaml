@@ -130,6 +130,77 @@ paths:
                 $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/deleted-people:
+    get:
+      operationId: listDeletedPeople
+      summary: Gives a part of the deleted people of a tree (GEN-026). The newest deletion is the first one.
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: after
+          in: query
+          description: The value "next" of the part before. Without it, the answer is the first part.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A part of the list. It is empty when nobody is deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedPeoplePart"
+        "400":
+          description: The code is bad_request. The value "after" does not come from a part of this list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: The tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/deleted-people/{personId}/restoration:
+    post:
+      operationId: restorePerson
+      summary: Restores a deleted person with their links (GEN-026).
+      description: >-
+        A link to someone who is still deleted comes back when that person is restored too. The tree still opens around the same person
+        as before, but in an empty tree the restored person becomes the first one (KIN-026).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      responses:
+        "200":
+          description: The person is restored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoredPerson"
+        "404":
+          description: >-
+            The person or the tree does not exist, the person is not deleted, or the user is not a member. The answer does not say which
+            (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
   /api/trees/{treeId}/first-person:
     get:
       operationId: getFirstPerson
@@ -1320,6 +1391,50 @@ components:
             The main name in the second language of the tree, or its original. It is left out when the tree has no second language, and
             when it would be the same form as the name.
           $ref: "#/components/schemas/NameForm"
+    DeletedPeoplePart:
+      type: object
+      required: [people]
+      properties:
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeletedPerson"
+        next:
+          type: string
+          description: Send it as "after" to get the next part. It is left out in the last part. Its content has no meaning for the client.
+    DeletedPerson:
+      type: object
+      required: [person, deletedAt]
+      properties:
+        person:
+          $ref: "#/components/schemas/ListedPerson"
+        deletedAt:
+          type: string
+          format: date-time
+    RestoredPerson:
+      type: object
+      required: [person, lostLinks]
+      properties:
+        person:
+          $ref: "#/components/schemas/Person"
+        lostLinks:
+          type: array
+          description: The links that did not come back, because each of them would now break a rule. They are deleted for good.
+          items:
+            $ref: "#/components/schemas/LostLink"
+    LostLink:
+      type: object
+      required: [parentage, person, reason]
+      properties:
+        parentage:
+          description: The link as it was. A union never breaks a rule.
+          $ref: "#/components/schemas/Parentage"
+        person:
+          description: The person at the other end of the link.
+          $ref: "#/components/schemas/ListedPerson"
+        reason:
+          description: The same code as for a new parentage that breaks this rule, such as own_ancestor.
+          $ref: "#/components/schemas/ErrorCode"
     Name:
       type: object
       required: [id, status, version, type, forms]

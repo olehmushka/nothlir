@@ -729,6 +729,18 @@ type TreeList struct {
 	Trees []Tree `json:"trees"`
 }
 
+// TreeView defines model for TreeView.
+type TreeView struct {
+	// Parentages All parentages between these people. The same two people can have more than one, of different kinds.
+	Parentages []ViewedParentage `json:"parentages"`
+
+	// People Each person comes once (KIN-020). The one in the centre is the first.
+	People []ViewedPerson `json:"people"`
+
+	// Unions All unions between these people.
+	Unions []ViewedUnion `json:"unions"`
+}
+
 // Unhealthy defines model for Unhealthy.
 type Unhealthy struct {
 	Status UnhealthyStatus `json:"status"`
@@ -785,6 +797,40 @@ type UnionKindValue string
 
 // Version A number that grows with each change. A command to change something carries the version that the user saw.
 type Version = int64
+
+// ViewedParentage defines model for ViewedParentage.
+type ViewedParentage struct {
+	ChildId ID `json:"childId"`
+	Id      ID `json:"id"`
+
+	// Kind Birth is what the records say. Genetic means that it was proved, for example by DNA (ONT-020).
+	Kind     ParentageKind `json:"kind"`
+	ParentId ID            `json:"parentId"`
+}
+
+// ViewedPerson defines model for ViewedPerson.
+type ViewedPerson struct {
+	// Generation The row of the person (KIN-029). The centre is in 0, parents are in -1 and children in +1. A parent can be higher, and a child lower, when a couple of two generations needs it.
+	Generation int `json:"generation"`
+	Id         ID  `json:"id"`
+
+	// Name The main name in the main language of the tree, or its original if it has no form in this language (ONT-040). It is left out when the person has no name.
+	Name *NameForm `json:"name,omitempty"`
+
+	// SecondName The main name in the second language of the tree, or its original (KIN-024). It is left out when the tree has no second language, and when it would be the same form as the name.
+	SecondName *NameForm `json:"secondName,omitempty"`
+
+	// Sex It is left out when the sex is unknown (GEN-019).
+	Sex *SexValue `json:"sex,omitempty"`
+}
+
+// ViewedUnion defines model for ViewedUnion.
+type ViewedUnion struct {
+	Id ID `json:"id"`
+
+	// PartnerIds The two people. Their order has no meaning.
+	PartnerIds []ID `json:"partnerIds"`
+}
 
 // ListPeopleParams defines parameters for ListPeople.
 type ListPeopleParams struct {
@@ -905,6 +951,9 @@ type ServerInterface interface {
 	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
 	// (PUT /api/trees/{treeId}/people/{personId}/sex)
 	ChangeSex(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
+	// GetTreeView Gives the tree around a person, with everyone within three links. A link goes to a parent, a child or a partner.
+	// (GET /api/trees/{treeId}/people/{personId}/tree-view)
+	GetTreeView(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
 	// AddUnion Makes a couple of a person and a partner, who are both already in the tree (ONT-023).
 	// (POST /api/trees/{treeId}/people/{personId}/unions)
 	AddUnion(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
@@ -1518,6 +1567,41 @@ func (siw *ServerInterfaceWrapper) ChangeSex(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetTreeView operation middleware
+func (siw *ServerInterfaceWrapper) GetTreeView(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTreeView(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddUnion operation middleware
 func (siw *ServerInterfaceWrapper) AddUnion(w http.ResponseWriter, r *http.Request) {
 
@@ -1789,6 +1873,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.DeleteParentage)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.ChangeParentage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/relatives", wrapper.AddRelative)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/tree-view", wrapper.GetTreeView)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/unions", wrapper.AddUnion)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/unions/{unionId}", wrapper.DeleteUnion)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/unions/{unionId}/kind", wrapper.ChangeUnionKind)
@@ -2941,6 +3026,60 @@ func (response ChangeSexdefaultJSONResponse) VisitChangeSexResponse(w http.Respo
 	return err
 }
 
+type GetTreeViewRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+}
+
+type GetTreeViewResponseObject interface {
+	VisitGetTreeViewResponse(w http.ResponseWriter) error
+}
+
+type GetTreeView200JSONResponse TreeView
+
+func (response GetTreeView200JSONResponse) VisitGetTreeViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTreeView404JSONResponse Error
+
+func (response GetTreeView404JSONResponse) VisitGetTreeViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTreeViewdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetTreeViewdefaultJSONResponse) VisitGetTreeViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AddUnionRequestObject struct {
 	TreeId   ID `json:"treeId"`
 	PersonId ID `json:"personId"`
@@ -3223,6 +3362,9 @@ type StrictServerInterface interface {
 	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
 	// (PUT /api/trees/{treeId}/people/{personId}/sex)
 	ChangeSex(ctx context.Context, request ChangeSexRequestObject) (ChangeSexResponseObject, error)
+	// GetTreeView Gives the tree around a person, with everyone within three links. A link goes to a parent, a child or a partner.
+	// (GET /api/trees/{treeId}/people/{personId}/tree-view)
+	GetTreeView(ctx context.Context, request GetTreeViewRequestObject) (GetTreeViewResponseObject, error)
 	// AddUnion Makes a couple of a person and a partner, who are both already in the tree (ONT-023).
 	// (POST /api/trees/{treeId}/people/{personId}/unions)
 	AddUnion(ctx context.Context, request AddUnionRequestObject) (AddUnionResponseObject, error)
@@ -3792,6 +3934,33 @@ func (sh *strictHandler) ChangeSex(w http.ResponseWriter, r *http.Request, treeI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeSexResponseObject); ok {
 		if err := validResponse.VisitChangeSexResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTreeView operation middleware
+func (sh *strictHandler) GetTreeView(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request GetTreeViewRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTreeView(ctx, request.(GetTreeViewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTreeView")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTreeViewResponseObject); ok {
+		if err := validResponse.VisitGetTreeViewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -64,7 +64,7 @@ type signedIn shared.ID
 func (u signedIn) CurrentUser(context.Context) (shared.ID, error) { return shared.ID(u), nil }
 
 func handlerFor(s *store, user shared.ID) http.Handler {
-	return httpserver.NewHandler(nil, treeshttp.NewHandler(trees.NewService(s, s, s), signedIn(user)), nil, nil)
+	return httpserver.NewHandler(nil, treeshttp.NewHandler(trees.NewService(s, s, s), signedIn(user)), nil, nil, nil)
 }
 
 func ask(handler http.Handler, method, target, body string) (int, string) {

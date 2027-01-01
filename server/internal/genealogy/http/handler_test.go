@@ -39,6 +39,15 @@ func (s *store) Person(_ context.Context, tree, id shared.ID) (genealogy.Person,
 	return genealogy.Person{}, genealogy.ErrNotFound
 }
 
+// People and LinksOf are only for the questions of other contexts, and no message of this one needs them.
+func (s *store) People(context.Context, shared.ID, []shared.ID) ([]genealogy.Person, error) {
+	return nil, nil
+}
+
+func (s *store) LinksOf(context.Context, shared.ID, []shared.ID) ([]genealogy.Parentage, []genealogy.Union, error) {
+	return nil, nil, nil
+}
+
 // PersonForChange copies the names, so that a refused command can't change them here.
 func (s *store) PersonForChange(ctx context.Context, tree, id shared.ID) (genealogy.Person, error) {
 	person, err := s.Person(ctx, tree, id)
@@ -259,7 +268,7 @@ type signedIn shared.ID
 func (u signedIn) CurrentUser(context.Context) (shared.ID, error) { return shared.ID(u), nil }
 
 func handlerFor(s *store, user shared.ID) http.Handler {
-	return httpserver.NewHandler(nil, nil, genealogyhttp.NewHandler(genealogy.NewService(s, s, s, s), signedIn(user)), nil)
+	return httpserver.NewHandler(nil, nil, genealogyhttp.NewHandler(genealogy.NewService(s, s, s, s), signedIn(user)), nil, nil)
 }
 
 func ask(handler http.Handler, method, target, body string) (int, string) {

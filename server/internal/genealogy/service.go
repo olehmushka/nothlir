@@ -19,6 +19,11 @@ type Store interface {
 	Add(ctx context.Context, person Person) error
 	// Person returns ErrNotFound if there is no such person in this tree.
 	Person(ctx context.Context, tree, id shared.ID) (Person, error)
+	// People returns those of these people who are in this tree, in no special order.
+	People(ctx context.Context, tree shared.ID, ids []shared.ID) ([]Person, error)
+	// LinksOf returns all links that have at least one of these people, each one once. The same links always come in the
+	// same order.
+	LinksOf(ctx context.Context, tree shared.ID, people []shared.ID) ([]Parentage, []Union, error)
 	// PersonForChange is like Person, but other changes of this person wait until the transaction ends.
 	PersonForChange(ctx context.Context, tree, id shared.ID) (Person, error)
 	// AddName puts a new name after the other names of the person.

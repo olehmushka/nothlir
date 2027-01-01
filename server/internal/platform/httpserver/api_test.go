@@ -28,7 +28,7 @@ func bothHandlers(t *testing.T) map[string]http.Handler {
 	t.Helper()
 	return map[string]http.Handler{
 		"with a web client":    webHandler(t, webFolder(t)),
-		"without a web client": httpserver.NewHandler(databaseFunc(func(context.Context) error { return nil }), nil, nil, nil),
+		"without a web client": httpserver.NewHandler(databaseFunc(func(context.Context) error { return nil }), nil, nil, nil, nil),
 	}
 }
 

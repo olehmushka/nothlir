@@ -107,20 +107,21 @@ func (s *Service) List(ctx context.Context, user, tree shared.ID, start string, 
 		part.Next = &entries[ListPartSize-1].Place
 	}
 	for _, entry := range entries {
-		part.People = append(part.People, entry.shownIn(languages))
+		part.People = append(part.People, languages.listed(entry.Place.Person, entry.MainName))
 	}
 	return part, nil
 }
 
-func (e ListEntry) shownIn(languages Languages) ListedPerson {
-	person := ListedPerson{ID: e.Place.Person}
-	if e.MainName == nil {
+// listed returns a person with this main name, which is nil when they have no name.
+func (l Languages) listed(id shared.ID, mainName *Name) ListedPerson {
+	person := ListedPerson{ID: id}
+	if mainName == nil {
 		return person
 	}
-	name := e.MainName.In(languages.Main)
+	name := mainName.In(l.Main)
 	person.Name = &name
-	if languages.Second != nil {
-		if second := e.MainName.In(*languages.Second); second != name {
+	if l.Second != nil {
+		if second := mainName.In(*l.Second); second != name {
 			person.SecondName = &second
 		}
 	}

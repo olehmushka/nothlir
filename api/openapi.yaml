@@ -685,6 +685,37 @@ paths:
                 $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/tree-view:
+    get:
+      operationId: getTreeView
+      summary: Gives the tree around a person, with everyone within three links. A link goes to a parent, a child or a partner.
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          description: The person in the centre.
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      responses:
+        "200":
+          description: The tree around the person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TreeView"
+        "404":
+          description: The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
   /api/trees/{treeId}/people/{personId}/unions:
     post:
       operationId: addUnion
@@ -1223,6 +1254,74 @@ components:
         union:
           description: The union as it is now.
           $ref: "#/components/schemas/Union"
+    TreeView:
+      type: object
+      required: [people, parentages, unions]
+      properties:
+        people:
+          type: array
+          description: Each person comes once (KIN-020). The one in the centre is the first.
+          items:
+            $ref: "#/components/schemas/ViewedPerson"
+        parentages:
+          type: array
+          description: All parentages between these people. The same two people can have more than one, of different kinds.
+          items:
+            $ref: "#/components/schemas/ViewedParentage"
+        unions:
+          type: array
+          description: All unions between these people.
+          items:
+            $ref: "#/components/schemas/ViewedUnion"
+    ViewedPerson:
+      type: object
+      required: [id, generation]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        generation:
+          type: integer
+          description: >-
+            The row of the person (KIN-029). The centre is in 0, parents are in -1 and children in +1. A parent can be higher, and a
+            child lower, when a couple of two generations needs it.
+        name:
+          description: >-
+            The main name in the main language of the tree, or its original if it has no form in this language (ONT-040). It is left out
+            when the person has no name.
+          $ref: "#/components/schemas/NameForm"
+        secondName:
+          description: >-
+            The main name in the second language of the tree, or its original (KIN-024). It is left out when the tree has no second
+            language, and when it would be the same form as the name.
+          $ref: "#/components/schemas/NameForm"
+        sex:
+          description: It is left out when the sex is unknown (GEN-019).
+          $ref: "#/components/schemas/SexValue"
+    ViewedParentage:
+      type: object
+      required: [id, kind, childId, parentId]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        kind:
+          $ref: "#/components/schemas/ParentageKind"
+        childId:
+          $ref: "#/components/schemas/ID"
+        parentId:
+          $ref: "#/components/schemas/ID"
+    ViewedUnion:
+      type: object
+      required: [id, partnerIds]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        partnerIds:
+          type: array
+          description: The two people. Their order has no meaning.
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/ID"
     NameChange:
       type: object
       description: It holds the whole name, and not only the changed values. A form that is not here is removed.

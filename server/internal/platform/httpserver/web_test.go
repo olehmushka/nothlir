@@ -48,7 +48,7 @@ func webHandler(t *testing.T, folder string) http.Handler {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { client.Close() })
-	return httpserver.NewHandler(databaseFunc(func(context.Context) error { return nil }), nil, nil, client)
+	return httpserver.NewHandler(databaseFunc(func(context.Context) error { return nil }), nil, nil, nil, client)
 }
 
 func ask(handler http.Handler, method, target string, header http.Header) *httptest.ResponseRecorder {

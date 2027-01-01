@@ -31,6 +31,12 @@ type Store interface {
 	SaveMainName(ctx context.Context, person Person) error
 	// SaveSex adds or replaces the sex of the person, or removes it when it is nil.
 	SaveSex(ctx context.Context, person Person) error
+	// PrepareList makes the list of the tree again if it was made for another main language, or never.
+	PrepareList(ctx context.Context, tree shared.ID, language Language) error
+	// SaveInList puts a new or changed person in their place, in the language that the list was made for.
+	SaveInList(ctx context.Context, person Person) error
+	// ListPart returns at most this many people who come after the place, or the first ones without a place.
+	ListPart(ctx context.Context, tree shared.ID, after *Place, count int) ([]ListEntry, error)
 }
 
 // The names of the commands are in the records of users, so they must never change.
@@ -76,6 +82,8 @@ type Transactions interface {
 type Access interface {
 	MayRead(ctx context.Context, user, tree shared.ID) (bool, error)
 	MayChange(ctx context.Context, user, tree shared.ID) (bool, error)
+	// Languages returns ErrNotFound if the user may not read the tree.
+	Languages(ctx context.Context, user, tree shared.ID) (Languages, error)
 }
 
 // Service runs the commands and answers the questions of this context.
@@ -102,6 +110,9 @@ func (s *Service) Add(ctx context.Context, user, tree shared.ID, values NewPerso
 	}
 	err = s.transactions.InTransaction(ctx, func(ctx context.Context) error {
 		if err := s.store.Add(ctx, person); err != nil {
+			return err
+		}
+		if err := s.store.SaveInList(ctx, person); err != nil {
 			return err
 		}
 		return s.changes.Record(ctx, Change{Tree: tree, User: user, Command: commandAdd, Subject: person.ID, Person: person.ID})
@@ -232,6 +243,9 @@ func (s *Service) change(ctx context.Context, user, tree, id shared.ID, work fun
 		}
 		change, err := work(ctx, &person)
 		if err != nil || change == nil {
+			return err
+		}
+		if err := s.store.SaveInList(ctx, person); err != nil {
 			return err
 		}
 		change.Tree, change.User, change.Person = tree, user, id

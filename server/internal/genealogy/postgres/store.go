@@ -137,6 +137,9 @@ func (s *Store) SaveSex(ctx context.Context, person genealogy.Person) error {
 // PersonForChange locks the row of the person until the transaction ends. The lock has its own query, because a query that
 // waits for a lock still sees the old rows of the other tables.
 func (s *Store) PersonForChange(ctx context.Context, tree, id shared.ID) (genealogy.Person, error) {
+	if _, err := s.lockList(ctx, tree, "SHARE"); err != nil {
+		return genealogy.Person{}, err
+	}
 	_, err := s.database.Connection(ctx).Exec(ctx, "SELECT FROM nothlir.people WHERE tree = $1 AND id = $2 FOR UPDATE", tree, id)
 	if err != nil {
 		return genealogy.Person{}, fmt.Errorf("cannot lock the person: %w", err)
@@ -168,39 +171,45 @@ func (s *Store) Person(ctx context.Context, tree, id shared.ID) (genealogy.Perso
 	if sexID != nil {
 		person.Sex = &genealogy.Sex{ID: *sexID, Status: *status, Version: *version, Value: *value}
 	}
-	if person.Names, err = s.names(ctx, tree, id); err != nil {
+	names, err := s.names(ctx, tree, id)
+	if err != nil {
 		return genealogy.Person{}, fmt.Errorf("cannot read the names: %w", err)
 	}
+	person.Names = names[id]
 	return person, nil
 }
 
-// names reads the names and their forms with one query, so a change at the same moment can't give a half of a name.
-func (s *Store) names(ctx context.Context, tree, person shared.ID) ([]genealogy.Name, error) {
+// names returns the names of each of these people. It reads them and their forms with one query, so a change at the same
+// moment can't give a half of a name.
+func (s *Store) names(ctx context.Context, tree shared.ID, people ...shared.ID) (map[shared.ID][]genealogy.Name, error) {
 	// An error of Query is also in the rows, so it is enough to check it once.
 	rows, _ := s.database.Connection(ctx).Query(ctx,
-		`SELECT names.id, names.status, names.version, names.type, forms.language, forms.script, forms.full_name,
+		`SELECT names.person, names.id, names.status, names.version, names.type, forms.language, forms.script, forms.full_name,
 			forms.given_name, forms.patronymic, forms.surname, forms.prefix, forms.suffix, forms.original
 		FROM nothlir.names JOIN nothlir.name_forms AS forms ON forms.tree = names.tree AND forms.name = names.id
-		WHERE names.tree = $1 AND names.person = $2
-		ORDER BY names.position, forms.position`, tree, person)
+		WHERE names.tree = $1 AND names.person = ANY($2)
+		ORDER BY names.person, names.position, forms.position`, tree, people)
+	all := map[shared.ID][]genealogy.Name{}
 	var (
-		names []genealogy.Name
-		name  genealogy.Name
-		form  genealogy.Form
+		person shared.ID
+		name   genealogy.Name
+		form   genealogy.Form
 	)
 	_, err := pgx.ForEachRow(rows, []any{
-		&name.ID, &name.Status, &name.Version, &name.Type, &form.Language, &form.Script, &form.FullName,
+		&person, &name.ID, &name.Status, &name.Version, &name.Type, &form.Language, &form.Script, &form.FullName,
 		&form.Parts.GivenName, &form.Parts.Patronymic, &form.Parts.Surname, &form.Parts.Prefix, &form.Parts.Suffix, &form.Original,
 	}, func() error {
 		// The rows of one name come one after another.
+		names := all[person]
 		if len(names) == 0 || names[len(names)-1].ID != name.ID {
 			names = append(names, name)
+			all[person] = names
 		}
 		last := &names[len(names)-1]
 		last.Forms = append(last.Forms, form)
 		return nil
 	})
-	return names, err
+	return all, err
 }
 
 // These types are claims in the table of changes. Old rows stay in this form, so a field must never get another meaning.

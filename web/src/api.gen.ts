@@ -64,7 +64,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Gives a part of the people of a tree, sorted by surname and then by given name (GEN-050). */
+        get: operations["listPeople"];
         put?: never;
         /** Adds a person to a tree, with their names and sex. */
         post: operations["addPerson"];
@@ -255,6 +256,19 @@ export interface components {
             mainNameId?: components["schemas"]["ID"];
             /** @description It is left out when the sex is unknown (GEN-019). */
             sex?: components["schemas"]["Sex"];
+        };
+        PeoplePart: {
+            /** @description People without a surname come last. */
+            people: components["schemas"]["ListedPerson"][];
+            /** @description Send it as "after" to get the next part. It is left out in the last part. Its content has no meaning for the client. */
+            next?: string;
+        };
+        ListedPerson: {
+            id: components["schemas"]["ID"];
+            /** @description The main name in the main language of the tree, or its original if it has no form in this language (ONT-040). It is left out when the person has no name. */
+            name?: components["schemas"]["NameForm"];
+            /** @description The main name in the second language of the tree, or its original. It is left out when the tree has no second language, and when it would be the same form as the name. */
+            secondName?: components["schemas"]["NameForm"];
         };
         Name: {
             id: components["schemas"]["ID"];
@@ -512,6 +526,50 @@ export interface operations {
             };
             /** @description The code is tree_name_empty, language_malformed or languages_equal. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPeople: {
+        parameters: {
+            query?: {
+                /** @description The value "next" of the part before. Without it, the answer is the first part. */
+                after?: string;
+            };
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A part of the list. It is empty when the tree has no people. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeoplePart"];
+                };
+            };
+            /** @description The code is bad_request. The value "after" does not come from a part of a list. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

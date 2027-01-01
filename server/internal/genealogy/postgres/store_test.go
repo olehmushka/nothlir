@@ -10,6 +10,7 @@ import (
 
 	"github.com/olehmushka/nothlir/server/internal/genealogy"
 	"github.com/olehmushka/nothlir/server/internal/genealogy/postgres"
+	genealogytrees "github.com/olehmushka/nothlir/server/internal/genealogy/trees"
 	platform "github.com/olehmushka/nothlir/server/internal/platform/postgres"
 	"github.com/olehmushka/nothlir/server/internal/platform/postgres/postgrestest"
 	"github.com/olehmushka/nothlir/server/internal/shared"
@@ -38,7 +39,7 @@ func open(t *testing.T) fixture {
 	treeStore := treespostgres.NewStore(database)
 	treeService := trees.NewService(treeStore, treeStore, database)
 	store := postgres.NewStore(database)
-	return fixture{genealogy.NewService(store, store, database, treeService), treeService, database, shared.NewID()}
+	return fixture{genealogy.NewService(store, store, database, genealogytrees.NewAccess(treeService)), treeService, database, shared.NewID()}
 }
 
 func (f fixture) tree(t *testing.T) shared.ID {
@@ -207,7 +208,7 @@ func TestMAP006NothingIsSavedWithoutTheRecord(t *testing.T) {
 	if _, err := f.people.Add(t.Context(), f.user, tree, olena()); err == nil {
 		t.Error("adding a person gave no error")
 	}
-	for _, table := range []string{"people", "names", "name_forms", "sexes"} {
+	for _, table := range []string{"people", "names", "name_forms", "sexes", "people_lists", "people_list_entries"} {
 		if got := f.count(t, table); got != 0 {
 			t.Errorf("%s has %d rows, want 0", table, got)
 		}

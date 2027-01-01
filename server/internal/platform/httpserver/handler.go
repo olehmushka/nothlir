@@ -28,6 +28,7 @@ type Trees interface {
 
 // People answers the messages about people.
 type People interface {
+	ListPeople(ctx context.Context, request api.ListPeopleRequestObject) (api.ListPeopleResponseObject, error)
 	AddPerson(ctx context.Context, request api.AddPersonRequestObject) (api.AddPersonResponseObject, error)
 	GetPerson(ctx context.Context, request api.GetPersonRequestObject) (api.GetPersonResponseObject, error)
 	AddName(ctx context.Context, request api.AddNameRequestObject) (api.AddNameResponseObject, error)

@@ -17,6 +17,7 @@ import (
 	"github.com/olehmushka/nothlir/server/internal/genealogy"
 	genealogyhttp "github.com/olehmushka/nothlir/server/internal/genealogy/http"
 	genealogypostgres "github.com/olehmushka/nothlir/server/internal/genealogy/postgres"
+	genealogytrees "github.com/olehmushka/nothlir/server/internal/genealogy/trees"
 	"github.com/olehmushka/nothlir/server/internal/platform/httpserver"
 	"github.com/olehmushka/nothlir/server/internal/platform/postgres"
 	"github.com/olehmushka/nothlir/server/internal/platform/settings"
@@ -101,7 +102,7 @@ func newApp(options ...fx.Option) *fx.App {
 				store := genealogypostgres.NewStore(database)
 				return store, store, database
 			},
-			func(service *trees.Service) genealogy.Access { return service },
+			func(service *trees.Service) genealogy.Access { return genealogytrees.NewAccess(service) },
 			genealogy.NewService,
 			func(service *genealogy.Service, users trees.Users) httpserver.People {
 				return genealogyhttp.NewHandler(service, users)

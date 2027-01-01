@@ -241,6 +241,17 @@ type ID = openapi_types.UUID
 // Examples: uk
 type Language = string
 
+// ListedPerson defines model for ListedPerson.
+type ListedPerson struct {
+	Id ID `json:"id"`
+
+	// Name The main name in the main language of the tree, or its original if it has no form in this language (ONT-040). It is left out when the person has no name.
+	Name *NameForm `json:"name,omitempty"`
+
+	// SecondName The main name in the second language of the tree, or its original. It is left out when the tree has no second language, and when it would be the same form as the name.
+	SecondName *NameForm `json:"secondName,omitempty"`
+}
+
 // MainNameChoice defines model for MainNameChoice.
 type MainNameChoice struct {
 	NameId ID `json:"nameId"`
@@ -362,6 +373,15 @@ type NewTree struct {
 	//
 	// Examples: uk
 	SecondLanguage *Language `json:"secondLanguage,omitempty"`
+}
+
+// PeoplePart defines model for PeoplePart.
+type PeoplePart struct {
+	// Next Send it as "after" to get the next part. It is left out in the last part. Its content has no meaning for the client.
+	Next *string `json:"next,omitempty"`
+
+	// People People without a surname come last.
+	People []ListedPerson `json:"people"`
 }
 
 // Person defines model for Person.
@@ -487,6 +507,12 @@ type UnhealthyStatus string
 // Version A number that grows with each change. A command to change something carries the version that the user saw.
 type Version = int64
 
+// ListPeopleParams defines parameters for ListPeople.
+type ListPeopleParams struct {
+	// After The value "next" of the part before. Without it, the answer is the first part.
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+}
+
 // DeleteNameParams defines parameters for DeleteName.
 type DeleteNameParams struct {
 	// Version The version of the name that the user saw.
@@ -531,6 +557,9 @@ type ServerInterface interface {
 	// ChangeTree Replaces the name and the languages of a tree.
 	// (PUT /api/trees/{treeId})
 	ChangeTree(w http.ResponseWriter, r *http.Request, treeId ID)
+	// ListPeople Gives a part of the people of a tree, sorted by surname and then by given name (GEN-050).
+	// (GET /api/trees/{treeId}/people)
+	ListPeople(w http.ResponseWriter, r *http.Request, treeId ID, params ListPeopleParams)
 	// AddPerson Adds a person to a tree, with their names and sex.
 	// (POST /api/trees/{treeId}/people)
 	AddPerson(w http.ResponseWriter, r *http.Request, treeId ID)
@@ -648,6 +677,48 @@ func (siw *ServerInterfaceWrapper) ChangeTree(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeTree(w, r, treeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPeople operation middleware
+func (siw *ServerInterfaceWrapper) ListPeople(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPeopleParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPeople(w, r, treeId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1052,6 +1123,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees", wrapper.CreateTree)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}", wrapper.GetTree)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}", wrapper.ChangeTree)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people", wrapper.ListPeople)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people", wrapper.AddPerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}", wrapper.GetPerson)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names", wrapper.AddName)
@@ -1332,6 +1404,74 @@ type ChangeTreedefaultJSONResponse struct {
 }
 
 func (response ChangeTreedefaultJSONResponse) VisitChangeTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPeopleRequestObject struct {
+	TreeId ID `json:"treeId"`
+	Params ListPeopleParams
+}
+
+type ListPeopleResponseObject interface {
+	VisitListPeopleResponse(w http.ResponseWriter) error
+}
+
+type ListPeople200JSONResponse PeoplePart
+
+func (response ListPeople200JSONResponse) VisitListPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPeople400JSONResponse Error
+
+func (response ListPeople400JSONResponse) VisitListPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPeople404JSONResponse Error
+
+func (response ListPeople404JSONResponse) VisitListPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPeopledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListPeopledefaultJSONResponse) VisitListPeopleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -1857,6 +1997,9 @@ type StrictServerInterface interface {
 	// ChangeTree Replaces the name and the languages of a tree.
 	// (PUT /api/trees/{treeId})
 	ChangeTree(ctx context.Context, request ChangeTreeRequestObject) (ChangeTreeResponseObject, error)
+	// ListPeople Gives a part of the people of a tree, sorted by surname and then by given name (GEN-050).
+	// (GET /api/trees/{treeId}/people)
+	ListPeople(ctx context.Context, request ListPeopleRequestObject) (ListPeopleResponseObject, error)
 	// AddPerson Adds a person to a tree, with their names and sex.
 	// (POST /api/trees/{treeId}/people)
 	AddPerson(ctx context.Context, request AddPersonRequestObject) (AddPersonResponseObject, error)
@@ -2053,6 +2196,33 @@ func (sh *strictHandler) ChangeTree(w http.ResponseWriter, r *http.Request, tree
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeTreeResponseObject); ok {
 		if err := validResponse.VisitChangeTreeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPeople operation middleware
+func (sh *strictHandler) ListPeople(w http.ResponseWriter, r *http.Request, treeId ID, params ListPeopleParams) {
+	var request ListPeopleRequestObject
+
+	request.TreeId = treeId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPeople(ctx, request.(ListPeopleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPeople")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPeopleResponseObject); ok {
+		if err := validResponse.VisitListPeopleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

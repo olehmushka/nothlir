@@ -139,7 +139,7 @@ func (p *ports) SaveInList(context.Context, genealogy.Person) error {
 	return nil
 }
 
-func (p *ports) ListPart(context.Context, shared.ID, *genealogy.Place, int) ([]genealogy.ListEntry, error) {
+func (p *ports) ListPart(context.Context, shared.ID, string, *genealogy.Place, int) ([]genealogy.ListEntry, error) {
 	p.used = append(p.used, "list part")
 	return nil, nil
 }
@@ -200,7 +200,7 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 			if _, err := service.Get(t.Context(), shared.NewID(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.wantGet) {
 				t.Errorf("get = %v, want %v", err, tt.wantGet)
 			}
-			if _, err := service.List(t.Context(), shared.NewID(), shared.NewID(), nil); !errors.Is(err, tt.wantGet) {
+			if _, err := service.List(t.Context(), shared.NewID(), shared.NewID(), "", nil); !errors.Is(err, tt.wantGet) {
 				t.Errorf("list = %v, want %v", err, tt.wantGet)
 			}
 			if !reflect.DeepEqual(p.used, tt.used) {

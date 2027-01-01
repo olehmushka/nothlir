@@ -509,8 +509,11 @@ type Version = int64
 
 // ListPeopleParams defines parameters for ListPeople.
 type ListPeopleParams struct {
-	// After The value "next" of the part before. Without it, the answer is the first part.
+	// After The value "next" of the part before. Without it, the answer is the first part. The other parameters must be the same as for the part before.
 	After *string `form:"after,omitempty" json:"after,omitempty"`
+
+	// NameStart Only people with a given name or a surname that starts with this text are in the list (GEN-051). Every form of every name counts, and upper case does not matter. Spaces around the text are ignored. An empty text is the same as none.
+	NameStart *string `form:"nameStart,omitempty" json:"nameStart,omitempty"`
 }
 
 // DeleteNameParams defines parameters for DeleteName.
@@ -713,6 +716,19 @@ func (siw *ServerInterfaceWrapper) ListPeople(w http.ResponseWriter, r *http.Req
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "nameStart" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "nameStart", r.URL.Query(), &params.NameStart, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "nameStart"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nameStart", Err: err})
 		}
 		return
 	}

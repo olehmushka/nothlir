@@ -26,12 +26,18 @@ func named(surname, givenName string) genealogy.NewPersonValues {
 // parts reads the whole list, and checks that each part but the last one is full.
 func (f fixture) parts(t *testing.T, tree shared.ID) []genealogy.ListedPerson {
 	t.Helper()
+	return f.filteredParts(t, tree, "")
+}
+
+// filteredParts is like parts, but only for the people with a name that starts with the text.
+func (f fixture) filteredParts(t *testing.T, tree shared.ID, start string) []genealogy.ListedPerson {
+	t.Helper()
 	var (
 		people []genealogy.ListedPerson
 		after  *genealogy.Place
 	)
 	for {
-		part, err := f.people.List(t.Context(), f.user, tree, after)
+		part, err := f.people.List(t.Context(), f.user, tree, start, after)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -260,7 +266,7 @@ func TestGEN050VeryLongNameIsSavedAndListed(t *testing.T) {
 func (f fixture) listInBackground(ctx context.Context, tree shared.ID) <-chan error {
 	done := make(chan error, 1)
 	go func() {
-		_, err := f.people.List(ctx, f.user, tree, nil)
+		_, err := f.people.List(ctx, f.user, tree, "", nil)
 		done <- err
 	}()
 	return done
@@ -341,7 +347,7 @@ func TestMAP003OnlyAMemberReadsTheList(t *testing.T) {
 		"unknown tree": {f.user, shared.NewID()},
 	} {
 		// The errors are compared with ==, because a wrapped one could say more.
-		if got, err := f.people.List(t.Context(), ids[0], ids[1], nil); err != genealogy.ErrNotFound {
+		if got, err := f.people.List(t.Context(), ids[0], ids[1], "", nil); err != genealogy.ErrNotFound {
 			t.Errorf("%s: list = %+v, %v, want %v", name, got, err, genealogy.ErrNotFound)
 		}
 	}
@@ -352,7 +358,7 @@ func TestMAP007PartOfTheListIsReadThroughAnIndex(t *testing.T) {
 	f := open(t)
 	tree := f.tree(t)
 	f.addMany(t, tree, 5000)
-	first, err := f.people.List(t.Context(), f.user, tree, nil)
+	first, err := f.people.List(t.Context(), f.user, tree, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

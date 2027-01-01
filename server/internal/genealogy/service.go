@@ -35,8 +35,9 @@ type Store interface {
 	PrepareList(ctx context.Context, tree shared.ID, language Language) error
 	// SaveInList puts a new or changed person in their place, in the language that the list was made for.
 	SaveInList(ctx context.Context, person Person) error
-	// ListPart returns at most this many people who come after the place, or the first ones without a place.
-	ListPart(ctx context.Context, tree shared.ID, after *Place, count int) ([]ListEntry, error)
+	// ListPart returns at most this many people who come after the place, or the first ones without a place. With a start,
+	// it returns only those who have a name in FilteredNames that starts with it.
+	ListPart(ctx context.Context, tree shared.ID, start string, after *Place, count int) ([]ListEntry, error)
 }
 
 // The names of the commands are in the records of users, so they must never change.

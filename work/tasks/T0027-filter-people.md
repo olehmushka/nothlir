@@ -2,7 +2,7 @@
 id: T0027
 title: Filter the list by the start of a name
 epic: E002
-status: todo
+status: done
 depends: [T0026]
 spec: [GEN-050, GEN-051, MAP-007]
 decisions: [D0006, D0009]
@@ -25,11 +25,11 @@ The list of people can show only those with a name that starts with a given text
 
 ## Acceptance criteria
 
-- [ ] GEN-051: Olena, born Koval and married Bondar, is found by "bon", "kov" and "ole", and is in the list once.
-- [ ] GEN-051: a form in any language is found, and "КОВ" finds "Коваль".
-- [ ] GEN-050: the filtered list has the same order, and its parts give each person exactly once.
-- [ ] A text with `%`, `_` or `\` finds only names that start with exactly these signs.
-- [ ] MAP-007: with 100,000 invented people, the first part takes under 100 milliseconds for one letter and for a whole surname. The pull request shows
+- [x] GEN-051: Olena, born Koval and married Bondar, is found by "bon", "kov" and "ole", and is in the list once.
+- [x] GEN-051: a form in any language is found, and "КОВ" finds "Коваль".
+- [x] GEN-050: the filtered list has the same order, and its parts give each person exactly once.
+- [x] A text with `%`, `_` or `\` finds only names that start with exactly these signs.
+- [x] MAP-007: with 100,000 invented people, the first part takes under 100 milliseconds for one letter and for a whole surname. The pull request shows
   the numbers.
 
 ## Verify

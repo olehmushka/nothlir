@@ -27,7 +27,12 @@ export type TreeMovement = ReturnType<typeof makeMovement>;
  * Moves and zooms the tree inside its window (D0011). The mouse, the wheel, fingers and the functions here all change
  * one transform. Each change goes to "onMove", and not through the state of React.
  */
-export function makeMovement(element: HTMLElement, onMove: (view: View, size: WindowSize) => void) {
+export function makeMovement(
+  element: HTMLElement,
+  onMove: (view: View, size: WindowSize) => void,
+  /** Where the tree starts. Without it, the person in the middle is in the middle of the window. */
+  startView?: View,
+) {
   let size: WindowSize = { width: 0, height: 0 };
   /** The left side of the window in the page. */
   let left = 0;
@@ -93,7 +98,7 @@ export function makeMovement(element: HTMLElement, onMove: (view: View, size: Wi
   const start = () => {
     if (hasStarted || !tree || size.width === 0 || size.height === 0) return;
     hasStarted = true;
-    behaviour.transform(selection, toTransform(startAt(tree.content, tree.middle, size)));
+    behaviour.transform(selection, toTransform(startView ?? startAt(tree.content, tree.middle, size)));
   };
 
   const readSize = () => {
@@ -141,16 +146,22 @@ export function makeMovement(element: HTMLElement, onMove: (view: View, size: Wi
   element.addEventListener("wheel", stopWheel, { capture: true, passive: false });
 
   return {
-    /** Gives the tree, or a changed one. Then the person in the middle stays where they are in the window. */
-    setTree(content: Content, middle: Box) {
-      const old = tree?.middle;
+    /** Gives the tree, or a changed one. Then a card that was "from" one place to another stays where it is in the window. */
+    setTree(content: Content, middle: Box, { from, to }: { from: Box; to: Box } = { from: middle, to: middle }) {
       tree = { content, middle };
       setLimits();
-      if (hasStarted && old) {
-        go(({ k, x, y }) => ({ k, x: x + (old.x - middle.x) * k, y: y + (old.y - middle.y) * k }), false);
-      } else {
+      if (!hasStarted) {
         start();
+        return;
       }
+      const [moveX, moveY] = [from.x - to.x, from.y - to.y];
+      if (shownCard) shownCard = { ...shownCard, x: shownCard.x - moveX, y: shownCard.y - moveY };
+      go(({ k, x, y }) => ({ k, x: x + moveX * k, y: y + moveY * k }), false);
+    },
+    /** Where the left top corner of a card is in the window, and how large the tree is. */
+    placeOf(card: Box): View {
+      const { k, x, y } = zoomTransform(element);
+      return { k, x: x + card.x * k, y: y + card.y * k };
     },
     zoomBy(factor: number) {
       shownCard = undefined;
@@ -163,6 +174,10 @@ export function makeMovement(element: HTMLElement, onMove: (view: View, size: Wi
     showCard(card: Box) {
       shownCard = card;
       go((from) => showCard(from, card, size), true);
+    },
+    /** Nothing moves now. But when the window changes later, this card must be visible. */
+    keepCard(card: Box) {
+      shownCard = card;
     },
     /** Tells if the last press of a mouse or a finger became a movement. */
     hasMoved: () => hasMoved,

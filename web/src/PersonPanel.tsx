@@ -8,6 +8,7 @@ import { mainForms, usePerson } from "./people";
 import { PersonDetails } from "./PersonDetails";
 import { ReadingProblem } from "./ReadingProblem";
 import { RelativeGroups } from "./RelativeGroups";
+import { RelativeForm, type RelativeLink } from "./RelativeForm";
 import type { Tree } from "./trees";
 
 interface Props {
@@ -21,6 +22,12 @@ interface Props {
   onFocus: () => void;
   /** Tells if an open form holds something that is not saved. */
   onTyped: (hasTyped: boolean) => void;
+  /** The open form for a new relative of this person. */
+  form: RelativeLink | undefined;
+  onOpenForm: (link: RelativeLink) => void;
+  onCloseForm: () => void;
+  /** Prepares the page for the new person, and gives the function that shows them. */
+  onAdded: (personId: string) => Promise<() => void>;
   onClose: () => void;
 }
 
@@ -48,6 +55,10 @@ function ChosenPerson({
   onShowAround,
   onFocus,
   onTyped,
+  form,
+  onOpenForm,
+  onCloseForm,
+  onAdded,
 }: Omit<Props, "ref" | "onClose">) {
   const { data: person, error, refetch } = usePerson(tree.id, personId);
 
@@ -68,11 +79,31 @@ function ChosenPerson({
       <ReadingProblem onTryAgain={() => void refetch()} />
     );
   }
+  const heading = (
+    <h2>
+      <MainName forms={mainForms(person, tree)} />
+    </h2>
+  );
+  if (form !== undefined) {
+    return (
+      <>
+        {heading}
+        {/* A new key for each button, so that nothing of the form before stays. */}
+        <RelativeForm
+          key={form}
+          tree={tree}
+          personId={personId}
+          link={form}
+          onTyped={onTyped}
+          onAdded={onAdded}
+          onCancel={onCloseForm}
+        />
+      </>
+    );
+  }
   return (
     <>
-      <h2>
-        <MainName forms={mainForms(person, tree)} />
-      </h2>
+      {heading}
       {!isInMiddle && (
         <div className="button-row">
           <Button
@@ -87,6 +118,14 @@ function ChosenPerson({
       )}
       <FirstPersonChoice tree={tree} personId={personId} onChosen={onFocus} />
       <PersonDetails person={person} tree={tree} onTyped={onTyped} />
+      <Button
+        className="react-aria-Button add-relative"
+        onPress={() => {
+          onOpenForm("any");
+        }}
+      >
+        <FormattedMessage id="relative.add" />
+      </Button>
       <RelativeGroups treeId={tree.id} personId={personId} onChoose={onChoose} />
     </>
   );

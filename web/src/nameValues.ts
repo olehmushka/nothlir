@@ -1,5 +1,6 @@
 import type { components } from "./api.gen";
 
+type Tree = components["schemas"]["Tree"];
 type Name = components["schemas"]["Name"];
 type NameForm = components["schemas"]["NameForm"];
 type NewNameForm = components["schemas"]["NewNameForm"];
@@ -24,6 +25,14 @@ export interface NameValues {
 
 export function emptyForm(language: string): FormValues {
   return { language, givenName: "", surname: "", fullName: null, otherParts: {} };
+}
+
+/** Gives an empty name, with a form for each language of the tree (TRE-009). */
+export function emptyName({ mainLanguage, secondLanguage }: Pick<Tree, "mainLanguage" | "secondLanguage">): NameValues {
+  return {
+    forms: [mainLanguage, secondLanguage].filter((code) => code !== undefined).map(emptyForm),
+    chosenOriginal: null,
+  };
 }
 
 /** Gives the values of a name from the server, so that the user can change them. */

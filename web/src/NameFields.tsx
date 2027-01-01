@@ -17,14 +17,16 @@ interface Props {
   surnameLabel: string;
   /** Shows a button that removes a form. A name has at least one form, so the last one has no button. */
   canRemoveForms?: boolean;
+  /** The first field gets the focus. It is false in a form where something else comes before the name. */
+  startsWithFocus?: boolean;
 }
 
 /** The fields of one name, with all its forms. */
-export function NameFields({ values, onChange, surnameLabel, canRemoveForms = false }: Props) {
+export function NameFields({ values, onChange, surnameLabel, canRemoveForms = false, startsWithFocus = true }: Props) {
   const intl = useIntl();
   const { forms } = values;
   // The user can type in the first form at once, and then in each form that they add.
-  const [formToFocus, setFormToFocus] = useState(0);
+  const [formToFocus, setFormToFocus] = useState(startsWithFocus ? 0 : -1);
 
   return (
     <>

@@ -2,7 +2,7 @@
 id: T0049
 title: Add a relative from the tree
 epic: E003
-status: todo
+status: done
 depends: [T0038, T0048]
 spec: [ONT-027, GEN-010, GEN-011, GEN-018, GEN-024, KIN-028, MAP-010, MAP-011]
 decisions: [D0007, D0009]
@@ -27,14 +27,14 @@ The user adds a new parent, partner, child, brother or sister from the tree, in 
 
 ## Acceptance criteria
 
-- [ ] KIN-028: after saving, the new person is in the tree and is chosen. The person from whom the form was opened stays in the same
+- [x] KIN-028: after saving, the new person is in the tree and is chosen. The person from whom the form was opened stays in the same
   place of the window.
-- [ ] GEN-018: "daughter" fills in the sex, and the user can change it.
-- [ ] GEN-024: for a child of Ann, David is suggested. With "not known", the child is linked only to Ann.
-- [ ] GEN-011: the user can choose one shared parent only.
-- [ ] GEN-010: the family in ONT-027 can be entered without leaving the tree, except for one link between two people who are already there.
-- [ ] When the server refuses the link, the page gives the reason in the three languages (MAP-011) and keeps what the user typed.
-- [ ] MAP-010: the form works by touch on a phone 360 pixels wide, and a second press does not add the person twice.
+- [x] GEN-018: "daughter" fills in the sex, and the user can change it.
+- [x] GEN-024: for a child of Ann, David is suggested. With "not known", the child is linked only to Ann.
+- [x] GEN-011: the user can choose one shared parent only.
+- [x] GEN-010: the family in ONT-027 can be entered without leaving the tree, except for one link between two people who are already there.
+- [x] When the server refuses the link, the page gives the reason in the three languages (MAP-011) and keeps what the user typed.
+- [x] MAP-010: the form works by touch on a phone 360 pixels wide, and a second press does not add the person twice.
 
 ## Verify
 

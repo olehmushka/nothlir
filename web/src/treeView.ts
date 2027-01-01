@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { client } from "./api";
 import type { components } from "./api.gen";
@@ -42,9 +42,9 @@ export function useChooseFirstPerson(treeId: string) {
   });
 }
 
-/** Reads the tree around a person. The problem is "notFound" when they are not in the tree. */
-export function useTreeView(treeId: string, personId: string) {
-  return useQuery<TreeView, TreeError>({
+/** The question for the tree around a person. The problem is "notFound" when they are not in the tree. */
+function treeViewQuestion(treeId: string, personId: string) {
+  return queryOptions<TreeView, TreeError>({
     queryKey: [...treeViewKey(treeId), personId],
     queryFn: ({ signal }) =>
       ask(signal, (stop) =>
@@ -54,4 +54,14 @@ export function useTreeView(treeId: string, personId: string) {
         }),
       ),
   });
+}
+
+export function useTreeView(treeId: string, personId: string) {
+  return useQuery(treeViewQuestion(treeId, personId));
+}
+
+/** Gives a function that reads the newest tree around a person, and remembers it for the page. */
+export function useReadTreeView(treeId: string) {
+  const queries = useQueryClient();
+  return (personId: string) => queries.query(treeViewQuestion(treeId, personId));
 }

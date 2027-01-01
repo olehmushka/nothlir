@@ -3,22 +3,13 @@ import { FormattedMessage, type IntlShape, useIntl } from "react-intl";
 
 import type { components } from "./api.gen";
 import { MainName } from "./MainName";
-import { type Relatives, useRelatives } from "./people";
+import { kindMessageIds, type Relatives, useRelatives } from "./people";
 import { PersonSection } from "./PersonSection";
 import { ReadingProblem } from "./ReadingProblem";
 
 type Parentage = components["schemas"]["Parentage"];
 type Sibling = Relatives["siblings"][number];
 type RelatedPerson = Relatives["people"][number];
-
-const kindMessageIds = {
-  genetic: "relatives.genetic",
-  adoptive: "relatives.adoptive",
-  foster: "relatives.foster",
-  step: "relatives.step",
-  guardian: "relatives.guardian",
-  other: "relatives.other",
-} as const;
 
 // It keeps the name and the mark apart for a screen reader.
 const space = " ";

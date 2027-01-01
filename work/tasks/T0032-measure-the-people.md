@@ -2,7 +2,7 @@
 id: T0032
 title: Measure people and the list with a million people
 epic: E002
-status: todo
+status: done
 depends: [T0027]
 spec: [GEN-050, GEN-051, MAP-007]
 decisions: [D0006, D0010]
@@ -27,12 +27,12 @@ A repeatable test proves that the real tables of people are fast in a very large
 
 ## Acceptance criteria
 
-- [ ] MAP-007: with one million people, the slowest of 200 reads takes under one second, for each of these: one person, the first part of the list, a part
+- [x] MAP-007: with one million people, the slowest of 200 reads takes under one second, for each of these: one person, the first part of the list, a part
   from the middle, and the filter with one letter and with a surname. The command fails if not.
-- [ ] GEN-050, GEN-051: a test with a small tree proves that these reads return the right people.
-- [ ] The command prints the middle, 95% and slowest time of each read, and the time to make the table for the list.
-- [ ] The database of the test is deleted at the end, also when a read fails.
-- [ ] CI runs the command with one million people.
+- [x] GEN-050, GEN-051: a test with a small tree proves that these reads return the right people.
+- [x] The command prints the middle, 95% and slowest time of each read, and the time to make the table for the list.
+- [x] The database of the test is deleted at the end, also when a read fails.
+- [x] CI runs the command with one million people.
 
 ## Verify
 

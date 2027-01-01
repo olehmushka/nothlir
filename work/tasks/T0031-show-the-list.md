@@ -2,7 +2,7 @@
 id: T0031
 title: Show the list of people on the page
 epic: E002
-status: todo
+status: done
 depends: [T0027, T0029]
 spec: [GEN-050, GEN-051, MAP-010, MAP-012]
 decisions: [D0007, D0009]
@@ -25,12 +25,12 @@ The user opens a tree, sees its people, and finds a person by the start of a nam
 
 ## Acceptance criteria
 
-- [ ] GEN-050: the list shows names in the main and the second language, and loads more people when the user moves down.
-- [ ] GEN-051: typing the start of a name filters the list. When nobody is found, the page says so.
-- [ ] A slow answer to an older question never replaces a newer one.
-- [ ] An empty tree offers to add the first person.
-- [ ] A person who was just added or changed is in the right place in the list.
-- [ ] MAP-010, MAP-012: the list is in the browser tests for phone width and all three languages.
+- [x] GEN-050: the list shows names in the main and the second language, and loads more people when the user moves down.
+- [x] GEN-051: typing the start of a name filters the list. When nobody is found, the page says so.
+- [x] A slow answer to an older question never replaces a newer one.
+- [x] An empty tree offers to add the first person.
+- [x] A person who was just added or changed is in the right place in the list.
+- [x] MAP-010, MAP-012: the list is in the browser tests for phone width and all three languages.
 
 ## Verify
 

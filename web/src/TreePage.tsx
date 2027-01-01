@@ -18,6 +18,11 @@ export function TreePage() {
           <NameText>{tree.name}</NameText>
         </h1>
         <p>
+          <Link to={`/trees/${tree.id}/people`}>
+            <FormattedMessage id="people.heading" />
+          </Link>
+        </p>
+        <p>
           <Link to={`/trees/${tree.id}/people/new`}>
             <FormattedMessage id="person.add" />
           </Link>

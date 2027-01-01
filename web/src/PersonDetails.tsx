@@ -1,8 +1,9 @@
-import { Fragment, type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Button } from "react-aria-components";
 import { FormattedMessage } from "react-intl";
 
 import { DeleteNameDialog } from "./DeleteNameDialog";
+import { MainName } from "./MainName";
 import { NameEditor } from "./NameEditor";
 import { NameForms } from "./NameForms";
 import { NameText } from "./NameText";
@@ -25,9 +26,6 @@ import "./person.css";
 type Editing = Name | "newName" | "sex";
 
 const keyOf = (editing: Editing) => (typeof editing === "string" ? editing : editing.id);
-
-// It also keeps two names apart for a screen reader.
-const space = " ";
 
 /** Shows a person, and lets the user change one thing at a time. */
 export function PersonDetails({ person, tree }: { person: Person; tree: Tree }) {
@@ -83,8 +81,8 @@ export function PersonDetails({ person, tree }: { person: Person; tree: Tree }) 
 
   return (
     <>
-      <h1 className="person-heading">
-        <MainName person={person} tree={tree} />
+      <h1>
+        <MainName forms={mainForms(person, tree)} />
       </h1>
       {names.map((name) => (
         <Section key={name.id} heading={<FormattedMessage id={typeMessageIds[name.type]} />}>
@@ -189,20 +187,6 @@ export function PersonDetails({ person, tree }: { person: Person; tree: Tree }) 
       )}
     </>
   );
-}
-
-function MainName({ person, tree }: { person: Person; tree: Tree }) {
-  const forms = mainForms(person, tree);
-  if (forms.length === 0) {
-    return <FormattedMessage id="name.unknown" />;
-  }
-  return forms.map(({ language, fullName }, index) => (
-    // Both forms can be in the same language, when the original takes the place of a missing one.
-    <Fragment key={index}>
-      {index > 0 && space}
-      <NameText language={language}>{fullName}</NameText>
-    </Fragment>
-  ));
 }
 
 /** A part of the page with the name of its heading, so that a screen reader says what a button in it changes. */

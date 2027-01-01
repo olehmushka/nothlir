@@ -14,6 +14,7 @@ The user can say when things happened, also when the date is not exact or comes 
 - [ ] The user adds a birth, death, burial, cremation, marriage, separation, divorce and annulment.
 - [ ] Dates such as "about 1901", "March 1880" and a Julian or Hebrew date keep their words and sort correctly.
 - [ ] After a divorce the union is shown as divorced, and after a new marriage of the same couple as current.
+- [ ] In the tree, an ended union looks different from a current one (KIN-022), and an ended one is not suggested for a new child (GEN-024).
 - [ ] Each person is shown as living, dead, probably dead or unknown.
 
 ## Requirements

@@ -43,12 +43,15 @@ const (
 	NameNotOneOriginal   ErrorCode = "name_not_one_original"
 	NameTypeUnknown      ErrorCode = "name_type_unknown"
 	NameWithoutForm      ErrorCode = "name_without_form"
+	NoSharedParent       ErrorCode = "no_shared_parent"
+	NotAParent           ErrorCode = "not_a_parent"
 	NotFound             ErrorCode = "not_found"
 	OwnAncestor          ErrorCode = "own_ancestor"
 	OwnParent            ErrorCode = "own_parent"
 	OwnPartner           ErrorCode = "own_partner"
 	ParentageExists      ErrorCode = "parentage_exists"
 	ParentageKindUnknown ErrorCode = "parentage_kind_unknown"
+	RelativeMalformed    ErrorCode = "relative_malformed"
 	SecondBirthFather    ErrorCode = "second_birth_father"
 	SecondBirthMother    ErrorCode = "second_birth_mother"
 	SexMalformed         ErrorCode = "sex_malformed"
@@ -81,6 +84,10 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case NameWithoutForm:
 		return true
+	case NoSharedParent:
+		return true
+	case NotAParent:
+		return true
 	case NotFound:
 		return true
 	case OwnAncestor:
@@ -92,6 +99,8 @@ func (e ErrorCode) Valid() bool {
 	case ParentageExists:
 		return true
 	case ParentageKindUnknown:
+		return true
+	case RelativeMalformed:
 		return true
 	case SecondBirthFather:
 		return true
@@ -220,6 +229,30 @@ func (e ParentageKind) Valid() bool {
 	case ParentageKindOther:
 		return true
 	case ParentageKindStep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Relation.
+const (
+	Child   Relation = "child"
+	Parent  Relation = "parent"
+	Partner Relation = "partner"
+	Sibling Relation = "sibling"
+)
+
+// Valid indicates whether the value is a known member of the Relation enum.
+func (e Relation) Valid() bool {
+	switch e {
+	case Child:
+		return true
+	case Parent:
+		return true
+	case Partner:
+		return true
+	case Sibling:
 		return true
 	default:
 		return false
@@ -483,6 +516,27 @@ type NewPerson struct {
 	Sex   *SexValue  `json:"sex,omitempty"`
 }
 
+// NewRelative It has either a new person or the ID of an existing one. A value that does not belong to the relation is refused.
+type NewRelative struct {
+	// Kind Only for a parent or a child, and always needed there. A child has the same kind of link to both parents.
+	Kind *ParentageKind `json:"kind,omitempty"`
+
+	// OtherParentId Only for a child. Without it, the child is linked only to the person.
+	OtherParentId *ID `json:"otherParentId,omitempty"`
+
+	// Person The values of a new person.
+	Person *NewPerson `json:"person,omitempty"`
+
+	// PersonId Someone who is already in the tree.
+	PersonId *ID `json:"personId,omitempty"`
+
+	// Relation What the relative is to the person. A sibling is a brother or a sister.
+	Relation Relation `json:"relation"`
+
+	// SharedParentIds Only for a sibling. These are parents of the person, and the sibling gets the same kinds of links to them. It can be left out only when neither of the two has a known parent. Then one parent without a name is created for both (GEN-011).
+	SharedParentIds *[]ID `json:"sharedParentIds,omitempty"`
+}
+
 // NewTree defines model for NewTree.
 type NewTree struct {
 	// MainLanguage A code of two or three small letters from ISO 639, such as uk.
@@ -568,6 +622,9 @@ type Person struct {
 	// Version It grows with each change of the chosen main name. Each name and the sex have their own versions.
 	Version Version `json:"version"`
 }
+
+// Relation What the relative is to the person. A sibling is a brother or a sister.
+type Relation string
 
 // SeenSex A sex that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough.
 type SeenSex struct {
@@ -783,6 +840,9 @@ type AddParentageJSONRequestBody = NewParentage
 // ChangeParentageJSONRequestBody defines body for ChangeParentage for application/json ContentType.
 type ChangeParentageJSONRequestBody = ParentageChange
 
+// AddRelativeJSONRequestBody defines body for AddRelative for application/json ContentType.
+type AddRelativeJSONRequestBody = NewRelative
+
 // ChangeSexJSONRequestBody defines body for ChangeSex for application/json ContentType.
 type ChangeSexJSONRequestBody = SexChange
 
@@ -839,6 +899,9 @@ type ServerInterface interface {
 	// ChangeParentage Changes the kind of a link to a parent (ONT-020).
 	// (PUT /api/trees/{treeId}/people/{personId}/parentages/{parentageId})
 	ChangeParentage(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, parentageId ID)
+	// AddRelative Adds a parent, child, partner, brother or sister of a person in one step (GEN-010).
+	// (POST /api/trees/{treeId}/people/{personId}/relatives)
+	AddRelative(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
 	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
 	// (PUT /api/trees/{treeId}/people/{personId}/sex)
 	ChangeSex(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
@@ -1385,6 +1448,41 @@ func (siw *ServerInterfaceWrapper) ChangeParentage(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// AddRelative operation middleware
+func (siw *ServerInterfaceWrapper) AddRelative(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddRelative(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ChangeSex operation middleware
 func (siw *ServerInterfaceWrapper) ChangeSex(w http.ResponseWriter, r *http.Request) {
 
@@ -1690,6 +1788,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages", wrapper.AddParentage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.DeleteParentage)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.ChangeParentage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/relatives", wrapper.AddRelative)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/unions", wrapper.AddUnion)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/unions/{unionId}", wrapper.DeleteUnion)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/unions/{unionId}/kind", wrapper.ChangeUnionKind)
@@ -2676,6 +2775,89 @@ func (response ChangeParentagedefaultJSONResponse) VisitChangeParentageResponse(
 	return err
 }
 
+type AddRelativeRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+	Body     *AddRelativeJSONRequestBody
+}
+
+type AddRelativeResponseObject interface {
+	VisitAddRelativeResponse(w http.ResponseWriter) error
+}
+
+type AddRelative201JSONResponse Person
+
+func (response AddRelative201JSONResponse) VisitAddRelativeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddRelative404JSONResponse Error
+
+func (response AddRelative404JSONResponse) VisitAddRelativeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddRelative409JSONResponse UnionConflict
+
+func (response AddRelative409JSONResponse) VisitAddRelativeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddRelative422JSONResponse Error
+
+func (response AddRelative422JSONResponse) VisitAddRelativeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddRelativedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AddRelativedefaultJSONResponse) VisitAddRelativeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ChangeSexRequestObject struct {
 	TreeId   ID `json:"treeId"`
 	PersonId ID `json:"personId"`
@@ -3035,6 +3217,9 @@ type StrictServerInterface interface {
 	// ChangeParentage Changes the kind of a link to a parent (ONT-020).
 	// (PUT /api/trees/{treeId}/people/{personId}/parentages/{parentageId})
 	ChangeParentage(ctx context.Context, request ChangeParentageRequestObject) (ChangeParentageResponseObject, error)
+	// AddRelative Adds a parent, child, partner, brother or sister of a person in one step (GEN-010).
+	// (POST /api/trees/{treeId}/people/{personId}/relatives)
+	AddRelative(ctx context.Context, request AddRelativeRequestObject) (AddRelativeResponseObject, error)
 	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
 	// (PUT /api/trees/{treeId}/people/{personId}/sex)
 	ChangeSex(ctx context.Context, request ChangeSexRequestObject) (ChangeSexResponseObject, error)
@@ -3539,6 +3724,40 @@ func (sh *strictHandler) ChangeParentage(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeParentageResponseObject); ok {
 		if err := validResponse.VisitChangeParentageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddRelative operation middleware
+func (sh *strictHandler) AddRelative(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request AddRelativeRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	var body AddRelativeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddRelative(ctx, request.(AddRelativeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddRelative")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddRelativeResponseObject); ok {
+		if err := validResponse.VisitAddRelativeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

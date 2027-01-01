@@ -150,39 +150,47 @@ func (s *Service) AddParentage(ctx context.Context, user, tree, child shared.ID,
 	var parentage Parentage
 	err := s.transactions.InTransaction(ctx, func(ctx context.Context) error {
 		// This lock is always the first one. In another order, two changes could wait for each other for ever.
-		if err := s.store.LockLinks(ctx, tree); err != nil {
-			return err
-		}
-		if _, err := s.store.PersonForChange(ctx, tree, child); err != nil {
-			return err
-		}
-		parent, err := s.store.Person(ctx, tree, values.Parent)
+		err := s.store.LockLinks(ctx, tree)
 		if err != nil {
 			return err
 		}
-		if parentage, err = newParentage(child, values); err != nil {
-			return err
-		}
-		others, err := s.store.Parents(ctx, tree, child)
-		if err != nil {
-			return err
-		}
-		if err := s.checkParent(ctx, tree, Parent{Parentage: parentage, Sex: parent.Sex}, others); err != nil {
-			return err
-		}
-		if err := s.store.AddParentage(ctx, tree, parentage); err != nil {
-			return err
-		}
-		err = s.changes.Record(ctx, Change{Tree: tree, User: user, Command: commandAddParentage, Subject: parentage.ID, Person: child})
-		if err != nil {
-			return err
-		}
-		return s.uniteBirthParents(ctx, user, tree, parentage, others)
+		parentage, err = s.linkParent(ctx, user, tree, child, values)
+		return err
 	})
 	if err != nil {
 		return Parentage{}, err
 	}
 	return parentage, nil
+}
+
+// linkParent is AddParentage inside a transaction that has locked the links.
+func (s *Service) linkParent(ctx context.Context, user, tree, child shared.ID, values NewParentageValues) (Parentage, error) {
+	if _, err := s.store.PersonForChange(ctx, tree, child); err != nil {
+		return Parentage{}, err
+	}
+	parent, err := s.store.Person(ctx, tree, values.Parent)
+	if err != nil {
+		return Parentage{}, err
+	}
+	parentage, err := newParentage(child, values)
+	if err != nil {
+		return Parentage{}, err
+	}
+	others, err := s.store.Parents(ctx, tree, child)
+	if err != nil {
+		return Parentage{}, err
+	}
+	if err := s.checkParent(ctx, tree, Parent{Parentage: parentage, Sex: parent.Sex}, others); err != nil {
+		return Parentage{}, err
+	}
+	if err := s.store.AddParentage(ctx, tree, parentage); err != nil {
+		return Parentage{}, err
+	}
+	err = s.changes.Record(ctx, Change{Tree: tree, User: user, Command: commandAddParentage, Subject: parentage.ID, Person: child})
+	if err != nil {
+		return Parentage{}, err
+	}
+	return parentage, s.uniteBirthParents(ctx, user, tree, parentage, others)
 }
 
 // ChangeParentage changes the kind of a link, and returns the changed link. The version is the one that the user saw. If it

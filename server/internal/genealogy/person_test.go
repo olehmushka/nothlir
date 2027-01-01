@@ -274,6 +274,9 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 			if _, err := service.AddUnion(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), genealogy.NewUnionValues{Kind: &wrong}); !errors.Is(err, tt.wantAdd) {
 				t.Errorf("add a union = %v, want %v", err, tt.wantAdd)
 			}
+			if _, err := service.AddRelative(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), genealogy.NewRelativeValues{Relation: wrong}); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("add a relative = %v, want %v", err, tt.wantAdd)
+			}
 			if _, err := service.ChangeUnionKind(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), nil, &wrong); !errors.Is(err, tt.wantAdd) {
 				t.Errorf("change the kind of a union = %v, want %v", err, tt.wantAdd)
 			}

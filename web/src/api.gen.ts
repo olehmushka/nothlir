@@ -202,6 +202,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees/{treeId}/people/{personId}/relatives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adds a parent, child, partner, brother or sister of a person in one step (GEN-010).
+         * @description The relative is a new person, or one who is already in the tree. They and all links are saved together, or nothing is. Two birth parents become a couple, as in addParentage (GEN-012).
+         */
+        post: operations["addRelative"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trees/{treeId}/people/{personId}/unions": {
         parameters: {
             query?: never;
@@ -418,6 +438,25 @@ export interface components {
             code: "parentage_changed";
             parentage: components["schemas"]["Parentage"];
         };
+        /**
+         * @description What the relative is to the person. A sibling is a brother or a sister.
+         * @enum {string}
+         */
+        Relation: "parent" | "child" | "partner" | "sibling";
+        /** @description It has either a new person or the ID of an existing one. A value that does not belong to the relation is refused. */
+        NewRelative: {
+            relation: components["schemas"]["Relation"];
+            /** @description The values of a new person. */
+            person?: components["schemas"]["NewPerson"];
+            /** @description Someone who is already in the tree. */
+            personId?: components["schemas"]["ID"];
+            /** @description Only for a parent or a child, and always needed there. A child has the same kind of link to both parents. */
+            kind?: components["schemas"]["ParentageKind"];
+            /** @description Only for a child. Without it, the child is linked only to the person. */
+            otherParentId?: components["schemas"]["ID"];
+            /** @description Only for a sibling. These are parents of the person, and the sibling gets the same kinds of links to them. It can be left out only when neither of the two has a known parent. Then one parent without a name is created for both (GEN-011). */
+            sharedParentIds?: components["schemas"]["ID"][];
+        };
         /** @enum {string} */
         UnionKindValue: "marriage" | "civil_partnership" | "living_together";
         NewUnion: {
@@ -500,7 +539,7 @@ export interface components {
             code: components["schemas"]["ErrorCode"];
         };
         /** @enum {string} */
-        ErrorCode: "bad_request" | "cross_origin" | "internal_error" | "language_malformed" | "languages_equal" | "method_not_allowed" | "name_form_empty" | "name_not_one_original" | "name_type_unknown" | "name_without_form" | "not_found" | "own_ancestor" | "own_parent" | "own_partner" | "parentage_exists" | "parentage_kind_unknown" | "second_birth_father" | "second_birth_mother" | "sex_malformed" | "third_birth_parent" | "third_genetic_parent" | "tree_name_empty" | "union_kind_malformed";
+        ErrorCode: "bad_request" | "cross_origin" | "internal_error" | "language_malformed" | "languages_equal" | "method_not_allowed" | "name_form_empty" | "name_not_one_original" | "name_type_unknown" | "name_without_form" | "no_shared_parent" | "not_a_parent" | "not_found" | "own_ancestor" | "own_parent" | "own_partner" | "parentage_exists" | "parentage_kind_unknown" | "relative_malformed" | "second_birth_father" | "second_birth_mother" | "sex_malformed" | "third_birth_parent" | "third_genetic_parent" | "tree_name_empty" | "union_kind_malformed";
     };
     responses: {
         /** @description The server did not do what the request asks. */
@@ -1208,6 +1247,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParentageConflict"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addRelative: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                /** @description The person to start from. They are already in the tree. */
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRelative"];
+            };
+        };
+        responses: {
+            /** @description The relative, also when they were in the tree before. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description One of the people or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person and the partner already have a union, so nothing was saved. The code is union_exists, and the union is the existing one (ONT-023). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnionConflict"];
+                };
+            };
+            /** @description The code is relative_malformed when the values do not fit the relation, no_shared_parent or not_a_parent for a brother or sister (GEN-011), own_partner, or one of the codes of addPerson and addParentage. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             default: components["responses"]["Error"];

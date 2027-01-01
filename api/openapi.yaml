@@ -199,6 +199,151 @@ paths:
                 $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/names:
+    post:
+      operationId: addName
+      summary: Adds a name to a person, such as the married name (GEN-041).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewName"
+      responses:
+        "201":
+          description: The changed person. The new name is the last one.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          description: The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: >-
+            The code is name_type_unknown, name_without_form, name_not_one_original, name_form_empty or language_malformed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/names/{nameId}:
+    put:
+      operationId: changeName
+      summary: Replaces a whole name with all its forms.
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: nameId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NameChange"
+      responses:
+        "200":
+          description: The changed person. The name has its new version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          description: The name, the person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The version is not the current one, so nothing was saved (MAP-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NameConflict"
+        "422":
+          description: >-
+            The code is name_type_unknown, name_without_form, name_not_one_original, name_form_empty or language_malformed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/sex:
+    put:
+      operationId: changeSex
+      summary: Sets, changes or clears the sex of a person (GEN-019).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SexChange"
+      responses:
+        "200":
+          description: The changed person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          description: The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The sex is not the one that the user saw, so nothing was saved (MAP-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SexConflict"
+        "422":
+          description: The code is sex_malformed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   responses:
     Error:
@@ -414,6 +559,57 @@ components:
           $ref: "#/components/schemas/Version"
         value:
           $ref: "#/components/schemas/SexValue"
+    NameChange:
+      type: object
+      description: It holds the whole name, and not only the changed values. A form that is not here is removed.
+      required: [version, type, forms]
+      properties:
+        version:
+          $ref: "#/components/schemas/Version"
+        type:
+          $ref: "#/components/schemas/NameType"
+        forms:
+          type: array
+          description: At least one form, in the order in which they were added. Exactly one is the original (ONT-040).
+          items:
+            $ref: "#/components/schemas/NewNameForm"
+    NameConflict:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          enum: [name_changed]
+        name:
+          $ref: "#/components/schemas/Name"
+    SexChange:
+      type: object
+      properties:
+        seen:
+          description: The sex that the user saw. It is left out when the sex was unknown.
+          $ref: "#/components/schemas/SeenSex"
+        value:
+          description: Without it, the sex becomes unknown.
+          $ref: "#/components/schemas/SexValue"
+    SeenSex:
+      type: object
+      description: A sex that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough.
+      required: [id, version]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        version:
+          $ref: "#/components/schemas/Version"
+    SexConflict:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [sex_changed]
+        sex:
+          description: The newer value. It is left out when the sex is unknown now.
+          $ref: "#/components/schemas/Sex"
     Error:
       type: object
       description: It never holds a text for users. The client chooses the text by the code (MAP-011).

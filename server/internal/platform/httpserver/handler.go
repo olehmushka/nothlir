@@ -30,6 +30,9 @@ type Trees interface {
 type People interface {
 	AddPerson(ctx context.Context, request api.AddPersonRequestObject) (api.AddPersonResponseObject, error)
 	GetPerson(ctx context.Context, request api.GetPersonRequestObject) (api.GetPersonResponseObject, error)
+	AddName(ctx context.Context, request api.AddNameRequestObject) (api.AddNameResponseObject, error)
+	ChangeName(ctx context.Context, request api.ChangeNameRequestObject) (api.ChangeNameResponseObject, error)
+	ChangeSex(ctx context.Context, request api.ChangeSexRequestObject) (api.ChangeSexResponseObject, error)
 }
 
 // NewHandler returns all addresses that the server answers. Without a web client, it answers only the API.

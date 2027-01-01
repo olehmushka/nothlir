@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,6 +35,42 @@ func (s *store) Person(_ context.Context, tree, id shared.ID) (genealogy.Person,
 		}
 	}
 	return genealogy.Person{}, genealogy.ErrNotFound
+}
+
+// PersonForChange copies the names, so that a refused command can't change them here.
+func (s *store) PersonForChange(ctx context.Context, tree, id shared.ID) (genealogy.Person, error) {
+	person, err := s.Person(ctx, tree, id)
+	person.Names = slices.Clone(person.Names)
+	return person, err
+}
+
+func (s *store) AddName(_ context.Context, _, id shared.ID, name genealogy.Name) error {
+	for i := range s.people {
+		if s.people[i].ID == id {
+			s.people[i].Names = append(s.people[i].Names, name)
+		}
+	}
+	return nil
+}
+
+func (s *store) SaveName(_ context.Context, _ shared.ID, changed genealogy.Name) error {
+	for _, person := range s.people {
+		for i, name := range person.Names {
+			if name.ID == changed.ID {
+				person.Names[i] = changed
+			}
+		}
+	}
+	return nil
+}
+
+func (s *store) SaveSex(_ context.Context, changed genealogy.Person) error {
+	for i := range s.people {
+		if s.people[i].ID == changed.ID {
+			s.people[i].Sex = changed.Sex
+		}
+	}
+	return nil
 }
 
 func (s *store) Record(context.Context, genealogy.Change) error { return nil }

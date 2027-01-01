@@ -99,6 +99,26 @@ func (p *ports) Person(context.Context, shared.ID, shared.ID) (genealogy.Person,
 	return genealogy.Person{}, nil
 }
 
+func (p *ports) PersonForChange(context.Context, shared.ID, shared.ID) (genealogy.Person, error) {
+	p.used = append(p.used, "person for change")
+	return genealogy.Person{}, nil
+}
+
+func (p *ports) AddName(context.Context, shared.ID, shared.ID, genealogy.Name) error {
+	p.used = append(p.used, "add name")
+	return nil
+}
+
+func (p *ports) SaveName(context.Context, shared.ID, genealogy.Name) error {
+	p.used = append(p.used, "save name")
+	return nil
+}
+
+func (p *ports) SaveSex(context.Context, genealogy.Person) error {
+	p.used = append(p.used, "save sex")
+	return nil
+}
+
 func (p *ports) Record(context.Context, genealogy.Change) error {
 	p.used = append(p.used, "record")
 	return nil
@@ -129,6 +149,15 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 			// The values are wrong too, but only a member may learn that.
 			if _, err := service.Add(t.Context(), shared.NewID(), shared.NewID(), genealogy.NewPersonValues{Sex: &wrong}); !errors.Is(err, tt.wantAdd) {
 				t.Errorf("add = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.AddName(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), genealogy.NewNameValues{}); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("add a name = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.ChangeName(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), shared.NewID(), 1, genealogy.NewNameValues{}); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("change a name = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.ChangeSex(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), nil, &wrong); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("change the sex = %v, want %v", err, tt.wantAdd)
 			}
 			if _, err := service.Get(t.Context(), shared.NewID(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.wantGet) {
 				t.Errorf("get = %v, want %v", err, tt.wantGet)

@@ -28,6 +28,47 @@ type Sex struct {
 	Value   SexValue
 }
 
+// SeenSex is the claim that the user saw before a change. The version alone is not enough, because a sex that was cleared
+// and set again is a new claim, and its version starts again.
+type SeenSex struct {
+	ID      shared.ID
+	Version int64
+}
+
+func newSex(value string) (*Sex, error) {
+	sex := Sex{ID: shared.NewID(), Status: Open, Version: 1, Value: SexValue(value)}
+	switch sex.Value {
+	case Male, Female, OtherSex:
+		return &sex, nil
+	}
+	return nil, ErrSexMalformed
+}
+
+// is says if the user saw this sex. Both are nil when the sex is unknown.
+func (s *Sex) is(seen *SeenSex) bool {
+	if s == nil || seen == nil {
+		return s == nil && seen == nil
+	}
+	return *seen == SeenSex{ID: s.ID, Version: s.Version}
+}
+
+// change returns the sex with another value and the next version. Without a value, it returns nil. If the value is the
+// same, it returns the same pointer.
+func (s *Sex) change(value *string) (*Sex, error) {
+	if value == nil {
+		return nil, nil
+	}
+	changed, err := newSex(*value)
+	if err != nil || s == nil {
+		return changed, err
+	}
+	if changed.Value == s.Value {
+		return s, nil
+	}
+	changed.ID, changed.Status, changed.Version = s.ID, s.Status, s.Version+1
+	return changed, nil
+}
+
 // Person is a human who lived or lives, with everything that is claimed about them.
 type Person struct {
 	ID   shared.ID
@@ -61,15 +102,23 @@ func NewPerson(tree shared.ID, values NewPersonValues) (Person, error) {
 		person.Names = append(person.Names, name)
 	}
 	if values.Sex != nil {
-		sex := Sex{ID: shared.NewID(), Status: Open, Version: 1, Value: SexValue(*values.Sex)}
-		switch sex.Value {
-		case Male, Female, OtherSex:
-		default:
-			return Person{}, ErrSexMalformed
+		sex, err := newSex(*values.Sex)
+		if err != nil {
+			return Person{}, err
 		}
-		person.Sex = &sex
+		person.Sex = sex
 	}
 	return person, nil
+}
+
+// Name returns false when the person has no name with this ID.
+func (p Person) Name(id shared.ID) (Name, bool) {
+	for _, name := range p.Names {
+		if name.ID == id {
+			return name, true
+		}
+	}
+	return Name{}, false
 }
 
 // MainName returns the birth name, or the first name that was added if there is no birth name (GEN-015).

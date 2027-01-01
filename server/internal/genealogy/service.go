@@ -10,24 +10,47 @@ import (
 // ErrNotFound does not say if the person or the tree is missing, or if the user is not a member (MAP-003).
 var ErrNotFound = errors.New("the person or the tree does not exist, or the user is not a member")
 
+// ErrChanged means that the user saw an older value than the current one (MAP-009).
+var ErrChanged = errors.New("the claim was changed after the user saw it")
+
 // Store keeps the people with their claims. It does not check access.
 type Store interface {
 	// Add saves a new person with all their claims.
 	Add(ctx context.Context, person Person) error
 	// Person returns ErrNotFound if there is no such person in this tree.
 	Person(ctx context.Context, tree, id shared.ID) (Person, error)
+	// PersonForChange is like Person, but other changes of this person wait until the transaction ends.
+	PersonForChange(ctx context.Context, tree, id shared.ID) (Person, error)
+	// AddName puts a new name after the other names of the person.
+	AddName(ctx context.Context, tree, person shared.ID, name Name) error
+	// SaveName replaces a name that exists, with all its forms.
+	SaveName(ctx context.Context, tree shared.ID, name Name) error
+	// SaveSex adds or replaces the sex of the person, or removes it when it is nil.
+	SaveSex(ctx context.Context, person Person) error
 }
 
-// commandAdd is in the records of users, so it must never change.
-const commandAdd = "add_person"
+// The names of the commands are in the records of users, so they must never change.
+const (
+	commandAdd        = "add_person"
+	commandAddName    = "add_name"
+	commandChangeName = "change_name"
+	commandSetSex     = "set_sex"
+	commandChangeSex  = "change_sex"
+	commandClearSex   = "clear_sex"
+)
 
-// Change says who changed something in a tree, and with which command (MAP-006).
+// Change says who changed something in a tree, with which command, and what it was before (MAP-006).
 type Change struct {
 	Tree    shared.ID
 	User    shared.ID
 	Command string
-	// Subject is the thing that changed.
+	// Subject is the thing that changed: a person or a claim.
 	Subject shared.ID
+	// Person is the person whose claim changed, or the new person.
+	Person shared.ID
+	// At most one of these two is set. Both are nil when the command created the subject.
+	NameBefore *Name
+	SexBefore  *Sex
 }
 
 // Changes keeps the records of all changes. It adds the time.
@@ -73,12 +96,100 @@ func (s *Service) Add(ctx context.Context, user, tree shared.ID, values NewPerso
 		if err := s.store.Add(ctx, person); err != nil {
 			return err
 		}
-		return s.changes.Record(ctx, Change{Tree: tree, User: user, Command: commandAdd, Subject: person.ID})
+		return s.changes.Record(ctx, Change{Tree: tree, User: user, Command: commandAdd, Subject: person.ID, Person: person.ID})
 	})
 	if err != nil {
 		return Person{}, err
 	}
 	return person, nil
+}
+
+// AddName adds one more name to a person, and returns the changed person.
+func (s *Service) AddName(ctx context.Context, user, tree, id shared.ID, values NewNameValues) (Person, error) {
+	return s.change(ctx, user, tree, id, func(ctx context.Context, person *Person) (*Change, error) {
+		name, err := NewName(values.Type, values.Forms)
+		if err != nil {
+			return nil, err
+		}
+		person.Names = append(person.Names, name)
+		return &Change{Command: commandAddName, Subject: name.ID}, s.store.AddName(ctx, tree, id, name)
+	})
+}
+
+// ChangeName replaces a whole name with all its forms, and returns the changed person. The version is the one that the
+// user saw. If it is not the current one, nothing is saved, and ChangeName returns the current person with ErrChanged.
+// Values that are the same as before are not a change, so they are not recorded.
+func (s *Service) ChangeName(ctx context.Context, user, tree, id, nameID shared.ID, version int64, values NewNameValues) (Person, error) {
+	return s.change(ctx, user, tree, id, func(ctx context.Context, person *Person) (*Change, error) {
+		before, ok := person.Name(nameID)
+		if !ok {
+			return nil, ErrNotFound
+		}
+		if before.Version != version {
+			return nil, ErrChanged
+		}
+		name, err := before.change(values)
+		if err != nil || name.Version == before.Version {
+			return nil, err
+		}
+		for i := range person.Names {
+			if person.Names[i].ID == nameID {
+				person.Names[i] = name
+			}
+		}
+		return &Change{Command: commandChangeName, Subject: nameID, NameBefore: &before}, s.store.SaveName(ctx, tree, name)
+	})
+}
+
+// ChangeSex sets or changes the sex, or clears it when there is no value. Seen is nil when the user saw no sex. An older
+// value and an equal value give the same results as in ChangeName.
+func (s *Service) ChangeSex(ctx context.Context, user, tree, id shared.ID, seen *SeenSex, value *string) (Person, error) {
+	return s.change(ctx, user, tree, id, func(ctx context.Context, person *Person) (*Change, error) {
+		before := person.Sex
+		if !before.is(seen) {
+			return nil, ErrChanged
+		}
+		sex, err := before.change(value)
+		if err != nil || sex == before {
+			return nil, err
+		}
+		person.Sex = sex
+		change := Change{Command: commandChangeSex, SexBefore: before}
+		switch {
+		case before == nil:
+			change.Command, change.Subject = commandSetSex, sex.ID
+		case sex == nil:
+			change.Command, change.Subject = commandClearSex, before.ID
+		default:
+			change.Subject = before.ID
+		}
+		return &change, s.store.SaveSex(ctx, *person)
+	})
+}
+
+// change runs the work on a locked person, and records the change that it returns. Without a change, nothing is recorded.
+// The work must not touch the person when it returns ErrChanged, because the caller then gets the current person.
+func (s *Service) change(ctx context.Context, user, tree, id shared.ID, work func(ctx context.Context, person *Person) (*Change, error)) (Person, error) {
+	if err := found(s.access.MayChange(ctx, user, tree)); err != nil {
+		return Person{}, err
+	}
+	var person Person
+	err := s.transactions.InTransaction(ctx, func(ctx context.Context) error {
+		var err error
+		if person, err = s.store.PersonForChange(ctx, tree, id); err != nil {
+			return err
+		}
+		change, err := work(ctx, &person)
+		if err != nil || change == nil {
+			return err
+		}
+		change.Tree, change.User, change.Person = tree, user, id
+		return s.changes.Record(ctx, *change)
+	})
+	if err != nil && !errors.Is(err, ErrChanged) {
+		return Person{}, err
+	}
+	return person, err
 }
 
 // Get returns ErrNotFound if the person is not in the tree, and also if the user may not read the tree.

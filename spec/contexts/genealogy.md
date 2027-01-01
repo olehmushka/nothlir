@@ -145,6 +145,9 @@ saving. With several partners, the last one whose union has not ended is suggest
 When a delete would leave some people with no path to the others, the application says so. It offers to remove only the names and facts of the person.
 The person without a name then keeps the links.
 
+To find this out can mean reading much of a very large tree. The application stops after a limit, says that some people may lose their path, and makes
+the same offer.
+
 - Given Bob, his son Chen and Chen's daughter Maya, when Chen is deleted in this way, then Bob is still the grandfather of Maya.
 
 ### GEN-026: A deleted person can be restored with the same links

@@ -49,6 +49,47 @@ func (h *Handler) DeletePerson(ctx context.Context, request api.DeletePersonRequ
 	return api.DeletePerson204Response{}, nil
 }
 
+// GetPaths says if others lose their path to each other when the person is deleted.
+func (h *Handler) GetPaths(ctx context.Context, request api.GetPathsRequestObject) (api.GetPathsResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	paths, err := h.service.Paths(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId))
+	if errors.Is(err, genealogy.ErrNotFound) {
+		return api.GetPaths404JSONResponse{Code: api.NotFound}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return api.GetPaths200JSONResponse{AfterDeletion: api.PathsAfterDeletion(paths)}, nil
+}
+
+// RemoveNamesAndSex removes all names and the sex, and keeps the person. The answer to old claims holds the current person.
+func (h *Handler) RemoveNamesAndSex(ctx context.Context, request api.RemoveNamesAndSexRequestObject) (api.RemoveNamesAndSexResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := genealogy.SeenClaims{Names: make(map[shared.ID]int64, len(request.Body.Names))}
+	for _, name := range request.Body.Names {
+		seen.Names[shared.ID(name.Id)] = name.Version
+	}
+	if given := request.Body.Sex; given != nil {
+		seen.Sex = &genealogy.SeenSex{ID: shared.ID(given.Id), Version: given.Version}
+	}
+	person, err := h.service.RemoveNamesAndSex(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId), seen)
+	switch {
+	case errors.Is(err, genealogy.ErrNotFound):
+		return api.RemoveNamesAndSex404JSONResponse{Code: api.NotFound}, nil
+	case errors.Is(err, genealogy.ErrChanged):
+		return api.RemoveNamesAndSex409JSONResponse{Code: api.PersonChanged, Person: message(person)}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.RemoveNamesAndSex200JSONResponse(message(person)), nil
+}
+
 func linksMessage(links genealogy.Links) api.Links {
 	// The lists are never nil, because the client expects [] and not null.
 	answer := api.Links{People: []api.ListedPerson{}, Parentages: []api.Parentage{}, Unions: []api.Union{}}

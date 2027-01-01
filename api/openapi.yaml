@@ -612,6 +612,49 @@ paths:
                 $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/names-and-sex/removal:
+    post:
+      operationId: removeNamesAndSex
+      summary: Removes all names and the sex of a person, who stays with all their links (GEN-025).
+      description: It can be offered instead of a deletion. Everything is removed, or nothing.
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeenNamesAndSex"
+      responses:
+        "200":
+          description: The changed person, without a name and without a sex.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          description: The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The person has other names or another sex than the user saw, so nothing was removed (MAP-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonConflict"
+        default:
+          $ref: "#/components/responses/Error"
   /api/trees/{treeId}/people/{personId}/parentages:
     post:
       operationId: addParentage
@@ -760,6 +803,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ParentageConflict"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/paths:
+    get:
+      operationId: getPaths
+      summary: Says if some people lose their path to each other when the person is deleted (GEN-025).
+      description: >-
+        It is a question of its own, because it can take longer than getLinks in a large tree.
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      responses:
+        "200":
+          description: What a deletion does to the paths between the others.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Paths"
+        "404":
+          description: The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
   /api/trees/{treeId}/people/{personId}/relatives:
@@ -1471,6 +1546,18 @@ components:
         links:
           description: The links as they are now.
           $ref: "#/components/schemas/Links"
+    Paths:
+      type: object
+      required: [afterDeletion]
+      properties:
+        afterDeletion:
+          $ref: "#/components/schemas/PathsAfterDeletion"
+    PathsAfterDeletion:
+      type: string
+      description: >-
+        Every parentage and every union is a path. The value is lost when two relatives of the person can't reach each other any more
+        without the person. It is not_known when the tree is too large to be sure, and then some people may lose their path (MAP-007).
+      enum: [kept, lost, not_known]
     TreeView:
       type: object
       required: [people, parentages, unions]
@@ -1711,6 +1798,36 @@ components:
           $ref: "#/components/schemas/ID"
         version:
           $ref: "#/components/schemas/Version"
+    SeenName:
+      type: object
+      required: [id, version]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        version:
+          $ref: "#/components/schemas/Version"
+    SeenNamesAndSex:
+      type: object
+      required: [names]
+      properties:
+        names:
+          type: array
+          description: All names that the user saw, in any order.
+          items:
+            $ref: "#/components/schemas/SeenName"
+        sex:
+          description: The sex that the user saw. It is left out when the sex was unknown.
+          $ref: "#/components/schemas/SeenSex"
+    PersonConflict:
+      type: object
+      required: [code, person]
+      properties:
+        code:
+          type: string
+          enum: [person_changed]
+        person:
+          description: The person as they are now.
+          $ref: "#/components/schemas/Person"
     SexConflict:
       type: object
       required: [code]

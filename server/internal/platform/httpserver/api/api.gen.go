@@ -265,6 +265,42 @@ func (e ParentageKind) Valid() bool {
 	}
 }
 
+// Defines values for PathsAfterDeletion.
+const (
+	Kept     PathsAfterDeletion = "kept"
+	Lost     PathsAfterDeletion = "lost"
+	NotKnown PathsAfterDeletion = "not_known"
+)
+
+// Valid indicates whether the value is a known member of the PathsAfterDeletion enum.
+func (e PathsAfterDeletion) Valid() bool {
+	switch e {
+	case Kept:
+		return true
+	case Lost:
+		return true
+	case NotKnown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PersonConflictCode.
+const (
+	PersonChanged PersonConflictCode = "person_changed"
+)
+
+// Valid indicates whether the value is a known member of the PersonConflictCode enum.
+func (e PersonConflictCode) Valid() bool {
+	switch e {
+	case PersonChanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Relation.
 const (
 	Child   Relation = "child"
@@ -669,6 +705,15 @@ type ParentageConflictCode string
 // ParentageKind Birth is what the records say. Genetic means that it was proved, for example by DNA (ONT-020).
 type ParentageKind string
 
+// Paths defines model for Paths.
+type Paths struct {
+	// AfterDeletion Every parentage and every union is a path. The value is lost when two relatives of the person can't reach each other any more without the person. It is not_known when the tree is too large to be sure, and then some people may lose their path (MAP-007).
+	AfterDeletion PathsAfterDeletion `json:"afterDeletion"`
+}
+
+// PathsAfterDeletion Every parentage and every union is a path. The value is lost when two relatives of the person can't reach each other any more without the person. It is not_known when the tree is too large to be sure, and then some people may lose their path (MAP-007).
+type PathsAfterDeletion string
+
 // PeoplePart defines model for PeoplePart.
 type PeoplePart struct {
 	// Next Send it as "after" to get the next part. It is left out in the last part. Its content has no meaning for the client.
@@ -694,6 +739,17 @@ type Person struct {
 	// Version It grows with each change of the chosen main name. Each name and the sex have their own versions.
 	Version Version `json:"version"`
 }
+
+// PersonConflict defines model for PersonConflict.
+type PersonConflict struct {
+	Code PersonConflictCode `json:"code"`
+
+	// Person The person as they are now.
+	Person Person `json:"person"`
+}
+
+// PersonConflictCode defines model for PersonConflict.Code.
+type PersonConflictCode string
 
 // RelatedChild defines model for RelatedChild.
 type RelatedChild struct {
@@ -756,6 +812,23 @@ type Relatives struct {
 
 	// Siblings Everyone else who has a parent of this person, by a link of any kind.
 	Siblings []RelatedSibling `json:"siblings"`
+}
+
+// SeenName defines model for SeenName.
+type SeenName struct {
+	Id ID `json:"id"`
+
+	// Version A number that grows with each change. A command to change something carries the version that the user saw.
+	Version Version `json:"version"`
+}
+
+// SeenNamesAndSex defines model for SeenNamesAndSex.
+type SeenNamesAndSex struct {
+	// Names All names that the user saw, in any order.
+	Names []SeenName `json:"names"`
+
+	// Sex The sex that the user saw. It is left out when the sex was unknown.
+	Sex *SeenSex `json:"sex,omitempty"`
 }
 
 // SeenSex A sex that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough.
@@ -1031,6 +1104,9 @@ type ChooseMainNameJSONRequestBody = MainNameChoice
 // AddNameJSONRequestBody defines body for AddName for application/json ContentType.
 type AddNameJSONRequestBody = NewName
 
+// RemoveNamesAndSexJSONRequestBody defines body for RemoveNamesAndSex for application/json ContentType.
+type RemoveNamesAndSexJSONRequestBody = SeenNamesAndSex
+
 // ChangeNameJSONRequestBody defines body for ChangeName for application/json ContentType.
 type ChangeNameJSONRequestBody = NameChange
 
@@ -1096,6 +1172,9 @@ type ServerInterface interface {
 	// AddName Adds a name to a person, such as the married name (GEN-041).
 	// (POST /api/trees/{treeId}/people/{personId}/names)
 	AddName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
+	// RemoveNamesAndSex Removes all names and the sex of a person, who stays with all their links (GEN-025).
+	// (POST /api/trees/{treeId}/people/{personId}/names-and-sex/removal)
+	RemoveNamesAndSex(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
 	// DeleteName Deletes a name with all its forms. The last name can be deleted too (GEN-040).
 	// (DELETE /api/trees/{treeId}/people/{personId}/names/{nameId})
 	DeleteName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, nameId ID, params DeleteNameParams)
@@ -1111,6 +1190,9 @@ type ServerInterface interface {
 	// ChangeParentage Changes the kind of a link to a parent (ONT-020).
 	// (PUT /api/trees/{treeId}/people/{personId}/parentages/{parentageId})
 	ChangeParentage(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, parentageId ID)
+	// GetPaths Says if some people lose their path to each other when the person is deleted (GEN-025).
+	// (GET /api/trees/{treeId}/people/{personId}/paths)
+	GetPaths(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
 	// GetRelatives Gives the parents, partners, children, brothers and sisters of a person (KIN-027).
 	// (GET /api/trees/{treeId}/people/{personId}/relatives)
 	GetRelatives(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
@@ -1561,6 +1643,41 @@ func (siw *ServerInterfaceWrapper) AddName(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveNamesAndSex operation middleware
+func (siw *ServerInterfaceWrapper) RemoveNamesAndSex(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveNamesAndSex(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteName operation middleware
 func (siw *ServerInterfaceWrapper) DeleteName(w http.ResponseWriter, r *http.Request) {
 
@@ -1795,6 +1912,41 @@ func (siw *ServerInterfaceWrapper) ChangeParentage(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeParentage(w, r, treeId, personId, parentageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPaths operation middleware
+func (siw *ServerInterfaceWrapper) GetPaths(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPaths(w, r, treeId, personId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2215,9 +2367,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names/{nameId}", wrapper.ChangeName)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/main-name", wrapper.ChooseMainName)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/sex", wrapper.ChangeSex)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names-and-sex/removal", wrapper.RemoveNamesAndSex)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages", wrapper.AddParentage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.DeleteParentage)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.ChangeParentage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/paths", wrapper.GetPaths)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/relatives", wrapper.GetRelatives)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/relatives", wrapper.AddRelative)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/tree-view", wrapper.GetTreeView)
@@ -3074,6 +3228,75 @@ func (response AddNamedefaultJSONResponse) VisitAddNameResponse(w http.ResponseW
 	return err
 }
 
+type RemoveNamesAndSexRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+	Body     *RemoveNamesAndSexJSONRequestBody
+}
+
+type RemoveNamesAndSexResponseObject interface {
+	VisitRemoveNamesAndSexResponse(w http.ResponseWriter) error
+}
+
+type RemoveNamesAndSex200JSONResponse Person
+
+func (response RemoveNamesAndSex200JSONResponse) VisitRemoveNamesAndSexResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveNamesAndSex404JSONResponse Error
+
+func (response RemoveNamesAndSex404JSONResponse) VisitRemoveNamesAndSexResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveNamesAndSex409JSONResponse PersonConflict
+
+func (response RemoveNamesAndSex409JSONResponse) VisitRemoveNamesAndSexResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveNamesAndSexdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveNamesAndSexdefaultJSONResponse) VisitRemoveNamesAndSexResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteNameRequestObject struct {
 	TreeId   ID `json:"treeId"`
 	PersonId ID `json:"personId"`
@@ -3434,6 +3657,60 @@ type ChangeParentagedefaultJSONResponse struct {
 }
 
 func (response ChangeParentagedefaultJSONResponse) VisitChangeParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPathsRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+}
+
+type GetPathsResponseObject interface {
+	VisitGetPathsResponse(w http.ResponseWriter) error
+}
+
+type GetPaths200JSONResponse Paths
+
+func (response GetPaths200JSONResponse) VisitGetPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPaths404JSONResponse Error
+
+func (response GetPaths404JSONResponse) VisitGetPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPathsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPathsdefaultJSONResponse) VisitGetPathsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3992,6 +4269,9 @@ type StrictServerInterface interface {
 	// AddName Adds a name to a person, such as the married name (GEN-041).
 	// (POST /api/trees/{treeId}/people/{personId}/names)
 	AddName(ctx context.Context, request AddNameRequestObject) (AddNameResponseObject, error)
+	// RemoveNamesAndSex Removes all names and the sex of a person, who stays with all their links (GEN-025).
+	// (POST /api/trees/{treeId}/people/{personId}/names-and-sex/removal)
+	RemoveNamesAndSex(ctx context.Context, request RemoveNamesAndSexRequestObject) (RemoveNamesAndSexResponseObject, error)
 	// DeleteName Deletes a name with all its forms. The last name can be deleted too (GEN-040).
 	// (DELETE /api/trees/{treeId}/people/{personId}/names/{nameId})
 	DeleteName(ctx context.Context, request DeleteNameRequestObject) (DeleteNameResponseObject, error)
@@ -4007,6 +4287,9 @@ type StrictServerInterface interface {
 	// ChangeParentage Changes the kind of a link to a parent (ONT-020).
 	// (PUT /api/trees/{treeId}/people/{personId}/parentages/{parentageId})
 	ChangeParentage(ctx context.Context, request ChangeParentageRequestObject) (ChangeParentageResponseObject, error)
+	// GetPaths Says if some people lose their path to each other when the person is deleted (GEN-025).
+	// (GET /api/trees/{treeId}/people/{personId}/paths)
+	GetPaths(ctx context.Context, request GetPathsRequestObject) (GetPathsResponseObject, error)
 	// GetRelatives Gives the parents, partners, children, brothers and sisters of a person (KIN-027).
 	// (GET /api/trees/{treeId}/people/{personId}/relatives)
 	GetRelatives(ctx context.Context, request GetRelativesRequestObject) (GetRelativesResponseObject, error)
@@ -4479,6 +4762,40 @@ func (sh *strictHandler) AddName(w http.ResponseWriter, r *http.Request, treeId 
 	}
 }
 
+// RemoveNamesAndSex operation middleware
+func (sh *strictHandler) RemoveNamesAndSex(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request RemoveNamesAndSexRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	var body RemoveNamesAndSexJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveNamesAndSex(ctx, request.(RemoveNamesAndSexRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveNamesAndSex")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveNamesAndSexResponseObject); ok {
+		if err := validResponse.VisitRemoveNamesAndSexResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteName operation middleware
 func (sh *strictHandler) DeleteName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, nameId ID, params DeleteNameParams) {
 	var request DeleteNameRequestObject
@@ -4634,6 +4951,33 @@ func (sh *strictHandler) ChangeParentage(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeParentageResponseObject); ok {
 		if err := validResponse.VisitChangeParentageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPaths operation middleware
+func (sh *strictHandler) GetPaths(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request GetPathsRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPaths(ctx, request.(GetPathsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPaths")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPathsResponseObject); ok {
+		if err := validResponse.VisitGetPathsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

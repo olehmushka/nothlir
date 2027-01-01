@@ -2,6 +2,7 @@ package http_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/olehmushka/nothlir/server/internal/shared"
@@ -52,9 +53,42 @@ func TestMAP003HiddenAndMissingPeopleGiveTheSameAnswerToADeletion(t *testing.T) 
 		address string
 	}{{stranger, s.address() + ann}, {owner, s.address() + missing}, {owner, "/api/trees" + missing + "/people" + ann}} {
 		wantAnswer(t, tt.handler, http.MethodGet, tt.address+"/links", "", http.StatusNotFound, `{"code":"not_found"}`)
+		wantAnswer(t, tt.handler, http.MethodGet, tt.address+"/paths", "", http.StatusNotFound, `{"code":"not_found"}`)
+		wantAnswer(t, tt.handler, http.MethodPost, tt.address+"/names-and-sex/removal", `{"names":[]}`, http.StatusNotFound, `{"code":"not_found"}`)
 		wantAnswer(t, tt.handler, http.MethodDelete, tt.address+"?linkIds="+missing[1:], "", http.StatusNotFound, `{"code":"not_found"}`)
 	}
 	if len(s.people) != 1 {
 		t.Errorf("%d people, want 1", len(s.people))
 	}
+}
+
+// GEN-025
+func TestGEN025ServerSaysIfPeopleLoseTheirPath(t *testing.T) {
+	s := newStore()
+	handler := handlerFor(s, s.owner)
+	bob, chen, maya := addSomeone(t, s, handler, ""), addSomeone(t, s, handler, ""), addSomeone(t, s, handler, "")
+	addLink(t, s, handler, chen, bob, "birth")
+	addLink(t, s, handler, maya, chen, "foster")
+	wantAnswer(t, handler, http.MethodGet, s.address()+"/"+chen+"/paths", "", http.StatusOK, `{"afterDeletion":"lost"}`)
+	wantAnswer(t, handler, http.MethodGet, s.address()+"/"+maya+"/paths", "", http.StatusOK, `{"afterDeletion":"kept"}`)
+}
+
+// GEN-025, MAP-009
+func TestGEN025NamesAndSexAreRemovedAsTheUserSawThem(t *testing.T) {
+	s := newStore()
+	handler := handlerFor(s, s.owner)
+	address, name := addOlena(t, s, handler)
+	status, body := ask(handler, http.MethodPut, address+"/sex", `{"value":"female"}`)
+	if status != http.StatusOK {
+		t.Fatalf("answer = %d %s", status, body)
+	}
+	id, sex := personIn(t, body).ID, idOf(t, personIn(t, body).Sex)
+	removal := address + "/names-and-sex/removal"
+	// The sex is missing, because it was added after the user looked.
+	wantAnswer(t, handler, http.MethodPost, removal, `{"names":[{"id":"`+name+`","version":1}]}`, http.StatusConflict,
+		`{"code":"person_changed","person":`+strings.TrimSpace(body)+`}`)
+	wantAnswer(t, handler, http.MethodPost, removal, `{"names":"all"}`, http.StatusBadRequest, `{"code":"bad_request"}`)
+	empty := `{"id":"` + id + `","version":1,"names":[]}`
+	wantAnswer(t, handler, http.MethodPost, removal, `{"names":[{"id":"`+name+`","version":1}],"sex":{"id":"`+sex+`","version":1}}`, http.StatusOK, empty)
+	wantAnswer(t, handler, http.MethodGet, address, "", http.StatusOK, empty)
 }

@@ -75,6 +75,10 @@ func (s *Service) Around(ctx context.Context, user, tree, person shared.ID, limi
 	if _, ok := found[person]; !ok {
 		return Surroundings{}, ErrNotFound
 	}
+	// Someone was deleted after their links were read, so these links are old.
+	if len(found) < len(ids) {
+		return s.Around(ctx, user, tree, person, limit)
+	}
 	for _, id := range ids {
 		person := found[id]
 		var mainName *Name

@@ -151,6 +151,21 @@ func (e HealthyStatus) Valid() bool {
 	}
 }
 
+// Defines values for LinksConflictCode.
+const (
+	LinksChanged LinksConflictCode = "links_changed"
+)
+
+// Valid indicates whether the value is a known member of the LinksConflictCode enum.
+func (e LinksConflictCode) Valid() bool {
+	switch e {
+	case LinksChanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MainNameConflictCode.
 const (
 	MainNameChanged MainNameConflictCode = "main_name_changed"
@@ -424,6 +439,29 @@ type ID = openapi_types.UUID
 //
 // Examples: uk
 type Language = string
+
+// Links defines model for Links.
+type Links struct {
+	// Parentages All links to parents and to children. The same two people can have more than one, of different kinds (ONT-020).
+	Parentages []Parentage `json:"parentages"`
+
+	// People Everyone at the other end of a link, each one once. The person who was asked about is not here.
+	People []ListedPerson `json:"people"`
+
+	// Unions They are in the order in which they were added.
+	Unions []Union `json:"unions"`
+}
+
+// LinksConflict defines model for LinksConflict.
+type LinksConflict struct {
+	Code LinksConflictCode `json:"code"`
+
+	// Links The links as they are now.
+	Links Links `json:"links"`
+}
+
+// LinksConflictCode defines model for LinksConflict.Code.
+type LinksConflictCode string
 
 // ListedPerson defines model for ListedPerson.
 type ListedPerson struct {
@@ -948,6 +986,12 @@ type ListPeopleParams struct {
 	NameStart *string `form:"nameStart,omitempty" json:"nameStart,omitempty"`
 }
 
+// DeletePersonParams defines parameters for DeletePerson.
+type DeletePersonParams struct {
+	// LinkIds The IDs of all parentages and unions that the user saw in the answer of getLinks, in any order. It is left out when there were none.
+	LinkIds *[]ID `form:"linkIds,omitempty" json:"linkIds,omitempty"`
+}
+
 // DeleteNameParams defines parameters for DeleteName.
 type DeleteNameParams struct {
 	// Version The version of the name that the user saw.
@@ -1037,9 +1081,15 @@ type ServerInterface interface {
 	// AddPerson Adds a person to a tree, with their names and sex.
 	// (POST /api/trees/{treeId}/people)
 	AddPerson(w http.ResponseWriter, r *http.Request, treeId ID)
+	// DeletePerson Deletes a person with all their links, and nobody else (GEN-017).
+	// (DELETE /api/trees/{treeId}/people/{personId})
+	DeletePerson(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, params DeletePersonParams)
 	// GetPerson Gives one person with everything known about them.
 	// (GET /api/trees/{treeId}/people/{personId})
 	GetPerson(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
+	// GetLinks Gives the links that are lost when the person is deleted (GEN-017).
+	// (GET /api/trees/{treeId}/people/{personId}/links)
+	GetLinks(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
 	// ChooseMainName Makes a name of the person the main one (GEN-015).
 	// (PUT /api/trees/{treeId}/people/{personId}/main-name)
 	ChooseMainName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
@@ -1320,6 +1370,57 @@ func (siw *ServerInterfaceWrapper) AddPerson(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// DeletePerson operation middleware
+func (siw *ServerInterfaceWrapper) DeletePerson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeletePersonParams
+
+	// ------------- Optional query parameter "linkIds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "linkIds", r.URL.Query(), &params.LinkIds, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "linkIds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "linkIds", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePerson(w, r, treeId, personId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPerson operation middleware
 func (siw *ServerInterfaceWrapper) GetPerson(w http.ResponseWriter, r *http.Request) {
 
@@ -1346,6 +1447,41 @@ func (siw *ServerInterfaceWrapper) GetPerson(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPerson(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLinks operation middleware
+func (siw *ServerInterfaceWrapper) GetLinks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLinks(w, r, treeId, personId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2071,7 +2207,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/first-person", wrapper.ChooseFirstPerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people", wrapper.ListPeople)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people", wrapper.AddPerson)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}", wrapper.DeletePerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}", wrapper.GetPerson)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/links", wrapper.GetLinks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names", wrapper.AddName)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names/{nameId}", wrapper.DeleteName)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names/{nameId}", wrapper.ChangeName)
@@ -2627,6 +2765,69 @@ func (response AddPersondefaultJSONResponse) VisitAddPersonResponse(w http.Respo
 	return err
 }
 
+type DeletePersonRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+	Params   DeletePersonParams
+}
+
+type DeletePersonResponseObject interface {
+	VisitDeletePersonResponse(w http.ResponseWriter) error
+}
+
+type DeletePerson204Response struct {
+}
+
+func (response DeletePerson204Response) VisitDeletePersonResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePerson404JSONResponse Error
+
+func (response DeletePerson404JSONResponse) VisitDeletePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePerson409JSONResponse LinksConflict
+
+func (response DeletePerson409JSONResponse) VisitDeletePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePersondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeletePersondefaultJSONResponse) VisitDeletePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPersonRequestObject struct {
 	TreeId   ID `json:"treeId"`
 	PersonId ID `json:"personId"`
@@ -2670,6 +2871,60 @@ type GetPersondefaultJSONResponse struct {
 }
 
 func (response GetPersondefaultJSONResponse) VisitGetPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLinksRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+}
+
+type GetLinksResponseObject interface {
+	VisitGetLinksResponse(w http.ResponseWriter) error
+}
+
+type GetLinks200JSONResponse Links
+
+func (response GetLinks200JSONResponse) VisitGetLinksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLinks404JSONResponse Error
+
+func (response GetLinks404JSONResponse) VisitGetLinksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLinksdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetLinksdefaultJSONResponse) VisitGetLinksResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3722,9 +3977,15 @@ type StrictServerInterface interface {
 	// AddPerson Adds a person to a tree, with their names and sex.
 	// (POST /api/trees/{treeId}/people)
 	AddPerson(ctx context.Context, request AddPersonRequestObject) (AddPersonResponseObject, error)
+	// DeletePerson Deletes a person with all their links, and nobody else (GEN-017).
+	// (DELETE /api/trees/{treeId}/people/{personId})
+	DeletePerson(ctx context.Context, request DeletePersonRequestObject) (DeletePersonResponseObject, error)
 	// GetPerson Gives one person with everything known about them.
 	// (GET /api/trees/{treeId}/people/{personId})
 	GetPerson(ctx context.Context, request GetPersonRequestObject) (GetPersonResponseObject, error)
+	// GetLinks Gives the links that are lost when the person is deleted (GEN-017).
+	// (GET /api/trees/{treeId}/people/{personId}/links)
+	GetLinks(ctx context.Context, request GetLinksRequestObject) (GetLinksResponseObject, error)
 	// ChooseMainName Makes a name of the person the main one (GEN-015).
 	// (PUT /api/trees/{treeId}/people/{personId}/main-name)
 	ChooseMainName(ctx context.Context, request ChooseMainNameRequestObject) (ChooseMainNameResponseObject, error)
@@ -4068,6 +4329,34 @@ func (sh *strictHandler) AddPerson(w http.ResponseWriter, r *http.Request, treeI
 	}
 }
 
+// DeletePerson operation middleware
+func (sh *strictHandler) DeletePerson(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, params DeletePersonParams) {
+	var request DeletePersonRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeletePerson(ctx, request.(DeletePersonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePerson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePersonResponseObject); ok {
+		if err := validResponse.VisitDeletePersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetPerson operation middleware
 func (sh *strictHandler) GetPerson(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
 	var request GetPersonRequestObject
@@ -4088,6 +4377,33 @@ func (sh *strictHandler) GetPerson(w http.ResponseWriter, r *http.Request, treeI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPersonResponseObject); ok {
 		if err := validResponse.VisitGetPersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLinks operation middleware
+func (sh *strictHandler) GetLinks(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request GetLinksRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLinks(ctx, request.(GetLinksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLinks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLinksResponseObject); ok {
+		if err := validResponse.VisitGetLinksResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

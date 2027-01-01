@@ -32,6 +32,16 @@ type Store interface {
 	FirstPersonForChange(ctx context.Context, tree shared.ID) (*FirstPerson, error)
 	// SaveFirstPerson replaces the first person of a tree that has one.
 	SaveFirstPerson(ctx context.Context, tree shared.ID, first FirstPerson) error
+	// AddedFirst returns the person who was added before all others in this tree. It returns ErrNotFound if the tree is empty.
+	AddedFirst(ctx context.Context, tree shared.ID) (shared.ID, error)
+	// ForgetFirstPerson leaves an empty tree without a first person.
+	ForgetFirstPerson(ctx context.Context, tree shared.ID) error
+	// PersonForDeletion is like Person, but all other changes of people in this tree wait until the transaction ends. It comes
+	// after LockLinks.
+	PersonForDeletion(ctx context.Context, tree, id shared.ID) (Person, error)
+	// DeletePerson hides the person and all their links from every other method, and takes them out of the list. Nothing that
+	// is known about them is lost (D0012).
+	DeletePerson(ctx context.Context, tree, id shared.ID) error
 	// PersonForChange is like Person, but other changes of this person wait until the transaction ends.
 	PersonForChange(ctx context.Context, tree, id shared.ID) (Person, error)
 	// AddName puts a new name after the other names of the person.
@@ -83,6 +93,7 @@ type Store interface {
 // The names of the commands are in the records of users, so they must never change.
 const (
 	commandAdd               = "add_person"
+	commandDeletePerson      = "delete_person"
 	commandAddName           = "add_name"
 	commandChangeName        = "change_name"
 	commandDeleteName        = "delete_name"
@@ -111,8 +122,9 @@ type Change struct {
 	// Person is the person whose claim changed, or the new person. The claim of a parentage belongs to
 	// the child. A union belongs to two people, and the first person to the tree, so their changes have no person here.
 	Person shared.ID
-	// These are nil when the command created the subject. Only a deleted name has both the name and the person, because
-	// the person says which place the name had, and if it was the chosen one.
+	// These are nil when the command created the subject. A deleted name has both the name and the person, because
+	// the person says which place the name had, and if it was the chosen one. A deleted person also has their links, and the
+	// first person if it was this one.
 	NameBefore      *Name
 	SexBefore       *Sex
 	PersonBefore    *Person
@@ -120,6 +132,7 @@ type Change struct {
 	// UnionBefore is the whole union, also when only its kind changed. Then the subject is the kind.
 	UnionBefore       *Union
 	FirstPersonBefore *FirstPerson
+	LinksBefore       *Links
 }
 
 // Changes keeps the records of all changes. It adds the time.

@@ -104,6 +104,27 @@ export interface paths {
         get: operations["getPerson"];
         put?: never;
         post?: never;
+        /**
+         * Deletes a person with all their links, and nobody else (GEN-017).
+         * @description Ask for the links first, and show them to the user. If the tree opened around this person, it then opens around the one who was added first among the others (KIN-026).
+         */
+        delete: operations["deletePerson"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trees/{treeId}/people/{personId}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gives the links that are lost when the person is deleted (GEN-017). */
+        get: operations["getLinks"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -544,6 +565,20 @@ export interface components {
             code: "union_exists" | "union_kind_changed";
             /** @description The union as it is now. */
             union: components["schemas"]["Union"];
+        };
+        Links: {
+            /** @description Everyone at the other end of a link, each one once. The person who was asked about is not here. */
+            people: components["schemas"]["ListedPerson"][];
+            /** @description All links to parents and to children. The same two people can have more than one, of different kinds (ONT-020). */
+            parentages: components["schemas"]["Parentage"][];
+            /** @description They are in the order in which they were added. */
+            unions: components["schemas"]["Union"][];
+        };
+        LinksConflict: {
+            /** @enum {string} */
+            code: "links_changed";
+            /** @description The links as they are now. */
+            links: components["schemas"]["Links"];
         };
         TreeView: {
             /** @description Each person comes once (KIN-020). The one in the centre is the first. */
@@ -1046,6 +1081,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deletePerson: {
+        parameters: {
+            query?: {
+                /** @description The IDs of all parentages and unions that the user saw in the answer of getLinks, in any order. It is left out when there were none. */
+                linkIds?: components["schemas"]["ID"][];
+            };
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person has other links than the user saw, so nothing was deleted (MAP-009). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinksConflict"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The links of the person. Brothers and sisters are not links, so they are not here. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Links"];
                 };
             };
             /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */

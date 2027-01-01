@@ -23,8 +23,12 @@ func NewStore(database *platform.Database) *Store {
 	return &Store{database: database}
 }
 
-// Add saves a new person with all their claims. It must run in a transaction, because it writes many rows.
+// Add saves a new person with all their claims. It must run in a transaction, because it writes many rows. The lock of the
+// list makes a deletion wait, which could otherwise leave the tree without a first person.
 func (s *Store) Add(ctx context.Context, person genealogy.Person) error {
+	if _, err := s.lockList(ctx, person.Tree, "SHARE"); err != nil {
+		return err
+	}
 	connection := s.database.Connection(ctx)
 	_, err := connection.Exec(ctx, "INSERT INTO nothlir.people (tree, id, version) VALUES ($1, $2, $3)", person.Tree, person.ID, person.Version)
 	if err != nil {
@@ -136,10 +140,15 @@ func (s *Store) SaveSex(ctx context.Context, person genealogy.Person) error {
 // PersonForChange locks the row of the person until the transaction ends. The lock has its own query, because a query that
 // waits for a lock still sees the old rows of the other tables.
 func (s *Store) PersonForChange(ctx context.Context, tree, id shared.ID) (genealogy.Person, error) {
-	if _, err := s.lockList(ctx, tree, "SHARE"); err != nil {
+	return s.lockPerson(ctx, tree, id, "SHARE")
+}
+
+// lockPerson locks the list with this strength, and then the person.
+func (s *Store) lockPerson(ctx context.Context, tree, id shared.ID, listStrength string) (genealogy.Person, error) {
+	if _, err := s.lockList(ctx, tree, listStrength); err != nil {
 		return genealogy.Person{}, err
 	}
-	_, err := s.database.Connection(ctx).Exec(ctx, "SELECT FROM nothlir.people WHERE tree = $1 AND id = $2 FOR UPDATE", tree, id)
+	_, err := s.database.Connection(ctx).Exec(ctx, "SELECT FROM nothlir.current_people WHERE tree = $1 AND id = $2 FOR UPDATE", tree, id)
 	if err != nil {
 		return genealogy.Person{}, fmt.Errorf("cannot lock the person: %w", err)
 	}
@@ -162,7 +171,7 @@ func (s *Store) Person(ctx context.Context, tree, id shared.ID) (genealogy.Perso
 func (s *Store) People(ctx context.Context, tree shared.ID, ids []shared.ID) ([]genealogy.Person, error) {
 	rows, _ := s.database.Connection(ctx).Query(ctx,
 		`SELECT people.id, people.version, people.main_name, sexes.id, sexes.status, sexes.version, sexes.value
-		FROM nothlir.people LEFT JOIN nothlir.sexes ON sexes.tree = people.tree AND sexes.person = people.id
+		FROM nothlir.current_people AS people LEFT JOIN nothlir.sexes ON sexes.tree = people.tree AND sexes.person = people.id
 		WHERE people.tree = $1 AND people.id = ANY($2)`, tree, ids)
 	people, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (genealogy.Person, error) {
 		person := genealogy.Person{Tree: tree}
@@ -260,6 +269,14 @@ type (
 		Version  int64  `json:"version"`
 		MainName string `json:"mainName,omitempty"`
 	}
+	// deletedPersonBefore has only the IDs of the lost links, because the person and the links stay in their tables (D0012).
+	deletedPersonBefore struct {
+		Version    int64    `json:"version"`
+		Parentages []string `json:"parentages"`
+		Unions     []string `json:"unions"`
+		// FirstPersonVersion is left out when the tree did not open around this person.
+		FirstPersonVersion int64 `json:"firstPersonVersion,omitempty"`
+	}
 	firstPersonBefore struct {
 		Version int64  `json:"version"`
 		Person  string `json:"person"`
@@ -330,6 +347,21 @@ func choiceRecord(person genealogy.Person) choiceBefore {
 	return before
 }
 
+func deletedPersonRecord(person genealogy.Person, links genealogy.Links, first *genealogy.FirstPerson) deletedPersonBefore {
+	// The lists are never nil, so the record has [] and not null.
+	before := deletedPersonBefore{Version: person.Version, Parentages: []string{}, Unions: []string{}}
+	for _, link := range links.Parentages {
+		before.Parentages = append(before.Parentages, link.ID.String())
+	}
+	for _, union := range links.Unions {
+		before.Unions = append(before.Unions, union.ID.String())
+	}
+	if first != nil {
+		before.FirstPersonVersion = first.Version
+	}
+	return before
+}
+
 func deletedUnionRecord(union genealogy.Union) deletedUnionBefore {
 	before := deletedUnionBefore{Partners: []string{union.Partners[0].String(), union.Partners[1].String()}}
 	if kind := union.Kind; kind != nil {
@@ -344,6 +376,8 @@ func (s *Store) Record(ctx context.Context, change genealogy.Change) error {
 	name, sex, person, parentage := change.NameBefore, change.SexBefore, change.PersonBefore, change.ParentageBefore
 	union, first := change.UnionBefore, change.FirstPersonBefore
 	switch {
+	case change.LinksBefore != nil:
+		row.Before = deletedPersonRecord(*person, *change.LinksBefore, first)
 	case name != nil && person != nil:
 		row.Before = deletedNameRecord(*person, *name)
 	case name != nil:

@@ -45,9 +45,14 @@ type People interface {
 	DeleteUnion(ctx context.Context, request api.DeleteUnionRequestObject) (api.DeleteUnionResponseObject, error)
 }
 
+// Kinship answers the messages about how people are related.
+type Kinship interface {
+	GetTreeView(ctx context.Context, request api.GetTreeViewRequestObject) (api.GetTreeViewResponseObject, error)
+}
+
 // NewHandler returns all addresses that the server answers. Without a web client, it answers only the API.
-func NewHandler(database Database, trees Trees, people People, client *WebClient) http.Handler {
-	messages := newAPIHandler(apiServer{Trees: trees, People: people, database: database})
+func NewHandler(database Database, trees Trees, people People, kinship Kinship, client *WebClient) http.Handler {
+	messages := newAPIHandler(apiServer{Trees: trees, People: people, Kinship: kinship, database: database})
 	pages := http.NewServeMux()
 	if client != nil {
 		client.register(pages)
@@ -65,6 +70,7 @@ func NewHandler(database Database, trees Trees, people People, client *WebClient
 type apiServer struct {
 	Trees
 	People
+	Kinship
 	database Database
 }
 

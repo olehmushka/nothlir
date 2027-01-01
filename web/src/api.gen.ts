@@ -222,6 +222,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees/{treeId}/people/{personId}/tree-view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gives the tree around a person, with everyone within three links. A link goes to a parent, a child or a partner. */
+        get: operations["getTreeView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trees/{treeId}/people/{personId}/unions": {
         parameters: {
             query?: never;
@@ -493,6 +510,36 @@ export interface components {
             code: "union_exists" | "union_kind_changed";
             /** @description The union as it is now. */
             union: components["schemas"]["Union"];
+        };
+        TreeView: {
+            /** @description Each person comes once (KIN-020). The one in the centre is the first. */
+            people: components["schemas"]["ViewedPerson"][];
+            /** @description All parentages between these people. The same two people can have more than one, of different kinds. */
+            parentages: components["schemas"]["ViewedParentage"][];
+            /** @description All unions between these people. */
+            unions: components["schemas"]["ViewedUnion"][];
+        };
+        ViewedPerson: {
+            id: components["schemas"]["ID"];
+            /** @description The row of the person (KIN-029). The centre is in 0, parents are in -1 and children in +1. A parent can be higher, and a child lower, when a couple of two generations needs it. */
+            generation: number;
+            /** @description The main name in the main language of the tree, or its original if it has no form in this language (ONT-040). It is left out when the person has no name. */
+            name?: components["schemas"]["NameForm"];
+            /** @description The main name in the second language of the tree, or its original (KIN-024). It is left out when the tree has no second language, and when it would be the same form as the name. */
+            secondName?: components["schemas"]["NameForm"];
+            /** @description It is left out when the sex is unknown (GEN-019). */
+            sex?: components["schemas"]["SexValue"];
+        };
+        ViewedParentage: {
+            id: components["schemas"]["ID"];
+            kind: components["schemas"]["ParentageKind"];
+            childId: components["schemas"]["ID"];
+            parentId: components["schemas"]["ID"];
+        };
+        ViewedUnion: {
+            id: components["schemas"]["ID"];
+            /** @description The two people. Their order has no meaning. */
+            partnerIds: components["schemas"]["ID"][];
         };
         /** @description It holds the whole name, and not only the changed values. A form that is not here is removed. */
         NameChange: {
@@ -1298,6 +1345,40 @@ export interface operations {
             };
             /** @description The code is relative_malformed when the values do not fit the relation, no_shared_parent or not_a_parent for a brother or sister (GEN-011), own_partner, or one of the codes of addPerson and addParentage. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTreeView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                /** @description The person in the centre. */
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The tree around the person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeView"];
+                };
+            };
+            /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

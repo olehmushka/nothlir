@@ -99,6 +99,16 @@ func (p *ports) Person(context.Context, shared.ID, shared.ID) (genealogy.Person,
 	return genealogy.Person{}, nil
 }
 
+func (p *ports) People(context.Context, shared.ID, []shared.ID) ([]genealogy.Person, error) {
+	p.used = append(p.used, "people")
+	return nil, nil
+}
+
+func (p *ports) LinksOf(context.Context, shared.ID, []shared.ID) ([]genealogy.Parentage, []genealogy.Union, error) {
+	p.used = append(p.used, "links of")
+	return nil, nil, nil
+}
+
 func (p *ports) PersonForChange(context.Context, shared.ID, shared.ID) (genealogy.Person, error) {
 	p.used = append(p.used, "person for change")
 	return genealogy.Person{}, nil

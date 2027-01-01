@@ -22,6 +22,22 @@ func (s *Store) UnionOf(ctx context.Context, tree shared.ID, partners genealogy.
 }
 
 func (s *Store) union(ctx context.Context, condition string, arguments ...any) (genealogy.Union, error) {
+	rows, _ := s.database.Connection(ctx).Query(ctx, selectUnions+" WHERE "+condition, arguments...)
+	union, err := pgx.CollectExactlyOneRow(rows, scanUnion)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return genealogy.Union{}, genealogy.ErrNotFound
+	}
+	if err != nil {
+		return genealogy.Union{}, fmt.Errorf("cannot read the union: %w", err)
+	}
+	return union, nil
+}
+
+const selectUnions = `SELECT unions.id, unions.first_partner, unions.second_partner, kinds.id, kinds.status, kinds.version, kinds.value
+	FROM nothlir.unions LEFT JOIN nothlir.union_kinds AS kinds ON kinds.tree = unions.tree AND kinds.of_union = unions.id`
+
+// scanUnion reads a row of a query that starts with selectUnions.
+func scanUnion(row pgx.CollectableRow) (genealogy.Union, error) {
 	var union genealogy.Union
 	// These are nil when the kind is not known.
 	var (
@@ -30,20 +46,11 @@ func (s *Store) union(ctx context.Context, condition string, arguments ...any) (
 		version *int64
 		value   *genealogy.UnionKindValue
 	)
-	err := s.database.Connection(ctx).QueryRow(ctx,
-		`SELECT unions.id, unions.first_partner, unions.second_partner, kinds.id, kinds.status, kinds.version, kinds.value
-		FROM nothlir.unions LEFT JOIN nothlir.union_kinds AS kinds ON kinds.tree = unions.tree AND kinds.of_union = unions.id
-		WHERE `+condition, arguments...).Scan(&union.ID, &union.Partners[0], &union.Partners[1], &id, &status, &version, &value)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return genealogy.Union{}, genealogy.ErrNotFound
-	}
-	if err != nil {
-		return genealogy.Union{}, fmt.Errorf("cannot read the union: %w", err)
-	}
+	err := row.Scan(&union.ID, &union.Partners[0], &union.Partners[1], &id, &status, &version, &value)
 	if id != nil {
 		union.Kind = &genealogy.UnionKind{ID: *id, Status: *status, Version: *version, Value: *value}
 	}
-	return union, nil
+	return union, err
 }
 
 // AddUnion saves a new union after the other ones, and forgets that the user deleted a union of these two people. It must

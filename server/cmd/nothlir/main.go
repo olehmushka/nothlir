@@ -18,6 +18,9 @@ import (
 	genealogyhttp "github.com/olehmushka/nothlir/server/internal/genealogy/http"
 	genealogypostgres "github.com/olehmushka/nothlir/server/internal/genealogy/postgres"
 	genealogytrees "github.com/olehmushka/nothlir/server/internal/genealogy/trees"
+	"github.com/olehmushka/nothlir/server/internal/kinship"
+	kinshipgenealogy "github.com/olehmushka/nothlir/server/internal/kinship/genealogy"
+	kinshiphttp "github.com/olehmushka/nothlir/server/internal/kinship/http"
 	"github.com/olehmushka/nothlir/server/internal/platform/httpserver"
 	"github.com/olehmushka/nothlir/server/internal/platform/postgres"
 	"github.com/olehmushka/nothlir/server/internal/platform/settings"
@@ -106,6 +109,12 @@ func newApp(options ...fx.Option) *fx.App {
 			genealogy.NewService,
 			func(service *genealogy.Service, users trees.Users) httpserver.People {
 				return genealogyhttp.NewHandler(service, users)
+			},
+			func(people *genealogy.Service, access *trees.Service) *kinship.Service {
+				return kinship.NewService(kinshipgenealogy.NewFamilies(people), access)
+			},
+			func(service *kinship.Service, users trees.Users) httpserver.Kinship {
+				return kinshiphttp.NewHandler(service, users)
 			},
 		),
 		fx.Invoke(func(*httpserver.Server) {}),

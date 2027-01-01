@@ -5,4 +5,6 @@ const (
 	SelectListPart     = selectListPart
 	SelectFilteredPart = selectFilteredPart
 	SelectIsAncestor   = selectIsAncestor
+	SelectParentagesOf = selectParentagesOf
+	SelectUnionsOf     = selectUnionsOf
 )

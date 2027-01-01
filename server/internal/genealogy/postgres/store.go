@@ -3,7 +3,6 @@ package postgres
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -149,26 +148,36 @@ func (s *Store) PersonForChange(ctx context.Context, tree, id shared.ID) (geneal
 
 // Person returns genealogy.ErrNotFound if there is no such person in this tree.
 func (s *Store) Person(ctx context.Context, tree, id shared.ID) (genealogy.Person, error) {
-	person := genealogy.Person{ID: id, Tree: tree}
-	var sex sexColumns
-	err := s.database.Connection(ctx).QueryRow(ctx,
-		`SELECT people.version, people.main_name, sexes.id, sexes.status, sexes.version, sexes.value
-		FROM nothlir.people LEFT JOIN nothlir.sexes ON sexes.tree = people.tree AND sexes.person = people.id
-		WHERE people.tree = $1 AND people.id = $2`, tree, id).Scan(
-		&person.Version, &person.ChosenName, &sex.id, &sex.status, &sex.version, &sex.value)
-	if errors.Is(err, pgx.ErrNoRows) {
+	people, err := s.People(ctx, tree, []shared.ID{id})
+	if err != nil {
+		return genealogy.Person{}, err
+	}
+	if len(people) == 0 {
 		return genealogy.Person{}, genealogy.ErrNotFound
 	}
+	return people[0], nil
+}
+
+// People returns those of these people who are in this tree, in no special order. It needs two queries for all of them.
+func (s *Store) People(ctx context.Context, tree shared.ID, ids []shared.ID) ([]genealogy.Person, error) {
+	rows, _ := s.database.Connection(ctx).Query(ctx,
+		`SELECT people.id, people.version, people.main_name, sexes.id, sexes.status, sexes.version, sexes.value
+		FROM nothlir.people LEFT JOIN nothlir.sexes ON sexes.tree = people.tree AND sexes.person = people.id
+		WHERE people.tree = $1 AND people.id = ANY($2)`, tree, ids)
+	people, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (genealogy.Person, error) {
+		person := genealogy.Person{Tree: tree}
+		var sex sexColumns
+		err := row.Scan(&person.ID, &person.Version, &person.ChosenName, &sex.id, &sex.status, &sex.version, &sex.value)
+		person.Sex = sex.claim()
+		return person, err
+	})
 	if err != nil {
-		return genealogy.Person{}, fmt.Errorf("cannot read the person: %w", err)
+		return nil, fmt.Errorf("cannot read the people: %w", err)
 	}
-	person.Sex = sex.claim()
-	names, err := s.names(ctx, tree, id)
-	if err != nil {
-		return genealogy.Person{}, fmt.Errorf("cannot read the names: %w", err)
+	if err := s.addNames(ctx, tree, people); err != nil {
+		return nil, fmt.Errorf("cannot read the names: %w", err)
 	}
-	person.Names = names[id]
-	return person, nil
+	return people, nil
 }
 
 // sexColumns are read with a LEFT JOIN. All four are nil when the person has no row for the sex.

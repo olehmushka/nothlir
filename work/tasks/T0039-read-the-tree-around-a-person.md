@@ -2,7 +2,7 @@
 id: T0039
 title: Read the tree around a person
 epic: E003
-status: todo
+status: done
 depends: [T0034, T0036]
 spec: [ONT-022, KIN-020, KIN-022, KIN-024, KIN-029, ONT-027, MAP-003, MAP-007]
 decisions: [D0009, D0011]
@@ -28,14 +28,14 @@ The server answers with everyone within three links of a person, the links betwe
 
 ## Acceptance criteria
 
-- [ ] KIN-020, ONT-027: around Ann, all nine people come back, each one once, with five unions and eight parentages.
-- [ ] KIN-022: both partners of Ann are there, and each child comes with all links to their shown parents.
-- [ ] KIN-029: the example of the requirement holds. The chosen person is always in generation 0, parents are in -1 and children in +1.
-- [ ] A person who is four links away is not in the answer.
-- [ ] The answer also comes when two people are adoptive parents of each other.
-- [ ] KIN-024: each name comes in both languages, when both exist.
-- [ ] MAP-003: a person or a tree that the user can't see gives the same answer as one that does not exist.
-- [ ] MAP-007: a test shows from the query plan that the links are read through an index, in both directions.
+- [x] KIN-020, ONT-027: around Ann, all nine people come back, each one once, with five unions and eight parentages.
+- [x] KIN-022: both partners of Ann are there, and each child comes with all links to their shown parents.
+- [x] KIN-029: the example of the requirement holds. The chosen person is always in generation 0, parents are in -1 and children in +1.
+- [x] A person who is four links away is not in the answer.
+- [x] The answer also comes when two people are adoptive parents of each other.
+- [x] KIN-024: each name comes in both languages, when both exist.
+- [x] MAP-003: a person or a tree that the user can't see gives the same answer as one that does not exist.
+- [x] MAP-007: a test shows from the query plan that the links are read through an index, in both directions.
 
 ## Verify
 

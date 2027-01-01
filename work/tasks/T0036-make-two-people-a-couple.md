@@ -2,7 +2,7 @@
 id: T0036
 title: Make two people a couple
 epic: E003
-status: todo
+status: done
 depends: [T0034]
 spec: [ONT-023, ONT-024, ONT-030, ONT-031, GEN-012, MAP-003, MAP-006, MAP-009]
 decisions: [D0006, D0008, D0009, D0010]
@@ -27,12 +27,12 @@ The server adds a union of two people who are already in the tree, changes its k
 
 ## Acceptance criteria
 
-- [ ] ONT-023: Ann has two unions at the same time. A second union of Ann and Antony is refused in both orders, and the answer has the existing one.
-- [ ] ONT-023: two people of the same sex, or without a sex, can have a union.
-- [ ] ONT-024: a person without a name can be a partner.
-- [ ] ONT-031: nobody can be their own partner. ONT-030, MAP-003: a person from another tree gives the same answer as a person who does not exist.
-- [ ] GEN-012: after a union is deleted, the two people and their links to children stay.
-- [ ] MAP-009, MAP-006: a change with an old version is refused with the current value, and every change has one record with the value before.
+- [x] ONT-023: Ann has two unions at the same time. A second union of Ann and Antony is refused in both orders, and the answer has the existing one.
+- [x] ONT-023: two people of the same sex, or without a sex, can have a union.
+- [x] ONT-024: a person without a name can be a partner.
+- [x] ONT-031: nobody can be their own partner. ONT-030, MAP-003: a person from another tree gives the same answer as a person who does not exist.
+- [x] GEN-012: after a union is deleted, the two people and their links to children stay.
+- [x] MAP-009, MAP-006: a change with an old version is refused with the current value, and every change has one record with the value before.
 
 ## Verify
 

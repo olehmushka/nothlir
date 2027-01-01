@@ -624,6 +624,155 @@ paths:
                 $ref: "#/components/schemas/ParentageConflict"
         default:
           $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/unions:
+    post:
+      operationId: addUnion
+      summary: Makes a couple of a person and a partner, who are both already in the tree (ONT-023).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          description: One of the two partners. It does not matter which one.
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUnion"
+      responses:
+        "201":
+          description: >-
+            The new union.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Union"
+        "404":
+          description: >-
+            One of the two people or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            The two people already have a union, so nothing was saved. The code is union_exists, and the union is the existing one (ONT-023).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnionConflict"
+        "422":
+          description: >-
+            The code is own_partner (ONT-031) or union_kind_malformed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/unions/{unionId}:
+    delete:
+      operationId: deleteUnion
+      summary: Deletes a union. The two people and their links to children stay (GEN-012).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: unionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: kindId
+          in: query
+          description: The ID of the kind that the user saw. It is left out when the kind was not known.
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: kindVersion
+          in: query
+          description: The version of the kind that the user saw. It is left out when the kind was not known.
+          schema:
+            $ref: "#/components/schemas/Version"
+      responses:
+        "204":
+          description: The union is deleted.
+        "404":
+          description: >-
+            The union or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            The kind is not the one that the user saw, so nothing was deleted (MAP-009). The code is union_kind_changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnionConflict"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/unions/{unionId}/kind:
+    put:
+      operationId: changeUnionKind
+      summary: Sets, changes or clears the kind of a union.
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: unionId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnionKindChange"
+      responses:
+        "200":
+          description: >-
+            The changed union.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Union"
+        "404":
+          description: >-
+            The union or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: >-
+            The kind is not the one that the user saw, so nothing was saved (MAP-009). The code is union_kind_changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnionConflict"
+        "422":
+          description: >-
+            The code is union_kind_malformed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   responses:
     Error:
@@ -915,6 +1064,74 @@ components:
           enum: [parentage_changed]
         parentage:
           $ref: "#/components/schemas/Parentage"
+    UnionKindValue:
+      type: string
+      enum: [marriage, civil_partnership, living_together]
+    NewUnion:
+      type: object
+      required: [partnerId]
+      properties:
+        partnerId:
+          $ref: "#/components/schemas/ID"
+        kind:
+          description: Without it, the kind is not known.
+          $ref: "#/components/schemas/UnionKindValue"
+    Union:
+      type: object
+      required: [id, partnerIds]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        partnerIds:
+          type: array
+          description: The two people. Their order has no meaning.
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/ID"
+        kind:
+          description: It is left out when it is not known.
+          $ref: "#/components/schemas/UnionKind"
+    UnionKind:
+      type: object
+      required: [id, status, version, value]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        status:
+          $ref: "#/components/schemas/ClaimStatus"
+        version:
+          $ref: "#/components/schemas/Version"
+        value:
+          $ref: "#/components/schemas/UnionKindValue"
+    UnionKindChange:
+      type: object
+      properties:
+        seen:
+          description: The kind that the user saw. It is left out when the kind was not known.
+          $ref: "#/components/schemas/SeenUnionKind"
+        value:
+          description: Without it, the kind becomes not known.
+          $ref: "#/components/schemas/UnionKindValue"
+    SeenUnionKind:
+      type: object
+      description: A kind that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough.
+      required: [id, version]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        version:
+          $ref: "#/components/schemas/Version"
+    UnionConflict:
+      type: object
+      required: [code, union]
+      properties:
+        code:
+          type: string
+          enum: [union_exists, union_kind_changed]
+        union:
+          description: The union as it is now.
+          $ref: "#/components/schemas/Union"
     NameChange:
       type: object
       description: It holds the whole name, and not only the changed values. A form that is not here is removed.
@@ -1008,6 +1225,7 @@ components:
         - not_found
         - own_ancestor
         - own_parent
+        - own_partner
         - parentage_exists
         - parentage_kind_unknown
         - second_birth_father
@@ -1016,3 +1234,4 @@ components:
         - third_birth_parent
         - third_genetic_parent
         - tree_name_empty
+        - union_kind_malformed

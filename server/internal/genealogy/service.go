@@ -7,8 +7,8 @@ import (
 	"github.com/olehmushka/nothlir/server/internal/shared"
 )
 
-// ErrNotFound does not say if the person or the tree is missing, or if the user is not a member (MAP-003).
-var ErrNotFound = errors.New("the person or the tree does not exist, or the user is not a member")
+// ErrNotFound does not say if the person, the claim, the union or the tree is missing, or if the user is not a member (MAP-003).
+var ErrNotFound = errors.New("the thing or the tree does not exist, or the user is not a member")
 
 // ErrChanged means that the user saw an older value than the current one (MAP-009).
 var ErrChanged = errors.New("the value was changed after the user saw it")
@@ -45,6 +45,17 @@ type Store interface {
 	SaveParentage(ctx context.Context, tree shared.ID, parentage Parentage) error
 	// DeleteParentage removes a link, and no person.
 	DeleteParentage(ctx context.Context, tree, parentage shared.ID) error
+	// Union returns ErrNotFound if there is no such union in this tree.
+	Union(ctx context.Context, tree, id shared.ID) (Union, error)
+	// UnionOf returns ErrNotFound if the two people have no union.
+	UnionOf(ctx context.Context, tree shared.ID, partners Partners) (Union, error)
+	// AddUnion saves a new union after the other ones. It forgets that the user deleted a union of these two people.
+	AddUnion(ctx context.Context, tree shared.ID, union Union) error
+	// SaveUnionKind adds or replaces the kind of the union, or removes it when it is nil.
+	SaveUnionKind(ctx context.Context, tree shared.ID, union Union) error
+	// DeleteUnion removes a union with its kind, and no person. It remembers that the user deleted the union of these two
+	// people, so that it is not created again by itself (GEN-012).
+	DeleteUnion(ctx context.Context, tree shared.ID, union Union) error
 	// PrepareList makes the list of the tree again if it was made for another main language, or never.
 	PrepareList(ctx context.Context, tree shared.ID, language Language) error
 	// SaveInList puts a new or changed person in their place, in the language that the list was made for.
@@ -67,6 +78,11 @@ const (
 	commandAddParentage    = "add_parentage"
 	commandChangeParentage = "change_parentage"
 	commandDeleteParentage = "delete_parentage"
+	commandAddUnion        = "add_union"
+	commandSetUnionKind    = "set_union_kind"
+	commandChangeUnionKind = "change_union_kind"
+	commandClearUnionKind  = "clear_union_kind"
+	commandDeleteUnion     = "delete_union"
 )
 
 // Change says who changed something in a tree, with which command, and what it was before (MAP-006).
@@ -74,9 +90,10 @@ type Change struct {
 	Tree    shared.ID
 	User    shared.ID
 	Command string
-	// Subject is the thing that changed: a person or a claim.
+	// Subject is the thing that changed: a person, a union or a claim.
 	Subject shared.ID
-	// Person is the person whose claim changed, or the new person. The claim of a parentage belongs to the child.
+	// Person is the person whose claim changed, or the new person. The claim of a parentage belongs to
+	// the child. A union belongs to two people, so its changes have no person here.
 	Person shared.ID
 	// These are nil when the command created the subject. Only a deleted name has both the name and the person, because
 	// the person says which place the name had, and if it was the chosen one.
@@ -84,6 +101,8 @@ type Change struct {
 	SexBefore       *Sex
 	PersonBefore    *Person
 	ParentageBefore *Parentage
+	// UnionBefore is the whole union, also when only its kind changed. Then the subject is the kind.
+	UnionBefore *Union
 }
 
 // Changes keeps the records of all changes. It adds the time.

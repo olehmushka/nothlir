@@ -20,6 +20,7 @@ type store struct {
 	owner, tree shared.ID
 	people      []genealogy.Person
 	parentages  []genealogy.Parentage
+	unions      []genealogy.Union
 }
 
 func newStore() *store { return &store{owner: shared.NewID(), tree: shared.NewID()} }
@@ -157,6 +158,41 @@ func (s *store) SaveParentage(_ context.Context, _ shared.ID, changed genealogy.
 
 func (s *store) DeleteParentage(_ context.Context, _, id shared.ID) error {
 	s.parentages = slices.DeleteFunc(s.parentages, func(parentage genealogy.Parentage) bool { return parentage.ID == id })
+	return nil
+}
+
+func (s *store) Union(_ context.Context, tree, id shared.ID) (genealogy.Union, error) {
+	return s.unionThat(tree, func(union genealogy.Union) bool { return union.ID == id })
+}
+
+func (s *store) UnionOf(_ context.Context, tree shared.ID, partners genealogy.Partners) (genealogy.Union, error) {
+	return s.unionThat(tree, func(union genealogy.Union) bool { return union.Partners == partners })
+}
+
+func (s *store) unionThat(tree shared.ID, matches func(genealogy.Union) bool) (genealogy.Union, error) {
+	index := slices.IndexFunc(s.unions, matches)
+	if tree != s.tree || index < 0 {
+		return genealogy.Union{}, genealogy.ErrNotFound
+	}
+	return s.unions[index], nil
+}
+
+func (s *store) AddUnion(_ context.Context, _ shared.ID, union genealogy.Union) error {
+	s.unions = append(s.unions, union)
+	return nil
+}
+
+func (s *store) SaveUnionKind(_ context.Context, _ shared.ID, changed genealogy.Union) error {
+	for i := range s.unions {
+		if s.unions[i].ID == changed.ID {
+			s.unions[i] = changed
+		}
+	}
+	return nil
+}
+
+func (s *store) DeleteUnion(_ context.Context, _ shared.ID, deleted genealogy.Union) error {
+	s.unions = slices.DeleteFunc(s.unions, func(union genealogy.Union) bool { return union.ID == deleted.ID })
 	return nil
 }
 

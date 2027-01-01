@@ -6,19 +6,28 @@ export async function addPerson(
   tree: string,
   names: { ukrainian: string; english: string },
 ): Promise<{ id: string }> {
+  return sendPerson(request, tree, [
+    { language: "uk", original: true, fullName: names.ukrainian },
+    { language: "en", original: false, fullName: names.english },
+  ]);
+}
+
+/** Adds a person whose birth name has a given name and a surname. The list is sorted and filtered by these two. */
+export async function addPersonWithParts(
+  request: APIRequestContext,
+  tree: string,
+  forms: { ukrainian: [givenName: string, surname: string]; english?: [givenName: string, surname: string] },
+): Promise<{ id: string }> {
+  const { ukrainian, english } = forms;
+  return sendPerson(request, tree, [
+    { language: "uk", original: true, givenName: ukrainian[0], surname: ukrainian[1] },
+    ...(english === undefined ? [] : [{ language: "en", original: false, givenName: english[0], surname: english[1] }]),
+  ]);
+}
+
+async function sendPerson(request: APIRequestContext, tree: string, forms: object[]) {
   const answer = await request.post(`/api/trees/${tree}/people`, {
-    data: {
-      names: [
-        {
-          type: "birth",
-          forms: [
-            { language: "uk", original: true, fullName: names.ukrainian },
-            { language: "en", original: false, fullName: names.english },
-          ],
-        },
-      ],
-      sex: "female",
-    },
+    data: { names: [{ type: "birth", forms }], sex: "female" },
   });
   expect(answer.status()).toBe(201);
   return (await answer.json()) as { id: string };

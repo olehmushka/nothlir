@@ -1,10 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { client } from "./api";
 import type { components } from "./api.gen";
-import { ask, type Tree, type TreeError } from "./trees";
+import { ask, peopleListKey, type Tree, type TreeError } from "./trees";
 
 export type Person = components["schemas"]["Person"];
+export type ListedPerson = components["schemas"]["ListedPerson"];
+type PeoplePart = components["schemas"]["PeoplePart"];
 export type Name = components["schemas"]["Name"];
 export type NameForm = components["schemas"]["NameForm"];
 export type SexValue = components["schemas"]["SexValue"];
@@ -36,8 +38,45 @@ export function usePerson(treeId: string, personId: string) {
   });
 }
 
+/** Reads the list of people in parts (GEN-050). With a filter, it has only the people whose name starts so (GEN-051). */
+export function usePeople(treeId: string, nameStart: string) {
+  return useInfiniteQuery<PeoplePart, TreeError, ListedPerson[], string[], string | undefined>({
+    // Each filter has its own key, so a slow answer can't replace the answer to another question.
+    queryKey: [...peopleListKey(treeId), nameStart],
+    queryFn: ({ signal, pageParam: after }) =>
+      ask(signal, (stop) =>
+        client.GET("/api/trees/{treeId}/people", {
+          params: { path: { treeId }, query: { after, ...(nameStart !== "" && { nameStart }) } },
+          signal: stop,
+        }),
+      ),
+    initialPageParam: undefined,
+    getNextPageParam: ({ next }) => next,
+    select: everyoneOnce,
+  });
+}
+
+/** Another window can move a person to a later part while the list is read. The later part is newer, so it counts. */
+function everyoneOnce({ pages }: InfiniteData<PeoplePart>): ListedPerson[] {
+  const everyone = new Map<string, ListedPerson>();
+  for (const person of pages.flatMap(({ people }) => people)) {
+    everyone.delete(person.id);
+    everyone.set(person.id, person);
+  }
+  return [...everyone.values()];
+}
+
+/** Gives a function that makes the lists of people of a tree forget what they have, because their order can be old. */
+function useForgetLists(treeId: string) {
+  const queries = useQueryClient();
+  return () => {
+    void queries.resetQueries({ queryKey: peopleListKey(treeId) });
+  };
+}
+
 export function useAddPerson(treeId: string) {
   const queries = useQueryClient();
+  const forgetLists = useForgetLists(treeId);
   return useMutation<Person, TreeError, NewPerson>({
     mutationFn: (person) =>
       ask(undefined, (stop) =>
@@ -46,6 +85,8 @@ export function useAddPerson(treeId: string) {
     onSuccess: (person) => {
       queries.setQueryData(personKey(treeId, person.id), person);
     },
+    // Also after a problem, because the server can save a change and its answer can still get lost.
+    onSettled: forgetLists,
   });
 }
 
@@ -121,6 +162,7 @@ function useChangePerson<Change, Newer>(
   withNewer: (person: Person, newer: Newer | undefined) => Person,
 ) {
   const queries = useQueryClient();
+  const forgetLists = useForgetLists(treeId);
   const queryKey = personKey(treeId, personId);
   return useMutation<Person, TreeError<Newer>, Change>({
     // Changes of one person go one after another, so an older answer can't replace a newer one.
@@ -140,6 +182,7 @@ function useChangePerson<Change, Newer>(
         void queries.invalidateQueries({ queryKey });
       }
     },
+    onSettled: forgetLists,
   });
 }
 

@@ -11,6 +11,7 @@ const pages = [
   { path: "/", text: "trees.heading" },
   { path: "/trees/new", text: "tree.mainLanguage" },
   { path: "/trees/:tree", text: "tree.settings" },
+  { path: "/trees/:tree/people", text: "people.find" },
   { path: "/trees/:tree/people/new", text: "name.surnameAtBirth" },
   { path: "/trees/:tree/people/:person", text: "sex.heading" },
   { path: "/no/such/page", text: "notFound.heading" },

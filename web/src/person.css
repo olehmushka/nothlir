@@ -1,5 +1,5 @@
 /* The name in the second language is next to the main one, and quieter. */
-.person-heading > bdi + bdi {
+.main-forms > bdi + bdi {
   color: var(--color-muted);
   font-weight: normal;
 }

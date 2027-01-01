@@ -33,19 +33,27 @@ func (e ClaimStatus) Valid() bool {
 
 // Defines values for ErrorCode.
 const (
-	BadRequest         ErrorCode = "bad_request"
-	CrossOrigin        ErrorCode = "cross_origin"
-	InternalError      ErrorCode = "internal_error"
-	LanguageMalformed  ErrorCode = "language_malformed"
-	LanguagesEqual     ErrorCode = "languages_equal"
-	MethodNotAllowed   ErrorCode = "method_not_allowed"
-	NameFormEmpty      ErrorCode = "name_form_empty"
-	NameNotOneOriginal ErrorCode = "name_not_one_original"
-	NameTypeUnknown    ErrorCode = "name_type_unknown"
-	NameWithoutForm    ErrorCode = "name_without_form"
-	NotFound           ErrorCode = "not_found"
-	SexMalformed       ErrorCode = "sex_malformed"
-	TreeNameEmpty      ErrorCode = "tree_name_empty"
+	BadRequest           ErrorCode = "bad_request"
+	CrossOrigin          ErrorCode = "cross_origin"
+	InternalError        ErrorCode = "internal_error"
+	LanguageMalformed    ErrorCode = "language_malformed"
+	LanguagesEqual       ErrorCode = "languages_equal"
+	MethodNotAllowed     ErrorCode = "method_not_allowed"
+	NameFormEmpty        ErrorCode = "name_form_empty"
+	NameNotOneOriginal   ErrorCode = "name_not_one_original"
+	NameTypeUnknown      ErrorCode = "name_type_unknown"
+	NameWithoutForm      ErrorCode = "name_without_form"
+	NotFound             ErrorCode = "not_found"
+	OwnAncestor          ErrorCode = "own_ancestor"
+	OwnParent            ErrorCode = "own_parent"
+	ParentageExists      ErrorCode = "parentage_exists"
+	ParentageKindUnknown ErrorCode = "parentage_kind_unknown"
+	SecondBirthFather    ErrorCode = "second_birth_father"
+	SecondBirthMother    ErrorCode = "second_birth_mother"
+	SexMalformed         ErrorCode = "sex_malformed"
+	ThirdBirthParent     ErrorCode = "third_birth_parent"
+	ThirdGeneticParent   ErrorCode = "third_genetic_parent"
+	TreeNameEmpty        ErrorCode = "tree_name_empty"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -73,7 +81,23 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case NotFound:
 		return true
+	case OwnAncestor:
+		return true
+	case OwnParent:
+		return true
+	case ParentageExists:
+		return true
+	case ParentageKindUnknown:
+		return true
+	case SecondBirthFather:
+		return true
+	case SecondBirthMother:
+		return true
 	case SexMalformed:
+		return true
+	case ThirdBirthParent:
+		return true
+	case ThirdGeneticParent:
 		return true
 	case TreeNameEmpty:
 		return true
@@ -129,19 +153,52 @@ func (e NameConflictCode) Valid() bool {
 
 // Defines values for NameType.
 const (
-	Birth     NameType = "birth"
-	Married   NameType = "married"
-	Religious NameType = "religious"
+	NameTypeBirth     NameType = "birth"
+	NameTypeMarried   NameType = "married"
+	NameTypeReligious NameType = "religious"
 )
 
 // Valid indicates whether the value is a known member of the NameType enum.
 func (e NameType) Valid() bool {
 	switch e {
-	case Birth:
+	case NameTypeBirth:
 		return true
-	case Married:
+	case NameTypeMarried:
 		return true
-	case Religious:
+	case NameTypeReligious:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ParentageKind.
+const (
+	ParentageKindAdoptive ParentageKind = "adoptive"
+	ParentageKindBirth    ParentageKind = "birth"
+	ParentageKindFoster   ParentageKind = "foster"
+	ParentageKindGenetic  ParentageKind = "genetic"
+	ParentageKindGuardian ParentageKind = "guardian"
+	ParentageKindOther    ParentageKind = "other"
+	ParentageKindStep     ParentageKind = "step"
+)
+
+// Valid indicates whether the value is a known member of the ParentageKind enum.
+func (e ParentageKind) Valid() bool {
+	switch e {
+	case ParentageKindAdoptive:
+		return true
+	case ParentageKindBirth:
+		return true
+	case ParentageKindFoster:
+		return true
+	case ParentageKindGenetic:
+		return true
+	case ParentageKindGuardian:
+		return true
+	case ParentageKindOther:
+		return true
+	case ParentageKindStep:
 		return true
 	default:
 		return false
@@ -165,19 +222,19 @@ func (e SexConflictCode) Valid() bool {
 
 // Defines values for SexValue.
 const (
-	Female SexValue = "female"
-	Male   SexValue = "male"
-	Other  SexValue = "other"
+	SexValueFemale SexValue = "female"
+	SexValueMale   SexValue = "male"
+	SexValueOther  SexValue = "other"
 )
 
 // Valid indicates whether the value is a known member of the SexValue enum.
 func (e SexValue) Valid() bool {
 	switch e {
-	case Female:
+	case SexValueFemale:
 		return true
-	case Male:
+	case SexValueMale:
 		return true
-	case Other:
+	case SexValueOther:
 		return true
 	default:
 		return false
@@ -352,6 +409,13 @@ type NewNameForm struct {
 	Surname    *string  `json:"surname,omitempty"`
 }
 
+// NewParentage defines model for NewParentage.
+type NewParentage struct {
+	// Kind Birth is what the records say. Genetic means that it was proved, for example by DNA (ONT-020).
+	Kind     ParentageKind `json:"kind"`
+	ParentId ID            `json:"parentId"`
+}
+
 // NewPerson Everything can be left out (GEN-040).
 type NewPerson struct {
 	// Names The order is kept. Without a birth name, the first name is the main one (GEN-015).
@@ -374,6 +438,25 @@ type NewTree struct {
 	// Examples: uk
 	SecondLanguage *Language `json:"secondLanguage,omitempty"`
 }
+
+// Parentage defines model for Parentage.
+type Parentage struct {
+	ChildId ID `json:"childId"`
+	Id      ID `json:"id"`
+
+	// Kind Birth is what the records say. Genetic means that it was proved, for example by DNA (ONT-020).
+	Kind     ParentageKind `json:"kind"`
+	ParentId ID            `json:"parentId"`
+
+	// Status What the user decided about a claim. A new claim is open (GEN-001).
+	Status ClaimStatus `json:"status"`
+
+	// Version A number that grows with each change. A command to change something carries the version that the user saw.
+	Version Version `json:"version"`
+}
+
+// ParentageKind Birth is what the records say. Genetic means that it was proved, for example by DNA (ONT-020).
+type ParentageKind string
 
 // PeoplePart defines model for PeoplePart.
 type PeoplePart struct {
@@ -540,6 +623,9 @@ type AddNameJSONRequestBody = NewName
 // ChangeNameJSONRequestBody defines body for ChangeName for application/json ContentType.
 type ChangeNameJSONRequestBody = NameChange
 
+// AddParentageJSONRequestBody defines body for AddParentage for application/json ContentType.
+type AddParentageJSONRequestBody = NewParentage
+
 // ChangeSexJSONRequestBody defines body for ChangeSex for application/json ContentType.
 type ChangeSexJSONRequestBody = SexChange
 
@@ -581,6 +667,9 @@ type ServerInterface interface {
 	// ChangeName Replaces a whole name with all its forms.
 	// (PUT /api/trees/{treeId}/people/{personId}/names/{nameId})
 	ChangeName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, nameId ID)
+	// AddParentage Links a person to one of their parents, who is already in the tree (ONT-020).
+	// (POST /api/trees/{treeId}/people/{personId}/parentages)
+	AddParentage(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
 	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
 	// (PUT /api/trees/{treeId}/people/{personId}/sex)
 	ChangeSex(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
@@ -979,6 +1068,41 @@ func (siw *ServerInterfaceWrapper) ChangeName(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// AddParentage operation middleware
+func (siw *ServerInterfaceWrapper) AddParentage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddParentage(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ChangeSex operation middleware
 func (siw *ServerInterfaceWrapper) ChangeSex(w http.ResponseWriter, r *http.Request) {
 
@@ -1147,6 +1271,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names/{nameId}", wrapper.ChangeName)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/main-name", wrapper.ChooseMainName)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/sex", wrapper.ChangeSex)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages", wrapper.AddParentage)
 
 	return m
 }
@@ -1913,6 +2038,75 @@ func (response ChangeNamedefaultJSONResponse) VisitChangeNameResponse(w http.Res
 	return err
 }
 
+type AddParentageRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+	Body     *AddParentageJSONRequestBody
+}
+
+type AddParentageResponseObject interface {
+	VisitAddParentageResponse(w http.ResponseWriter) error
+}
+
+type AddParentage201JSONResponse Parentage
+
+func (response AddParentage201JSONResponse) VisitAddParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddParentage404JSONResponse Error
+
+func (response AddParentage404JSONResponse) VisitAddParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddParentage422JSONResponse Error
+
+func (response AddParentage422JSONResponse) VisitAddParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddParentagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AddParentagedefaultJSONResponse) VisitAddParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ChangeSexRequestObject struct {
 	TreeId   ID `json:"treeId"`
 	PersonId ID `json:"personId"`
@@ -2034,6 +2228,9 @@ type StrictServerInterface interface {
 	// ChangeName Replaces a whole name with all its forms.
 	// (PUT /api/trees/{treeId}/people/{personId}/names/{nameId})
 	ChangeName(ctx context.Context, request ChangeNameRequestObject) (ChangeNameResponseObject, error)
+	// AddParentage Links a person to one of their parents, who is already in the tree (ONT-020).
+	// (POST /api/trees/{treeId}/people/{personId}/parentages)
+	AddParentage(ctx context.Context, request AddParentageRequestObject) (AddParentageResponseObject, error)
 	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
 	// (PUT /api/trees/{treeId}/people/{personId}/sex)
 	ChangeSex(ctx context.Context, request ChangeSexRequestObject) (ChangeSexResponseObject, error)
@@ -2431,6 +2628,40 @@ func (sh *strictHandler) ChangeName(w http.ResponseWriter, r *http.Request, tree
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeNameResponseObject); ok {
 		if err := validResponse.VisitChangeNameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddParentage operation middleware
+func (sh *strictHandler) AddParentage(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request AddParentageRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	var body AddParentageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddParentage(ctx, request.(AddParentageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddParentage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddParentageResponseObject); ok {
+		if err := validResponse.VisitAddParentageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

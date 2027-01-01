@@ -174,6 +174,49 @@ func (h *Handler) ChangeSex(ctx context.Context, request api.ChangeSexRequestObj
 	return api.ChangeSex200JSONResponse(message(person)), nil
 }
 
+// AddParentage links a child to a parent, or answers with the code of the refusal.
+func (h *Handler) AddParentage(ctx context.Context, request api.AddParentageRequestObject) (api.AddParentageResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	parentage, err := h.service.AddParentage(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId),
+		genealogy.NewParentageValues{Parent: shared.ID(request.Body.ParentId), Kind: string(request.Body.Kind)})
+	if code, refused := parentageRefusal(err); refused {
+		return api.AddParentage422JSONResponse{Code: code}, nil
+	}
+	if errors.Is(err, genealogy.ErrNotFound) {
+		return api.AddParentage404JSONResponse{Code: api.NotFound}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return api.AddParentage201JSONResponse(parentageMessage(parentage)), nil
+}
+
+// parentageRefusal gives the code for a link that breaks a rule.
+func parentageRefusal(err error) (code api.ErrorCode, refused bool) {
+	switch {
+	case errors.Is(err, genealogy.ErrParentageKindUnknown):
+		return api.ParentageKindUnknown, true
+	case errors.Is(err, genealogy.ErrParentageExists):
+		return api.ParentageExists, true
+	case errors.Is(err, genealogy.ErrOwnParent):
+		return api.OwnParent, true
+	case errors.Is(err, genealogy.ErrOwnAncestor):
+		return api.OwnAncestor, true
+	case errors.Is(err, genealogy.ErrThirdBirthParent):
+		return api.ThirdBirthParent, true
+	case errors.Is(err, genealogy.ErrThirdGeneticParent):
+		return api.ThirdGeneticParent, true
+	case errors.Is(err, genealogy.ErrSecondBirthMother):
+		return api.SecondBirthMother, true
+	case errors.Is(err, genealogy.ErrSecondBirthFather):
+		return api.SecondBirthFather, true
+	}
+	return "", false
+}
+
 // refusal gives the code for values that a person can't have.
 func refusal(err error) (code api.ErrorCode, refused bool) {
 	switch {
@@ -247,6 +290,17 @@ func sexMessage(sex *genealogy.Sex) *api.Sex {
 		Status:  api.ClaimStatus(sex.Status),
 		Version: sex.Version,
 		Value:   api.SexValue(sex.Value),
+	}
+}
+
+func parentageMessage(parentage genealogy.Parentage) api.Parentage {
+	return api.Parentage{
+		Id:       api.ID(parentage.ID),
+		Status:   api.ClaimStatus(parentage.Status),
+		Version:  parentage.Version,
+		Kind:     api.ParentageKind(parentage.Kind),
+		ChildId:  api.ID(parentage.Child),
+		ParentId: api.ID(parentage.Parent),
 	}
 }
 

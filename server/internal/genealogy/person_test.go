@@ -129,6 +129,26 @@ func (p *ports) SaveSex(context.Context, genealogy.Person) error {
 	return nil
 }
 
+func (p *ports) LockLinks(context.Context, shared.ID) error {
+	p.used = append(p.used, "lock links")
+	return nil
+}
+
+func (p *ports) Parents(context.Context, shared.ID, shared.ID) ([]genealogy.Parent, error) {
+	p.used = append(p.used, "parents")
+	return nil, nil
+}
+
+func (p *ports) IsAncestor(context.Context, shared.ID, shared.ID, shared.ID) (bool, error) {
+	p.used = append(p.used, "is ancestor")
+	return false, nil
+}
+
+func (p *ports) AddParentage(context.Context, shared.ID, genealogy.Parentage) error {
+	p.used = append(p.used, "add parentage")
+	return nil
+}
+
 func (p *ports) PrepareList(context.Context, shared.ID, genealogy.Language) error {
 	p.used = append(p.used, "prepare list")
 	return nil
@@ -196,6 +216,9 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 			}
 			if _, err := service.DeleteName(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), shared.NewID(), 1); !errors.Is(err, tt.wantAdd) {
 				t.Errorf("delete a name = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.AddParentage(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), genealogy.NewParentageValues{Kind: wrong}); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("add a parentage = %v, want %v", err, tt.wantAdd)
 			}
 			if _, err := service.Get(t.Context(), shared.NewID(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.wantGet) {
 				t.Errorf("get = %v, want %v", err, tt.wantGet)

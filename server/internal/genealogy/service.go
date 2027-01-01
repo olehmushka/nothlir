@@ -31,6 +31,14 @@ type Store interface {
 	SaveMainName(ctx context.Context, person Person) error
 	// SaveSex adds or replaces the sex of the person, or removes it when it is nil.
 	SaveSex(ctx context.Context, person Person) error
+	// LockLinks makes other changes of links in this tree wait until the transaction ends. It comes before all other locks.
+	LockLinks(ctx context.Context, tree shared.ID) error
+	// Parents returns all links of the child to their parents, in no special order.
+	Parents(ctx context.Context, tree, child shared.ID) ([]Parent, error)
+	// IsAncestor says if links of AncestorKinds lead up from the person to the ancestor.
+	IsAncestor(ctx context.Context, tree, ancestor, person shared.ID) (bool, error)
+	// AddParentage saves a new link between two people of this tree.
+	AddParentage(ctx context.Context, tree shared.ID, parentage Parentage) error
 	// PrepareList makes the list of the tree again if it was made for another main language, or never.
 	PrepareList(ctx context.Context, tree shared.ID, language Language) error
 	// SaveInList puts a new or changed person in their place, in the language that the list was made for.
@@ -50,6 +58,7 @@ const (
 	commandSetSex         = "set_sex"
 	commandChangeSex      = "change_sex"
 	commandClearSex       = "clear_sex"
+	commandAddParentage   = "add_parentage"
 )
 
 // Change says who changed something in a tree, with which command, and what it was before (MAP-006).

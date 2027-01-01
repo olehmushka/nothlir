@@ -2,7 +2,7 @@
 id: T0034
 title: Link a child to a parent
 epic: E003
-status: todo
+status: done
 depends: []
 spec: [ONT-020, ONT-021, ONT-022, ONT-030, ONT-031, MAP-003, MAP-006]
 decisions: [D0006, D0008, D0009, D0010]
@@ -29,14 +29,14 @@ The server links two people who are already in the tree as child and parent, wit
 
 ## Acceptance criteria
 
-- [ ] ONT-020: a child can have two birth parents and two adoptive parents at the same time.
-- [ ] ONT-021: a third birth parent and a third genetic parent are refused. So are a second birth mother and a second birth father.
+- [x] ONT-020: a child can have two birth parents and two adoptive parents at the same time.
+- [x] ONT-021: a third birth parent and a third genetic parent are refused. So are a second birth mother and a second birth father.
   Each has its own code in the answer.
-- [ ] ONT-022: Ann can't become a birth parent of Bob when Bob is her parent or her great-grandfather. As an adoptive parent, she can.
-- [ ] ONT-022: two such links, sent at the same time, never make a circle.
-- [ ] ONT-031: nobody can be their own parent, with any kind.
-- [ ] ONT-030, MAP-003: a person from another tree gives the same answer as a person who does not exist.
-- [ ] MAP-006: a new link has one record, and a refused one has none.
+- [x] ONT-022: Ann can't become a birth parent of Bob when Bob is her parent or her great-grandfather. As an adoptive parent, she can.
+- [x] ONT-022: two such links, sent at the same time, never make a circle.
+- [x] ONT-031: nobody can be their own parent, with any kind.
+- [x] ONT-030, MAP-003: a person from another tree gives the same answer as a person who does not exist.
+- [x] MAP-006: a new link has one record, and a refused one has none.
 
 ## Verify
 

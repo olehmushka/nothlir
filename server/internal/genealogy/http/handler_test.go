@@ -19,6 +19,7 @@ import (
 type store struct {
 	owner, tree shared.ID
 	people      []genealogy.Person
+	parentages  []genealogy.Parentage
 }
 
 func newStore() *store { return &store{owner: shared.NewID(), tree: shared.NewID()} }
@@ -87,6 +88,42 @@ func (s *store) SaveSex(_ context.Context, changed genealogy.Person) error {
 			s.people[i].Sex = changed.Sex
 		}
 	}
+	return nil
+}
+
+func (s *store) LockLinks(context.Context, shared.ID) error { return nil }
+
+func (s *store) Parents(ctx context.Context, tree, child shared.ID) ([]genealogy.Parent, error) {
+	var parents []genealogy.Parent
+	for _, parentage := range s.parentages {
+		if parentage.Child == child {
+			person, err := s.Person(ctx, tree, parentage.Parent)
+			if err != nil {
+				return nil, err
+			}
+			parents = append(parents, genealogy.Parent{Parentage: parentage, Sex: person.Sex})
+		}
+	}
+	return parents, nil
+}
+
+func (s *store) IsAncestor(ctx context.Context, tree, ancestor, person shared.ID) (bool, error) {
+	for _, parentage := range s.parentages {
+		if parentage.Child != person || !slices.Contains(genealogy.AncestorKinds, parentage.Kind) {
+			continue
+		}
+		if parentage.Parent == ancestor {
+			return true, nil
+		}
+		if found, _ := s.IsAncestor(ctx, tree, ancestor, parentage.Parent); found {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (s *store) AddParentage(_ context.Context, _ shared.ID, parentage genealogy.Parentage) error {
+	s.parentages = append(s.parentages, parentage)
 	return nil
 }
 

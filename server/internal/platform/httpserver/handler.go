@@ -36,6 +36,7 @@ type People interface {
 	DeleteName(ctx context.Context, request api.DeleteNameRequestObject) (api.DeleteNameResponseObject, error)
 	ChooseMainName(ctx context.Context, request api.ChooseMainNameRequestObject) (api.ChooseMainNameResponseObject, error)
 	ChangeSex(ctx context.Context, request api.ChangeSexRequestObject) (api.ChangeSexResponseObject, error)
+	AddParentage(ctx context.Context, request api.AddParentageRequestObject) (api.AddParentageResponseObject, error)
 }
 
 // NewHandler returns all addresses that the server answers. Without a web client, it answers only the API.

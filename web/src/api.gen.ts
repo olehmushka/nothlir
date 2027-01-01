@@ -161,6 +161,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees/{treeId}/people/{personId}/parentages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Links a person to one of their parents, who is already in the tree (ONT-020). */
+        post: operations["addParentage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -300,6 +317,23 @@ export interface components {
             version: components["schemas"]["Version"];
             value: components["schemas"]["SexValue"];
         };
+        /**
+         * @description Birth is what the records say. Genetic means that it was proved, for example by DNA (ONT-020).
+         * @enum {string}
+         */
+        ParentageKind: "birth" | "genetic" | "adoptive" | "foster" | "step" | "guardian" | "other";
+        NewParentage: {
+            parentId: components["schemas"]["ID"];
+            kind: components["schemas"]["ParentageKind"];
+        };
+        Parentage: {
+            id: components["schemas"]["ID"];
+            status: components["schemas"]["ClaimStatus"];
+            version: components["schemas"]["Version"];
+            kind: components["schemas"]["ParentageKind"];
+            childId: components["schemas"]["ID"];
+            parentId: components["schemas"]["ID"];
+        };
         /** @description It holds the whole name, and not only the changed values. A form that is not here is removed. */
         NameChange: {
             version: components["schemas"]["Version"];
@@ -345,7 +379,7 @@ export interface components {
             code: components["schemas"]["ErrorCode"];
         };
         /** @enum {string} */
-        ErrorCode: "bad_request" | "cross_origin" | "internal_error" | "language_malformed" | "languages_equal" | "method_not_allowed" | "name_form_empty" | "name_not_one_original" | "name_type_unknown" | "name_without_form" | "not_found" | "sex_malformed" | "tree_name_empty";
+        ErrorCode: "bad_request" | "cross_origin" | "internal_error" | "language_malformed" | "languages_equal" | "method_not_allowed" | "name_form_empty" | "name_not_one_original" | "name_type_unknown" | "name_without_form" | "not_found" | "own_ancestor" | "own_parent" | "parentage_exists" | "parentage_kind_unknown" | "second_birth_father" | "second_birth_mother" | "sex_malformed" | "third_birth_parent" | "third_genetic_parent" | "tree_name_empty";
     };
     responses: {
         /** @description The server did not do what the request asks. */
@@ -898,6 +932,53 @@ export interface operations {
                 };
             };
             /** @description The code is sex_malformed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addParentage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                /** @description The child. */
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewParentage"];
+            };
+        };
+        responses: {
+            /** @description The new link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Parentage"];
+                };
+            };
+            /** @description The child, the parent or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The code is parentage_kind_unknown, parentage_exists when the two people have a link of this kind, own_parent (ONT-031), own_ancestor (ONT-022), or one of these from ONT-021: third_birth_parent, third_genetic_parent, second_birth_mother or second_birth_father. */
             422: {
                 headers: {
                     [name: string]: unknown;

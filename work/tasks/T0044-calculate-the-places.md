@@ -2,7 +2,7 @@
 id: T0044
 title: Calculate the places of the people
 epic: E003
-status: todo
+status: done
 depends: [T0039]
 spec: [KIN-020, KIN-022, KIN-025, KIN-029, ONT-027]
 decisions: [D0011]
@@ -28,13 +28,13 @@ A plain function turns the answer of the server into a place for each card.
 
 ## Acceptance criteria
 
-- [ ] KIN-020, ONT-027: the nine people have nine places. No two cards touch.
-- [ ] KIN-029: everyone of one generation has the same height, and a higher generation is higher on the page.
-- [ ] KIN-022: Ann stands between Antony and David.
-- [ ] Brothers and sisters without partners stand next to each other. Parents with one child stand with the middle of the two above the child.
-- [ ] KIN-025: for a language from right to left, the picture is the exact mirror.
-- [ ] When a child is added to Ann and David, everyone in the same row keeps their order.
-- [ ] With 300 people from a made-up family where relatives marry, no cards touch and the function takes less than 100 milliseconds.
+- [x] KIN-020, ONT-027: the nine people have nine places. No two cards touch.
+- [x] KIN-029: everyone of one generation has the same height, and a higher generation is higher on the page.
+- [x] KIN-022: Ann stands between Antony and David.
+- [x] Brothers and sisters without partners stand next to each other. Parents with one child stand with the middle of the two above the child.
+- [x] KIN-025: for a language from right to left, the picture is the exact mirror.
+- [x] When a child is added to Ann and David, everyone in the same row keeps their order.
+- [x] With 300 people from a made-up family where relatives marry, no cards touch and the function takes less than 100 milliseconds.
 
 ## Verify
 

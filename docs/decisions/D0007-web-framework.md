@@ -26,5 +26,5 @@ The web client uses React, built with Vite. It is a set of static files that the
 
 ## Consequences
 
-- React does not make a large tree smooth by itself. How the tree view draws is decided in E005.
+- React does not make a large tree smooth by itself. How the tree view draws is decided in E003.
 - React code can draw the same thing too often.

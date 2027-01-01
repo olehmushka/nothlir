@@ -83,9 +83,16 @@ new or already in the tree. The person and the needed links are created together
 The user chooses which parents are shared, so half-siblings are possible. If no parent is known, one parent without a
 name is created for both.
 
-### GEN-012: Two parents are not automatically a union
+### GEN-012: Two birth parents become a union
 
-The application may offer to add a union, but the user decides.
+When the user gives a person a second birth parent, and the two parents have no union, one is created. Its kind is "not known", and it has
+no marriage, because nobody entered one. The user can change the kind or delete the union, and the parents stay parents. A union
+that the user deleted is not created again for the same two people.
+
+This holds only for what a user enters. An import creates only the unions that are in the file.
+
+- Given Ann with the father Bob, when Alice is added as her birth mother, then Alice and Bob have a union with the kind "not known".
+- Given Ann with the father Bob, when Olena is added as her adoptive mother, then no union is created.
 
 ### GEN-013: The state of a union is calculated from its events
 
@@ -106,9 +113,12 @@ It is shown in the tree and in lists. The user chooses it. Until then it is the 
 Dead means that a death, burial or cremation is known. A person born over 110 years ago without these events is shown as
 "probably dead". A person without a birth date is unknown, unless the user says that they are living.
 
-### GEN-017: Deleting a person shows what will be lost
+### GEN-017: Deleting a person deletes their links, and nobody else
 
-The application first shows the links to other people, then asks. A deleted person can be restored with the same links.
+The application first shows the links that will be lost, then asks. The person is deleted together with their parentages, unions and
+associations. All other people stay, also those who then have no links.
+
+- Given the family in ONT-027, when Antony is deleted, then eight people stay, and Ann has one union.
 
 ### GEN-018: The form for a new person asks how they are related
 
@@ -121,6 +131,28 @@ change it.
 ### GEN-019: The sex may be left out
 
 It is then shown as unknown. The application never guesses it from a name.
+
+### GEN-024: A partner is suggested as the other parent
+
+When the user adds a child, the form already has the partner of the person as the other parent. The user can choose another person or "not known" before
+saving. With several partners, the last one whose union has not ended is suggested.
+
+- Given Ann with the former husband Antony and the husband David, when a child is added to Ann, then David is suggested.
+- Given the same family, when the user chooses "not known", then the child is linked only to Ann.
+
+### GEN-025: A person who joins two parts of a tree can stay without a name
+
+When a delete would leave some people with no path to the others, the application says so. It offers to remove only the names and facts of the person.
+The person without a name then keeps the links.
+
+- Given Bob, his son Chen and Chen's daughter Maya, when Chen is deleted in this way, then Bob is still the grandfather of Maya.
+
+### GEN-026: A deleted person can be restored with the same links
+
+There is a list of deleted people, and no time limit. A link comes back when the other person is not deleted. When that person is
+restored later, the link comes back then. A link that would now break a rule, such as ONT-022, does not come back, and the application says which one.
+
+- Given Ann and Antony, both deleted, when Ann is restored, then she has no union with him. When Antony is restored too, then the union is back.
 
 ## Requirements: names
 

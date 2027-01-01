@@ -1,27 +1,25 @@
 ---
 id: E005
-title: Draw the tree
+title: Draw large trees
 milestone: M01
 status: todo
 ---
 
 ## Goal
 
-The user sees the family as a picture and moves through it. This is the main page of the application.
+The user moves through a large family. E003 draws a simple tree around one person, and this epic lets it grow.
 
 ## Done when
 
-- [ ] Opening a tree shows the tree view, and the list of people is a second page.
 - [ ] The user opens ancestors, descendants or the whole family of a person, and opens more generations branch by
   branch.
 - [ ] When every branch from Ann in ONT-027 is open, nine people are drawn, each one once.
 - [ ] Former partners and links that are not by birth look different.
-- [ ] Names are shown in two languages, and in Hebrew the tree goes from right to left.
 - [ ] A view of four generations opens in under one second in an invented tree of one million people.
 
 ## Requirements
 
-- Views: KIN-020, KIN-021, KIN-022, KIN-023, KIN-024, KIN-025, KIN-026
+- Views: KIN-021, KIN-023
 - Speed: MAP-007
 
 ## Before it starts

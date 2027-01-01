@@ -2,12 +2,14 @@ import { Collection, ListBox, ListBoxItem, ListBoxLoadMoreItem, ListLayout, Virt
 import { FormattedMessage, useIntl } from "react-intl";
 
 import { MainName } from "./MainName";
-import type { ListedPerson, usePeople } from "./people";
+import { formsOf, type ListedPerson, type usePeople } from "./people";
 import { ReadingProblem } from "./ReadingProblem";
 import "./people.css";
 
 interface Props {
-  treeId: string;
+  /** The address that a row opens. A list without addresses has onChoose. */
+  addressOf?: (personId: string) => string;
+  onChoose?: (person: ListedPerson) => void;
   people: ListedPerson[];
   list: Pick<
     ReturnType<typeof usePeople>,
@@ -19,7 +21,7 @@ interface Props {
 const layoutOptions = { estimatedRowSize: 48 };
 
 /** The rows of the list. Only the visible ones are drawn, and the next part is read when the user comes near the end. */
-export function PeopleRows({ treeId, people, list }: Props) {
+export function PeopleRows({ addressOf, onChoose, people, list }: Props) {
   const intl = useIntl();
 
   function loadMore() {
@@ -32,13 +34,20 @@ export function PeopleRows({ treeId, people, list }: Props) {
   return (
     <>
       <Virtualizer layout={ListLayout} layoutOptions={layoutOptions}>
-        <ListBox className="react-aria-ListBox people-list" aria-label={intl.formatMessage({ id: "people.heading" })}>
-          <Collection items={people} dependencies={[intl, treeId]}>
+        <ListBox
+          className="react-aria-ListBox people-list"
+          aria-label={intl.formatMessage({ id: "people.heading" })}
+          onAction={(id) => {
+            const person = people.find((one) => one.id === id);
+            if (person !== undefined) onChoose?.(person);
+          }}
+        >
+          <Collection items={people} dependencies={[intl, addressOf]}>
             {(person) => {
-              const forms = [person.name, person.secondName].filter((form) => form !== undefined);
+              const forms = formsOf(person);
               return (
                 <ListBoxItem
-                  href={`/trees/${treeId}/people/${person.id}`}
+                  href={addressOf?.(person.id)}
                   textValue={
                     forms.map(({ fullName }) => fullName).join(" ") || intl.formatMessage({ id: "name.unknown" })
                   }

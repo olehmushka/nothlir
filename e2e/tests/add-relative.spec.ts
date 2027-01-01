@@ -3,7 +3,7 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 import { lowContrastTexts } from "./contrast";
 import { family } from "./family";
 import { changeLanguage, english, expectWorkingPage, hebrew, type Language, ukrainian } from "./languages";
-import { addPerson, personHeading, personPanel, section } from "./people";
+import { addPerson, addPersonWithParts, personHeading, personPanel, section } from "./people";
 import { createTree, newName } from "./trees";
 
 type Person = (typeof family)[keyof typeof family];
@@ -38,14 +38,45 @@ async function viewAround(request: APIRequestContext, tree: string, person: stri
   return (await answer.json()) as { people: object[]; parentages: object[]; unions: object[] };
 }
 
-test("KIN-028, GEN-010, GEN-024, ONT-027: the family is entered without leaving the tree", async ({ page, request }) => {
+/** Types a given name and a surname in both languages. The list of people is filtered by these two (GEN-051). */
+async function typeName(page: Page, { ukrainian, english: inEnglish }: Person) {
+  const { texts } = english;
+  for (const [index, name] of [ukrainian, inEnglish].entries()) {
+    const [givenName = "", surname = ""] = name.split(" ");
+    await page.getByRole("textbox", { name: texts["name.givenName"], exact: true }).nth(index).fill(givenName);
+    await page.getByRole("textbox", { name: texts["name.surnameAtBirth"], exact: true }).nth(index).fill(surname);
+  }
+}
+
+/** Finds someone who is in the tree by the start of a name, and chooses them in the form. */
+async function chooseInTree(page: Page, language: Language, nameStart: string, person: Person) {
+  const { texts } = language;
+  await choice(page, texts["relative.inTree"]).click();
+  await personPanel(page).getByRole("searchbox", { name: texts["people.find"] }).fill(nameStart);
+  const rows = personPanel(page).getByRole("option");
+  await expect(rows).toHaveText([nameOf(person)]);
+  await rows.click();
+  await expect(button(page, language, "relative.chooseOther")).toBeFocused();
+}
+
+test("KIN-028, GEN-010, GEN-051, GEN-024, ONT-027: the whole family is entered through the tree only", async ({
+  page,
+  request,
+}) => {
+  // The test waits for the tree to stop before each of the nine steps.
+  test.setTimeout(60_000);
   const { texts } = english;
   const tree = await createTree(request, newName("Koval"));
-  const ann = await addPerson(request, tree.id, family.ann);
   await page.goto(`/trees/${tree.id}`);
+  await page.getByRole("link", { name: texts["people.addFirst"] }).click();
+  await typeName(page, family.ann);
+  await page.getByRole("button", { name: texts["person.add"] }).click();
+  await card(page, family.ann).click();
+  await expect(personHeading(page)).toHaveText(nameOf(family.ann));
+  const ann = { id: chosenId(page) };
 
   /** Chooses a person, adds a relative, and checks that the card of the first one does not move. */
-  const add = async (from: Person, open: Text, word: Text | null, relative: Person) => {
+  const add = async (from: Person, open: Text, word: Text | null, relative: Person, nameStart?: string) => {
     await test.step(`add ${relative.english} from ${from.english}`, async () => {
       // The card can be under the panel or outside the window after the person before was added.
       await button(page, english, "view.everyone").click();
@@ -54,8 +85,8 @@ test("KIN-028, GEN-010, GEN-024, ONT-027: the family is entered without leaving 
       await expect(personHeading(page)).toHaveText(nameOf(from));
       await button(page, english, open).click();
       if (word !== null) await choice(page, texts[word]).first().click();
-      await fullName(page, english, "uk").fill(relative.ukrainian);
-      await fullName(page, english, "en").fill(relative.english);
+      if (nameStart === undefined) await typeName(page, relative);
+      else await chooseInTree(page, english, nameStart, relative);
       // The tree can still glide after the press on the card.
       await page.waitForTimeout(400);
       const before = await placeOf(page, from);
@@ -78,11 +109,8 @@ test("KIN-028, GEN-010, GEN-024, ONT-027: the family is entered without leaving 
   await add(family.nicole, "relative.addParent", "relative.father", family.kevin);
   await add(family.nicole, "relative.addParent", "relative.mother", family.elizabeth);
   await add(family.nicole, "relative.add", "relative.brother", family.antony);
-  // Both are in the tree already. The form can't link them before T0050.
-  const answer = await request.post(`/api/trees/${tree.id}/people/${ann.id}/unions`, {
-    data: { partnerId: chosenId(page) },
-  });
-  expect(answer.status()).toBe(201);
+  // Both are in the tree already.
+  await add(family.ann, "relative.addPartner", null, family.antony, "ant");
   await add(family.ann, "relative.addPartner", null, family.david);
 
   await page.goto(`/trees/${tree.id}?person=${ann.id}`);
@@ -96,6 +124,74 @@ test("KIN-028, GEN-010, GEN-024, ONT-027: the family is entered without leaving 
   await button(page, english, "relative.addChild").click();
   await expect(personPanel(page).getByRole("radio", { name: nameOf(family.david) })).toBeChecked();
   expect(await page.evaluate(lowContrastTexts)).toEqual([]);
+});
+
+test("ONT-021, ONT-022, ONT-023: a refused link between two people of the tree has a reason and a way on", async ({
+  page,
+  request,
+}) => {
+  const { texts } = english;
+  const tree = await createTree(request, newName("Koval"));
+  const ids = new Map<Person, string>();
+  for (const [person, sex] of [
+    [family.ann, "female"],
+    [family.alice, "female"],
+    [family.bob, "male"],
+    [family.kevin, "male"],
+  ] as const) {
+    const parts = (name: string) => name.split(" ") as [givenName: string, surname: string];
+    const forms = { ukrainian: parts(person.ukrainian), english: parts(person.english) };
+    ids.set(person, (await addPersonWithParts(request, tree.id, forms, sex)).id);
+  }
+  // The two birth parents also become a couple (GEN-012).
+  for (const parent of [family.alice, family.bob]) {
+    const link = await request.post(`/api/trees/${tree.id}/people/${ids.get(family.ann) ?? ""}/parentages`, {
+      data: { parentId: ids.get(parent), kind: "birth" },
+    });
+    expect(link.status()).toBe(201);
+  }
+  const open = async (person: Person, text: Text) => {
+    await page.goto(`/trees/${tree.id}?person=${ids.get(person) ?? ""}`);
+    await button(page, english, text).click();
+  };
+  const reason = personPanel(page).getByRole("alert");
+  const save = button(page, english, "tree.save");
+
+  await test.step("Ann can't be a parent of her father", async () => {
+    await open(family.bob, "relative.addParent");
+    await chooseInTree(page, english, "ann", family.ann);
+    await save.click();
+    await expect(reason).toHaveText(texts["relative.ownAncestor"]);
+  });
+
+  await test.step("the couple that exists is shown", async () => {
+    await open(family.bob, "relative.addPartner");
+    await chooseInTree(page, english, "ali", family.alice);
+    await save.click();
+    await expect(reason).toHaveText(texts["relative.alreadyCouple"]);
+    expect(await page.evaluate(lowContrastTexts)).toEqual([]);
+    await personPanel(page).getByRole("button", { name: /^Show .*Bob Koval.*Alice Koval/ }).click();
+    await expect(personHeading(page)).toHaveText(nameOf(family.alice));
+    await expect(card(page, family.alice)).toHaveAttribute("aria-current", "true");
+    await expect(card(page, family.bob)).toBeVisible();
+  });
+
+  await test.step("a third birth parent can become an adoptive one", async () => {
+    await open(family.ann, "relative.addParent");
+    await chooseInTree(page, english, "kev", family.kevin);
+    await save.click();
+    await expect(reason).toHaveText(texts["relative.thirdBirthParent"]);
+    await expect(reason).toBeInViewport();
+    const kind = personPanel(page).getByRole("button", { name: texts["relative.kind"] });
+    await expect(kind).toBeFocused();
+    await kind.click();
+    await page.getByRole("option", { name: texts["relatives.adoptive"] }).click();
+    await save.click();
+    await expect(personHeading(page)).toHaveText(nameOf(family.kevin));
+  });
+
+  const view = await viewAround(request, tree.id, ids.get(family.ann) ?? "");
+  expect([view.people.length, view.unions.length, view.parentages.length]).toEqual([4, 1, 3]);
 });
 
 test.describe("on a phone", () => {
@@ -142,6 +238,41 @@ test.describe("on a phone", () => {
       await expect(personHeading(page)).toHaveText(family.alice.english);
       const view = await viewAround(request, tree.id, ann.id);
       expect([view.people.length, view.unions.length, view.parentages.length]).toEqual([3, 1, 2]);
+    });
+
+    test(`MAP-010, MAP-012, GEN-051: someone in the tree is found and linked by touch in ${language.name}`, async ({
+      page,
+      request,
+    }) => {
+      const { texts } = language;
+      const tree = await createTree(request, newName("Koval"));
+      const ann = await addPersonWithParts(request, tree.id, { ukrainian: ["Ганна", "Коваль"], english: ["Ann", "Koval"] });
+      // With so many people, the list is longer than its box.
+      for (let number = 10; number < 30; number++) {
+        await addPersonWithParts(request, tree.id, { ukrainian: ["Тарас", `Бойко${String(number)}`] });
+      }
+      await addPersonWithParts(request, tree.id, { ukrainian: ["Антон", "Шевчук"], english: ["Antony", "Shevchuk"] });
+      await page.goto(`/trees/${tree.id}?person=${ann.id}`);
+      if (language !== english) {
+        await changeLanguage(page, english, language);
+      }
+      await button(page, language, "relative.addPartner").tap();
+      await choice(page, texts["relative.inTree"]).tap();
+      const list = personPanel(page).getByRole("listbox");
+      await expect(list.getByRole("option").first()).toBeVisible();
+      // The list moves inside its own box, so the button that saves stays near.
+      const sizes = await list.evaluate((box) => [box.clientHeight, box.scrollHeight] as const);
+      expect(sizes[0]).toBeLessThanOrEqual(240);
+      expect(sizes[1]).toBeGreaterThan(sizes[0]);
+      const widths = await personPanel(page).evaluate((part) => [part.scrollWidth, part.clientWidth] as const);
+      expect(widths[0]).toBeLessThanOrEqual(widths[1]);
+
+      await personPanel(page).getByRole("searchbox").fill("SHEV");
+      await expect(list.getByRole("option")).toHaveText([nameOf(family.antony)]);
+      expect(await page.evaluate(lowContrastTexts)).toEqual([]);
+      await list.getByRole("option").tap();
+      await button(page, language, "tree.save").tap();
+      await expect(personHeading(page)).toHaveText(nameOf(family.antony));
     });
   }
 });

@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Button, Label, ListBox, ListBoxItem, Popover, Select, SelectValue } from "react-aria-components";
 import { FormattedMessage, useIntl } from "react-intl";
 
@@ -9,10 +10,12 @@ const kinds = ["birth", "adoptive", "step", "foster", "guardian", "genetic", "ot
 interface Props {
   value: ParentageKind;
   onChange: (kind: ParentageKind) => void;
+  /** The button that opens the list, for a page that puts the focus on it. */
+  buttonRef?: Ref<HTMLButtonElement>;
 }
 
 /** Lets the user choose the kind of the link between a parent and a child (ONT-020). */
-export function KindSelect({ value, onChange }: Props) {
+export function KindSelect({ value, onChange, buttonRef }: Props) {
   const intl = useIntl();
   return (
     <Select
@@ -25,7 +28,7 @@ export function KindSelect({ value, onChange }: Props) {
       <Label>
         <FormattedMessage id="relative.kind" />
       </Label>
-      <Button>
+      <Button ref={buttonRef}>
         <SelectValue />
       </Button>
       <Popover>

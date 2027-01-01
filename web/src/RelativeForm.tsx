@@ -1,5 +1,5 @@
 import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
-import { CheckboxButton, CheckboxField, CheckboxGroup, Label, RadioGroup } from "react-aria-components";
+import { Button, CheckboxButton, CheckboxField, CheckboxGroup, Label, RadioGroup } from "react-aria-components";
 import { FormattedMessage, useIntl } from "react-intl";
 
 import { Choice } from "./Choice";
@@ -9,6 +9,8 @@ import { MainName } from "./MainName";
 import { NameFields } from "./NameFields";
 import { emptyName, type NameValues } from "./nameValues";
 import {
+  formsOf,
+  type ListedPerson,
   newPerson,
   type NewRelative,
   type ParentageKind,
@@ -17,10 +19,11 @@ import {
   useAddRelative,
   useRelatives,
 } from "./people";
+import { PersonChoice } from "./PersonChoice";
 import { ReadingProblem } from "./ReadingProblem";
 import { SexField } from "./SexField";
 import { personFormTexts, TreeProblemText } from "./TreeProblemText";
-import type { Tree } from "./trees";
+import type { Tree, TreeProblem } from "./trees";
 import "./trees.css";
 
 /** What the buttons in the tree add (KIN-028). The button in the panel adds "any" relative. */
@@ -50,6 +53,25 @@ const headings = {
 // React Aria needs a text for each choice, and this can't be an ID.
 const notKnown = "notKnown";
 
+/** With another kind of link, the server can accept these two people (ONT-020, ONT-021). */
+const kindProblems: (TreeProblem | undefined)[] = [
+  "parentageExists",
+  "secondBirthFather",
+  "secondBirthMother",
+  "thirdBirthParent",
+  "thirdGeneticParent",
+];
+
+/** A brother or a sister gets the kinds of links from the shared parents, so there the user can't choose another kind. */
+const siblingTexts = {
+  ...personFormTexts,
+  parentageExists: "relative.siblingLinked",
+  secondBirthFather: "relative.siblingHasParents",
+  secondBirthMother: "relative.siblingHasParents",
+  thirdBirthParent: "relative.siblingHasParents",
+  thirdGeneticParent: "relative.siblingHasParents",
+} as const;
+
 interface Props {
   tree: Tree;
   /** The person from whom the form was opened. */
@@ -57,12 +79,12 @@ interface Props {
   link: RelativeLink;
   /** Tells if the form holds something that is not saved. */
   onTyped: (hasTyped: boolean) => void;
-  /** Prepares the page for the new person, and gives the function that shows them. */
+  /** Prepares the page for the new relative, and gives the function that shows them. */
   onAdded: (personId: string) => Promise<() => void>;
   onCancel: () => void;
 }
 
-/** The form that adds a new relative of a person in one step (GEN-010). */
+/** The form that adds a relative of a person in one step (GEN-010). They are new, or already in the tree. */
 export function RelativeForm(props: Props) {
   const { tree, personId, link } = props;
   // The form suggests parents from these.
@@ -103,7 +125,9 @@ function Fields({
   const add = useAddRelative({ treeId: tree.id, personId });
   const offered = words.filter((word) => link === "any" || relations[word].link === link);
   const [word, setWord] = useState<RelationWord | null>(offered.length === 1 ? (offered[0] ?? null) : null);
-  const [isWordMissing, setIsWordMissing] = useState(false);
+  const [isInTree, setIsInTree] = useState(false);
+  const [existing, setExisting] = useState<ListedPerson | null>(null);
+  const [missing, setMissing] = useState<"word" | "person" | null>(null);
   const [kind, setKind] = useState<ParentageKind>("birth");
   // GEN-024: the partners are in the order in which they were added, and the last one is suggested.
   const [otherParent, setOtherParent] = useState(relatives.partners.at(-1)?.personId ?? notKnown);
@@ -115,9 +139,13 @@ function Fields({
   // the form is still there for a moment after the answer, so the form remembers by itself that it has sent the person.
   const isSent = useRef(false);
   const isOpen = useRef(false);
+  const kindButton = useRef<HTMLButtonElement>(null);
   const problem = add.error?.problem;
   // A button in the tree says the link already, and then only the word is missing.
   const relation = word !== null ? relations[word].link : link === "any" ? null : link;
+  // The word only adds the sex to the link of the button, and someone in the tree has their own.
+  const needsWord = offered.length > 1 && !(isInTree && link !== "any");
+  const isKindProblem = kindProblems.includes(problem) && (relation === "parent" || relation === "child");
 
   useEffect(() => {
     isOpen.current = true;
@@ -127,6 +155,10 @@ function Fields({
       onTyped(false);
     };
   }, [onTyped]);
+
+  // Without a known parent, there is no shared parent to choose. Then the one from the tree has parents (GEN-011).
+  const textsForSibling =
+    relatives.parents.length === 0 ? { ...siblingTexts, noSharedParent: "relative.siblingParentsKnown" } : siblingTexts;
 
   // Another window can change the relatives while the form is open. Only people who are in the lists now are sent.
   const otherParents = [
@@ -147,12 +179,28 @@ function Fields({
     };
   }
 
+  /** Takes the reason away when it was about another person. */
+  function forgetProblem() {
+    setMissing(null);
+    // While the server has not answered, a reset would also lose the answer.
+    if (add.isError) add.reset();
+  }
+
   function chooseWord(next: RelationWord) {
     // A sex that only came from the word before goes away with it.
     const before = word === null ? null : relations[word].sex;
     setSex(relations[next].sex ?? (sex === before ? null : sex));
     setWord(next);
-    setIsWordMissing(false);
+    setMissing(null);
+  }
+
+  /** Shows the relative in the tree, and this closes the form. */
+  function show(id: string) {
+    onTyped(false);
+    void onAdded(id).then((showAdded) => {
+      // The user can leave the form before the tree is ready, and then the page stays where they went.
+      if (isOpen.current) showAdded();
+    });
   }
 
   function submit(event: SubmitEvent) {
@@ -160,37 +208,67 @@ function Fields({
     if (isSent.current) {
       return;
     }
-    if (word === null || relation === null) {
-      setIsWordMissing(true);
+    if (relation === null || (needsWord && word === null)) {
+      setMissing("word");
       return;
     }
+    if (isInTree && existing === null) {
+      setMissing("person");
+      return;
+    }
+    setMissing(null);
     isSent.current = true;
-    const values: NewRelative = { relation, person: newPerson(name, sex) };
+    const values: NewRelative = {
+      relation,
+      ...(isInTree && existing !== null ? { personId: existing.id } : { person: newPerson(name, sex) }),
+    };
     if (relation === "parent" || relation === "child") values.kind = kind;
     if (relation === "child" && chosenOther !== notKnown) values.otherParentId = chosenOther;
     if (relation === "sibling" && parents.length > 0) values.sharedParentIds = chosenShared;
     add.mutate(values, {
       onSuccess: ({ id }) => {
-        onTyped(false);
-        void onAdded(id).then((show) => {
-          // The user can leave the form before the tree is ready, and then the page stays where they went.
-          if (isOpen.current) show();
-        });
+        show(id);
       },
-      onError: () => {
+      onError: (error) => {
         isSent.current = false;
+        // The reason is next to this button, which offers another kind.
+        if (kindProblems.includes(error.problem)) kindButton.current?.focus();
       },
     });
   }
 
   const nameOf = (id: string) => {
     const person = relatives.people.find((someone) => someone.id === id);
-    return <MainName forms={[person?.name, person?.secondName].filter((form) => form !== undefined)} />;
+    return <MainName key={id} forms={person === undefined ? [] : formsOf(person)} />;
   };
+
+  // ONT-023: the answer holds the union that exists.
+  const couplePartner = add.error?.newer?.partnerIds.find((id) => id !== personId);
+  const problemText = problem !== undefined && problem !== "changed" && (
+    <TreeProblemText problem={problem} texts={relation === "sibling" ? textsForSibling : personFormTexts} />
+  );
 
   return (
     <form className="tree-form relative-form" aria-labelledby={headingId} onSubmit={submit}>
-      {offered.length > 1 && (
+      <RadioGroup
+        className="react-aria-RadioGroup short-choices"
+        value={isInTree ? "inTree" : "new"}
+        onChange={(next) => {
+          setIsInTree(next === "inTree");
+          forgetProblem();
+        }}
+      >
+        <Label>
+          <FormattedMessage id="relative.who" />
+        </Label>
+        <Choice value="new">
+          <FormattedMessage id="relative.newPerson" />
+        </Choice>
+        <Choice value="inTree">
+          <FormattedMessage id="relative.inTree" />
+        </Choice>
+      </RadioGroup>
+      {needsWord && (
         <RadioGroup
           className="react-aria-RadioGroup short-choices"
           value={word}
@@ -209,7 +287,10 @@ function Fields({
           ))}
         </RadioGroup>
       )}
-      {(relation === "parent" || relation === "child") && <KindSelect value={kind} onChange={edit(setKind)} />}
+      {(relation === "parent" || relation === "child") && (
+        <KindSelect value={kind} onChange={edit(setKind)} buttonRef={kindButton} />
+      )}
+      {missing === null && isKindProblem && problemText}
       {relation === "child" && (
         <RadioGroup value={chosenOther} onChange={edit(setOtherParent)}>
           <Label>
@@ -244,20 +325,44 @@ function Fields({
           ))}
         </CheckboxGroup>
       )}
-      <NameFields
-        values={name}
-        onChange={edit(setName)}
-        surnameLabel={intl.formatMessage({ id: "name.surnameAtBirth" })}
-        startsWithFocus={false}
-      />
-      <SexField value={sex} onChange={edit(setSex)} />
-      {isWordMissing && (
+      {isInTree ? (
+        <PersonChoice
+          treeId={tree.id}
+          exceptId={personId}
+          value={existing}
+          onChange={edit((person) => {
+            setExisting(person);
+            forgetProblem();
+          })}
+        />
+      ) : (
+        <>
+          <NameFields
+            values={name}
+            onChange={edit(setName)}
+            surnameLabel={intl.formatMessage({ id: "name.surnameAtBirth" })}
+            startsWithFocus={false}
+          />
+          <SexField value={sex} onChange={edit(setSex)} />
+        </>
+      )}
+      {missing !== null && (
         <p role="alert" className="problem">
-          <FormattedMessage id="relative.choose" />
+          <FormattedMessage id={missing === "word" ? "relative.choose" : "relative.choosePerson"} />
         </p>
       )}
-      {!isWordMissing && problem !== undefined && problem !== "changed" && (
-        <TreeProblemText problem={problem} texts={personFormTexts} />
+      {missing === null && !isKindProblem && problemText}
+      {missing === null && couplePartner !== undefined && existing !== null && (
+        <Button
+          onPress={() => {
+            show(couplePartner);
+          }}
+        >
+          <FormattedMessage
+            id="relative.showCouple"
+            values={{ person: nameOf(personId), partner: <MainName key="partner" forms={formsOf(existing)} /> }}
+          />
+        </Button>
       )}
       <FormButtons onCancel={onCancel} />
     </form>

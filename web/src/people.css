@@ -20,6 +20,38 @@
   padding: 0;
 }
 
+/* In a form, the list moves inside its own box, so the button that saves stays near. */
+.person-choice {
+  inline-size: 100%;
+}
+
+.person-choice > .react-aria-SearchField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.person-choice > .people-state {
+  margin-block: var(--space-2);
+}
+
+.person-choice > .people-state:empty {
+  margin: 0;
+}
+
+.person-choice > .people-list {
+  max-block-size: 15rem;
+  margin-block-start: var(--space-2);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius);
+  overflow: auto;
+}
+
+.chosen-person {
+  margin-block: 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
 /* The names of a row are one text, so that a long one goes to the next line (MAP-010). */
 .people-list .react-aria-ListBoxItem {
   display: block;

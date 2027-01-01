@@ -20,6 +20,8 @@ let relatives: Partial<Schemas["Relatives"]>;
 let sent: { from: string; body: Schemas["NewRelative"] }[];
 /** The people around whom the tree has the new person. */
 let seenFrom: string[];
+/** The people in the list of the tree. */
+let listed: string[];
 /** A test can hold back or replace the answer to a new relative here. */
 let instead: (() => Promise<Response>) | undefined;
 
@@ -50,7 +52,7 @@ function viewAround(id: string): Schemas["TreeView"] {
   const people = twoFamilies.people.map((someone) => ({ ...someone, name: nameForm(someone.id) }));
   const parentages = [...twoFamilies.parentages];
   const from = sent[0]?.from;
-  if (from !== undefined && instead === undefined && seenFrom.includes(id)) {
+  if (from !== undefined && sent[0]?.body.person !== undefined && instead === undefined && seenFrom.includes(id)) {
     const generation = (people.find((someone) => someone.id === from)?.generation ?? 0) + 1;
     people.push({ id: added, generation, name: nameForm(added) });
     parentages.push({ id: `${from}>${added}`, kind: "birth", childId: added, parentId: from });
@@ -59,15 +61,23 @@ function viewAround(id: string): Schemas["TreeView"] {
 }
 
 async function serve(request: Request): Promise<Response> {
-  const path = new URL(request.url).pathname;
+  const { pathname: path, searchParams } = new URL(request.url);
   if (path === "/api/health") return Response.json({ status: "ok" });
   if (path === `/api${treePath}`) return Response.json({ id: "koval", version: 1, name: "Koval", mainLanguage: "en" });
   if (path === `/api${treePath}/first-person`) return Response.json({ firstPerson: { version: 1, personId: "Ann" } });
+  if (path === `/api${treePath}/people`) {
+    const start = searchParams.get("nameStart")?.toLowerCase() ?? "";
+    const found = listed.filter((id) => id.toLowerCase().startsWith(start));
+    return Response.json({
+      people: found.map((id) => ({ id, name: nameForm(id), secondName: { ...nameForm(`${id} (uk)`), language: "uk" } })),
+    });
+  }
   const [id = "", part] = path.slice(`/api${treePath}/people/`.length).split("/");
   if (part === "tree-view") return Response.json(viewAround(id));
   if (part === "relatives" && request.method === "POST") {
-    sent.push({ from: id, body: (await request.json()) as Schemas["NewRelative"] });
-    return instead?.() ?? Response.json(person(added), { status: 201 });
+    const body = (await request.json()) as Schemas["NewRelative"];
+    sent.push({ from: id, body });
+    return instead?.() ?? Response.json(person(body.personId ?? added), { status: 201 });
   }
   if (part === "relatives") {
     return Response.json({
@@ -88,6 +98,7 @@ beforeEach(() => {
   relatives = { parents: [parent("Alice"), parent("Bob")], partners: [partner("Antony"), partner("David")] };
   sent = [];
   seenFrom = twoFamilies.people.map(({ id }) => id);
+  listed = twoFamilies.people.map(({ id }) => id);
   instead = undefined;
   vi.stubGlobal("fetch", serve);
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
@@ -385,4 +396,191 @@ test("a person who was added after the user left the form is not chosen", async 
     expect(cardOf(added)).not.toBeNull();
   });
   expect(address()).toBe(`${treePath}?person=Ann`);
+});
+
+/** Opens the form, and goes from a new person to someone who is in the tree already. */
+async function openChoice(button: string): Promise<UserEvent> {
+  const user = await openForm(button);
+  await user.click(inPanel("radio", "Someone in the tree"));
+  await within(panel()).findByRole("listbox", { name: "People" });
+  return user;
+}
+
+const find = () => inPanel("searchbox", en["people.find"]) as HTMLInputElement;
+const found = () =>
+  within(panel())
+    .queryAllByRole("option")
+    .map((row) => row.textContent);
+const press = (user: UserEvent, id: string) => user.click(within(panel()).getByRole("option", { name: new RegExp(`^${id}`) }));
+const alertText = async () => (await within(panel()).findByRole("alert")).textContent;
+
+test("GEN-010, GEN-051: the user finds Antony by the start of his name, and makes him a partner of Ann", async () => {
+  relatives = {};
+  const user = await openChoice("Add a partner");
+  expect(within(panel()).queryByRole("textbox", { name: "Given name" })).toBeNull();
+  // Ann can't be her own relative. Everyone else has the name in both languages.
+  expect(found()).toHaveLength(8);
+  expect(found().some((text) => text.startsWith("Ann "))).toBe(false);
+
+  // "Enter" in the field does not send the form.
+  await user.type(find(), "ant{Enter}");
+  await waitFor(() => {
+    expect(found()).toEqual(["Antony Antony (uk)"]);
+  });
+  expect(within(panel()).queryByRole("alert")).toBeNull();
+  await press(user, "Antony");
+  expect(document.activeElement).toBe(inPanel("button", "Choose someone else"));
+  expect(within(panel()).queryByRole("listbox")).toBeNull();
+  await user.click(inPanel("button", "Save"));
+
+  expect(await within(panel()).findByRole("heading", { level: 2, name: "Antony" })).toBeDefined();
+  expect(sent).toEqual([{ from: "Ann", body: { relation: "partner", personId: "Antony" } }]);
+  expect(cardOf("Antony")?.getAttribute("aria-current")).toBe("true");
+});
+
+test("GEN-010: the form asks for a person when nobody was chosen, and the choice can be changed", async () => {
+  const user = await openChoice("Add a parent");
+  // The button says the link, and the person has their own sex.
+  expect(within(panel()).queryByRole("radio", { name: "Father" })).toBeNull();
+  await user.click(inPanel("button", "Save"));
+  expect(await alertText()).toBe(en["relative.choosePerson"]);
+  expect(sent).toEqual([]);
+
+  await press(user, "Kevin");
+  expect(within(panel()).queryByRole("alert")).toBeNull();
+  await user.click(inPanel("button", "Choose someone else"));
+  expect(document.activeElement).toBe(find());
+  await press(user, "Elizabeth");
+  await user.click(inPanel("button", "Save"));
+  await waitFor(() => {
+    expect(sent).toEqual([{ from: "Ann", body: { relation: "parent", kind: "birth", personId: "Elizabeth" } }]);
+  });
+});
+
+test("GEN-010: a person from the tree can be any relative, and the typed name is not sent", async () => {
+  const user = await openForm("Add a relative");
+  await user.type(givenName(), added);
+  await user.click(inPanel("radio", "Someone in the tree"));
+  await within(panel()).findByRole("listbox");
+  await user.click(inPanel("radio", "Brother"));
+  await press(user, "Chen");
+  await user.click(inPanel("button", "Save"));
+  await waitFor(() => {
+    expect(sent[0]?.body).toEqual({ relation: "sibling", sharedParentIds: ["Alice", "Bob"], personId: "Chen" });
+  });
+});
+
+test("the form can be saved again when the choice was changed while the server did not answer yet", async () => {
+  let answer: (() => void) | undefined;
+  instead = () =>
+    new Promise((resolve) => {
+      answer = () => {
+        instead = undefined;
+        resolve(Response.json({ code: "own_ancestor" }, { status: 422 }));
+      };
+    });
+  const user = await openChoice("Add a parent");
+  await press(user, "Chen");
+  await user.click(inPanel("button", "Save"));
+  await waitFor(() => {
+    expect(answer).toBeDefined();
+  });
+  await user.click(inPanel("button", "Choose someone else"));
+  answer?.();
+  expect(await alertText()).toBe(en["relative.ownAncestor"]);
+  await press(user, "Kevin");
+  expect(within(panel()).queryByRole("alert")).toBeNull();
+  await user.click(inPanel("button", "Save"));
+  await waitFor(() => {
+    expect(sent[1]?.body.personId).toBe("Kevin");
+  });
+});
+
+test("the focus stays on the choice between a new person and one from the tree", async () => {
+  const user = await openChoice("Add a parent");
+  await press(user, "Kevin");
+  await user.click(inPanel("radio", "A new person"));
+  await user.keyboard("{ArrowDown}");
+  expect(inPanel("button", "Choose someone else")).toBeDefined();
+  expect(document.activeElement).toBe(inPanel("radio", "Someone in the tree"));
+});
+
+test("the page says when nobody is found, and when nobody else is in the tree", async () => {
+  const user = await openChoice("Add a partner");
+  await user.type(find(), "zzz");
+  expect(await within(panel()).findByText(en["people.noneFound"])).toBeDefined();
+  cleanup();
+
+  listed = ["Ann"];
+  const again = await openForm("Add a partner");
+  await again.click(inPanel("radio", "Someone in the tree"));
+  expect(await within(panel()).findByText(en["relative.nobodyElse"])).toBeDefined();
+});
+
+test("ONT-022: a parent who is a descendant is refused, and the page says why", async () => {
+  instead = refuse("own_ancestor");
+  const user = await openChoice("Add a parent");
+  await press(user, "Chen");
+  await user.click(inPanel("button", "Save"));
+  expect(await alertText()).toBe(en["relative.ownAncestor"]);
+  // The choice is still there.
+  expect(inPanel("button", "Choose someone else")).toBeDefined();
+});
+
+test("ONT-021: after a third birth parent is refused, the page offers another kind of link", async () => {
+  instead = refuse("third_birth_parent");
+  const user = await openChoice("Add a parent");
+  await press(user, "Kevin");
+  await user.click(inPanel("button", "Save"));
+  expect(await alertText()).toBe(en["relative.thirdBirthParent"]);
+  const kind = inPanel("button", "By birth Kind of link");
+  await waitFor(() => {
+    expect(document.activeElement).toBe(kind);
+  });
+
+  instead = undefined;
+  await user.keyboard("{Enter}");
+  await user.click(screen.getByRole("option", { name: "Adoptive link" }));
+  await user.click(inPanel("button", "Save"));
+  await waitFor(() => {
+    expect(sent[1]?.body).toEqual({ relation: "parent", kind: "adoptive", personId: "Kevin" });
+  });
+});
+
+test("ONT-023: for a couple that exists, the page shows it", async () => {
+  instead = () =>
+    Promise.resolve(Response.json({ code: "union_exists", union: partner("Antony").union }, { status: 409 }));
+  const user = await openChoice("Add a partner");
+  await press(user, "Antony");
+  await user.click(inPanel("button", "Save"));
+  expect(await alertText()).toBe(en["relative.alreadyCouple"]);
+
+  await user.click(inPanel("button", "Show Ann and Antony Antony (uk) in the tree"));
+  expect(await within(panel()).findByRole("heading", { level: 2, name: "Antony" })).toBeDefined();
+  expect(address()).toBe(`${treePath}?person=Antony`);
+  expect(cardOf("Ann")).not.toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+test.each([
+  ["parentage_exists", "relative.siblingLinked"],
+  ["third_birth_parent", "relative.siblingHasParents"],
+  ["second_birth_mother", "relative.siblingHasParents"],
+] as const)("GEN-011: for a brother from the tree, %s has a text about the shared parents", async (code, message) => {
+  instead = refuse(code);
+  const user = await openChoice("Add a relative");
+  await user.click(inPanel("radio", "Brother"));
+  await press(user, "Chen");
+  await user.click(inPanel("button", "Save"));
+  expect(await alertText()).toBe(en[message]);
+});
+
+test("GEN-011: when only the brother has known parents, the page says from whom to add the link", async () => {
+  relatives = {};
+  instead = refuse("no_shared_parent");
+  const user = await openChoice("Add a relative");
+  await user.click(inPanel("radio", "Brother"));
+  await press(user, "Chen");
+  await user.click(inPanel("button", "Save"));
+  expect(await alertText()).toBe(en["relative.siblingParentsKnown"]);
 });

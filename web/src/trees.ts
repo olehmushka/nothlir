@@ -30,13 +30,14 @@ export type TreeProblem =
   | "secondBirthMother"
   | "thirdBirthParent"
   | "thirdGeneticParent"
+  | "unionExists"
   | "changed";
 
 /** Says why the server did not do what the page asked. */
 export class TreeError<Newer = unknown> extends Error {
   constructor(
     readonly problem: TreeProblem,
-    /** The current value, when the problem is "changed". A sex that is unknown now is left out. */
+    /** The current value, when the problem is "changed" or "unionExists". A sex that is unknown now is left out. */
     readonly newer?: Newer,
   ) {
     super(problem);
@@ -180,6 +181,9 @@ function toTreeError(error: unknown): TreeError {
     return new TreeError("noConnection");
   }
   const code = String(error.code);
+  if (code === "union_exists") {
+    return new TreeError("unionExists", (error as Record<string, unknown>).union);
+  }
   const field = newerFields[code];
   if (field !== undefined) {
     return new TreeError("changed", (error as Record<string, unknown>)[field]);

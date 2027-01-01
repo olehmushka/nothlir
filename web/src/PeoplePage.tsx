@@ -1,18 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Input, Label, SearchField } from "react-aria-components";
 import { FormattedMessage } from "react-intl";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { AddFirstPerson } from "./AddFirstPerson";
 import { NotFoundPage } from "./NotFoundPage";
-import { usePeople } from "./people";
+import { filterWaitInMilliseconds, usePeople } from "./people";
 import { PeopleRows } from "./PeopleRows";
 import { ReadingProblem } from "./ReadingProblem";
 import { type Tree, useTree } from "./trees";
 import "./people.css";
-
-// Long enough to type the next letter, and short enough to feel quick.
-const waitInMilliseconds = 300;
 
 /** The part of the address with the filter. */
 const filterName = "name";
@@ -42,6 +39,7 @@ function People({ tree }: { tree: Tree }) {
   const { nameStart, typed, setTyped } = useFilterInAddress();
   const list = usePeople(tree.id, nameStart);
   const people = list.data;
+  const addressOf = useCallback((personId: string) => `/trees/${tree.id}/people/${personId}`, [tree.id]);
   const isEmptyTree = people?.length === 0 && nameStart === "";
 
   return (
@@ -74,7 +72,7 @@ function People({ tree }: { tree: Tree }) {
       {people === undefined && list.isError && <ReadingProblem onTryAgain={() => void list.refetch()} />}
       {people !== undefined && people.length > 0 && (
         // A new key for each filter, so that the list starts from its first row again.
-        <PeopleRows key={nameStart} treeId={tree.id} people={people} list={list} />
+        <PeopleRows key={nameStart} addressOf={addressOf} people={people} list={list} />
       )}
     </>
   );
@@ -94,7 +92,7 @@ function useFilterInAddress() {
     const timer = setTimeout(() => {
       // "replace" means that the button "back" of the browser does not go through every filter.
       setAddress(next === "" ? {} : { [filterName]: next }, { replace: true });
-    }, waitInMilliseconds);
+    }, filterWaitInMilliseconds);
     return () => {
       clearTimeout(timer);
     };

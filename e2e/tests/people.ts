@@ -19,12 +19,14 @@ export async function addPersonWithParts(
   request: APIRequestContext,
   tree: string,
   forms: { ukrainian: [givenName: string, surname: string]; english?: [givenName: string, surname: string] },
+  sex?: "female" | "male",
 ): Promise<{ id: string }> {
   const { ukrainian, english } = forms;
-  return sendPerson(request, tree, [
+  const both = [
     { language: "uk", original: true, givenName: ukrainian[0], surname: ukrainian[1] },
     ...(english === undefined ? [] : [{ language: "en", original: false, givenName: english[0], surname: english[1] }]),
-  ]);
+  ];
+  return sendPerson(request, tree, both, sex);
 }
 
 async function sendPerson(request: APIRequestContext, tree: string, forms: object[], sex = "female") {

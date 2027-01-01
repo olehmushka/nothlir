@@ -2,7 +2,7 @@
 id: T0050
 title: Link someone who is already in the tree
 epic: E003
-status: todo
+status: done
 depends: [T0049]
 spec: [GEN-010, GEN-051, ONT-021, ONT-022, ONT-023, ONT-027]
 decisions: [D0007]
@@ -25,11 +25,11 @@ In the form for a relative, the user can choose someone who is already in the tr
 
 ## Acceptance criteria
 
-- [ ] GEN-010, GEN-051: the user finds Antony by the start of his name, and makes him a partner of Ann.
-- [ ] ONT-027: a browser test enters the whole family through the tree only, and sees nine people.
-- [ ] ONT-022: making Ann a parent of her father is refused, and the page says why.
-- [ ] ONT-021: a third birth parent is refused, and the page offers another kind of link.
-- [ ] ONT-023: for a couple that exists, the page shows it.
+- [x] GEN-010, GEN-051: the user finds Antony by the start of his name, and makes him a partner of Ann.
+- [x] ONT-027: a browser test enters the whole family through the tree only, and sees nine people.
+- [x] ONT-022: making Ann a parent of her father is refused, and the page says why.
+- [x] ONT-021: a third birth parent is refused, and the page offers another kind of link.
+- [x] ONT-023: for a couple that exists, the page shows it.
 
 ## Verify
 

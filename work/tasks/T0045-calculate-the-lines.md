@@ -2,7 +2,7 @@
 id: T0045
 title: Calculate the lines between the people
 epic: E003
-status: todo
+status: done
 depends: [T0044]
 spec: [KIN-020, KIN-022, ONT-020, ONT-027]
 decisions: [D0011]
@@ -28,12 +28,12 @@ A plain function turns the places and the links into lines, so that it is clear 
 
 ## Acceptance criteria
 
-- [ ] ONT-027: there are five lines for couples, and each of the children has a line to the right couple.
-- [ ] KIN-022: the lines of the children of Ann and Antony and those of Ann and David start at different couples.
-- [ ] KIN-020: Nicole has a line to Chen and a line to her parents.
-- [ ] ONT-020: a child with birth and adoptive parents has two lines. A child with one known parent has one.
-- [ ] No line goes through a card in any of the example families.
-- [ ] Lines of two different couples never lie on each other in any of the example families.
+- [x] ONT-027: there are five lines for couples, and each of the children has a line to the right couple.
+- [x] KIN-022: the lines of the children of Ann and Antony and those of Ann and David start at different couples.
+- [x] KIN-020: Nicole has a line to Chen and a line to her parents.
+- [x] ONT-020: a child with birth and adoptive parents has two lines. A child with one known parent has one.
+- [x] No line goes through a card in any of the example families.
+- [x] Lines of two different couples never lie on each other in any of the example families.
 
 ## Verify
 

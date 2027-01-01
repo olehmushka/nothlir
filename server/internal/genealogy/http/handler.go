@@ -259,19 +259,23 @@ func nameMessage(name genealogy.Name) api.Name {
 		Forms:   make([]api.NameForm, 0, len(name.Forms)),
 	}
 	for _, form := range name.Forms {
-		answer.Forms = append(answer.Forms, api.NameForm{
-			Language:   string(form.Language),
-			Script:     string(form.Script),
-			Original:   form.Original,
-			FullName:   form.FullName,
-			GivenName:  optional(form.Parts.GivenName),
-			Patronymic: optional(form.Parts.Patronymic),
-			Surname:    optional(form.Parts.Surname),
-			Prefix:     optional(form.Parts.Prefix),
-			Suffix:     optional(form.Parts.Suffix),
-		})
+		answer.Forms = append(answer.Forms, nameFormMessage(form))
 	}
 	return answer
+}
+
+func nameFormMessage(form genealogy.Form) api.NameForm {
+	return api.NameForm{
+		Language:   string(form.Language),
+		Script:     string(form.Script),
+		Original:   form.Original,
+		FullName:   form.FullName,
+		GivenName:  optional(form.Parts.GivenName),
+		Patronymic: optional(form.Parts.Patronymic),
+		Surname:    optional(form.Parts.Surname),
+		Prefix:     optional(form.Parts.Prefix),
+		Suffix:     optional(form.Parts.Suffix),
+	}
 }
 
 // text returns an empty text for a value that was left out.

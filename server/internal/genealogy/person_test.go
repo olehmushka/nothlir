@@ -129,6 +129,28 @@ func (p *ports) SaveSex(context.Context, genealogy.Person) error {
 	return nil
 }
 
+func (p *ports) PrepareList(context.Context, shared.ID, genealogy.Language) error {
+	p.used = append(p.used, "prepare list")
+	return nil
+}
+
+func (p *ports) SaveInList(context.Context, genealogy.Person) error {
+	p.used = append(p.used, "save in list")
+	return nil
+}
+
+func (p *ports) ListPart(context.Context, shared.ID, *genealogy.Place, int) ([]genealogy.ListEntry, error) {
+	p.used = append(p.used, "list part")
+	return nil, nil
+}
+
+func (p *ports) Languages(ctx context.Context, user, tree shared.ID) (genealogy.Languages, error) {
+	if ok, err := p.MayRead(ctx, user, tree); err != nil || !ok {
+		return genealogy.Languages{}, errors.Join(err, genealogy.ErrNotFound)
+	}
+	return genealogy.Languages{}, nil
+}
+
 func (p *ports) Record(context.Context, genealogy.Change) error {
 	p.used = append(p.used, "record")
 	return nil
@@ -149,7 +171,7 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 		used               []string
 	}{
 		{"stranger", false, false, nil, genealogy.ErrNotFound, genealogy.ErrNotFound, nil},
-		{"reader", true, false, nil, genealogy.ErrNotFound, nil, []string{"person"}},
+		{"reader", true, false, nil, genealogy.ErrNotFound, nil, []string{"person", "prepare list", "list part"}},
 		{"no answer", true, true, failure, failure, failure, nil},
 	}
 	for _, tt := range tests {
@@ -177,6 +199,9 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 			}
 			if _, err := service.Get(t.Context(), shared.NewID(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.wantGet) {
 				t.Errorf("get = %v, want %v", err, tt.wantGet)
+			}
+			if _, err := service.List(t.Context(), shared.NewID(), shared.NewID(), nil); !errors.Is(err, tt.wantGet) {
+				t.Errorf("list = %v, want %v", err, tt.wantGet)
 			}
 			if !reflect.DeepEqual(p.used, tt.used) {
 				t.Errorf("used = %v, want %v", p.used, tt.used)

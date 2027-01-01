@@ -90,6 +90,33 @@ func (s *store) SaveSex(_ context.Context, changed genealogy.Person) error {
 	return nil
 }
 
+func (s *store) PrepareList(context.Context, shared.ID, genealogy.Language) error { return nil }
+
+func (s *store) SaveInList(context.Context, genealogy.Person) error { return nil }
+
+// ListPart sorts by the surname only, because the database has its own tests for the order.
+func (s *store) ListPart(_ context.Context, _ shared.ID, after *genealogy.Place, count int) ([]genealogy.ListEntry, error) {
+	var entries []genealogy.ListEntry
+	for _, person := range s.people {
+		entry := genealogy.ListEntry{Place: person.PlaceIn("uk")}
+		if name, ok := person.MainName(); ok {
+			entry.MainName = &name
+		}
+		entries = append(entries, entry)
+	}
+	slices.SortStableFunc(entries, func(a, b genealogy.ListEntry) int {
+		if (a.Place.Surname == "") != (b.Place.Surname == "") {
+			return strings.Compare(b.Place.Surname, a.Place.Surname)
+		}
+		return strings.Compare(a.Place.Surname, b.Place.Surname)
+	})
+	if after != nil {
+		last := slices.IndexFunc(entries, func(entry genealogy.ListEntry) bool { return entry.Place == *after })
+		entries = entries[last+1:]
+	}
+	return entries[:min(count, len(entries))], nil
+}
+
 func (s *store) Record(context.Context, genealogy.Change) error { return nil }
 
 func (s *store) InTransaction(ctx context.Context, work func(context.Context) error) error {
@@ -102,6 +129,14 @@ func (s *store) MayRead(_ context.Context, user, tree shared.ID) (bool, error) {
 
 func (s *store) MayChange(ctx context.Context, user, tree shared.ID) (bool, error) {
 	return s.MayRead(ctx, user, tree)
+}
+
+func (s *store) Languages(ctx context.Context, user, tree shared.ID) (genealogy.Languages, error) {
+	if ok, _ := s.MayRead(ctx, user, tree); !ok {
+		return genealogy.Languages{}, genealogy.ErrNotFound
+	}
+	second := genealogy.Language("en")
+	return genealogy.Languages{Main: "uk", Second: &second}, nil
 }
 
 type signedIn shared.ID
@@ -236,6 +271,8 @@ func TestMAP003HiddenAndMissingPeopleGiveTheSameAnswer(t *testing.T) {
 		{"missing person", owner, http.MethodGet, s.address() + "/" + shared.NewID().String()},
 		{"missing tree", owner, http.MethodGet, "/api/trees/" + shared.NewID().String() + "/people" + person},
 		{"tree of another user", stranger, http.MethodGet, s.address() + person},
+		{"list of a missing tree", owner, http.MethodGet, "/api/trees/" + shared.NewID().String() + "/people"},
+		{"list of a tree of another user", stranger, http.MethodGet, s.address()},
 		{"adding to a missing tree", owner, http.MethodPost, "/api/trees/" + shared.NewID().String() + "/people"},
 		{"adding to a tree of another user", stranger, http.MethodPost, s.address()},
 	} {

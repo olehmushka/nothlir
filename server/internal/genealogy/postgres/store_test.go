@@ -28,7 +28,13 @@ type fixture struct {
 
 func open(t *testing.T) fixture {
 	t.Helper()
-	database, err := platform.New(postgrestest.Create(t))
+	return openAt(t, postgrestest.Create(t))
+}
+
+// openAt is like a start of the server with this database.
+func openAt(t *testing.T, databaseURL string) fixture {
+	t.Helper()
+	database, err := platform.New(databaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +214,7 @@ func TestMAP006NothingIsSavedWithoutTheRecord(t *testing.T) {
 	if _, err := f.people.Add(t.Context(), f.user, tree, olena()); err == nil {
 		t.Error("adding a person gave no error")
 	}
-	for _, table := range []string{"people", "names", "name_forms", "sexes", "people_lists", "people_list_entries"} {
+	for _, table := range []string{"people", "names", "name_forms", "sexes", "first_people", "people_lists", "people_list_entries"} {
 		if got := f.count(t, table); got != 0 {
 			t.Errorf("%s has %d rows, want 0", table, got)
 		}

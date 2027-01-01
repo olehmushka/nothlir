@@ -2,7 +2,7 @@
 id: T0041
 title: Remember who is shown first in a tree
 epic: E003
-status: todo
+status: done
 depends: []
 spec: [KIN-026, MAP-003, MAP-006, MAP-009]
 decisions: [D0006, D0009, D0010]
@@ -26,11 +26,11 @@ The server says around which person a tree opens, and the user can choose anothe
 
 ## Acceptance criteria
 
-- [ ] KIN-026: an empty tree has no first person. After two people are added, it is the one who was added first.
-- [ ] KIN-026: the user chooses the second person, and this stays after the server starts again.
-- [ ] A tree that was made before the migration has the right first person after it.
-- [ ] MAP-009, MAP-006: a choice with an old version is refused with the current value, and every choice has one record.
-- [ ] MAP-003: a tree that the user can't see gives the same answer as one that does not exist.
+- [x] KIN-026: an empty tree has no first person. After two people are added, it is the one who was added first.
+- [x] KIN-026: the user chooses the second person, and this stays after the server starts again.
+- [x] A tree that was made before the migration has the right first person after it.
+- [x] MAP-009, MAP-006: a choice with an old version is refused with the current value, and every choice has one record.
+- [x] MAP-003: a tree that the user can't see gives the same answer as one that does not exist.
 
 ## Verify
 

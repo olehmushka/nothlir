@@ -114,6 +114,26 @@ func (p *ports) PersonForChange(context.Context, shared.ID, shared.ID) (genealog
 	return genealogy.Person{}, nil
 }
 
+func (p *ports) StartWith(context.Context, shared.ID, shared.ID) error {
+	p.used = append(p.used, "start with")
+	return nil
+}
+
+func (p *ports) FirstPerson(context.Context, shared.ID) (*genealogy.FirstPerson, error) {
+	p.used = append(p.used, "first person")
+	return nil, nil
+}
+
+func (p *ports) FirstPersonForChange(context.Context, shared.ID) (*genealogy.FirstPerson, error) {
+	p.used = append(p.used, "first person for change")
+	return nil, nil
+}
+
+func (p *ports) SaveFirstPerson(context.Context, shared.ID, genealogy.FirstPerson) error {
+	p.used = append(p.used, "save first person")
+	return nil
+}
+
 func (p *ports) AddName(context.Context, shared.ID, shared.ID, genealogy.Name) error {
 	p.used = append(p.used, "add name")
 	return nil
@@ -246,7 +266,7 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 		used               []string
 	}{
 		{"stranger", false, false, nil, genealogy.ErrNotFound, genealogy.ErrNotFound, nil},
-		{"reader", true, false, nil, genealogy.ErrNotFound, nil, []string{"person", "prepare list", "list part"}},
+		{"reader", true, false, nil, genealogy.ErrNotFound, nil, []string{"person", "prepare list", "list part", "first person"}},
 		{"no answer", true, true, failure, failure, failure, nil},
 	}
 	for _, tt := range tests {
@@ -298,6 +318,12 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 			}
 			if _, err := service.List(t.Context(), shared.NewID(), shared.NewID(), "", nil); !errors.Is(err, tt.wantGet) {
 				t.Errorf("list = %v, want %v", err, tt.wantGet)
+			}
+			if _, err := service.ChooseFirstPerson(t.Context(), shared.NewID(), shared.NewID(), 1, shared.NewID()); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("choose the first person = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.FirstPerson(t.Context(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.wantGet) {
+				t.Errorf("first person = %v, want %v", err, tt.wantGet)
 			}
 			if !reflect.DeepEqual(p.used, tt.used) {
 				t.Errorf("used = %v, want %v", p.used, tt.used)

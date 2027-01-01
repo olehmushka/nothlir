@@ -121,6 +121,21 @@ func (e ErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for FirstPersonConflictCode.
+const (
+	FirstPersonChanged FirstPersonConflictCode = "first_person_changed"
+)
+
+// Valid indicates whether the value is a known member of the FirstPersonConflictCode enum.
+func (e FirstPersonConflictCode) Valid() bool {
+	switch e {
+	case FirstPersonChanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthyStatus.
 const (
 	Ok HealthyStatus = "ok"
@@ -374,6 +389,25 @@ type Error struct {
 
 // ErrorCode defines model for ErrorCode.
 type ErrorCode string
+
+// FirstPerson The person who is shown first. Until the user chooses one, it is the person who was added first.
+type FirstPerson struct {
+	PersonId ID `json:"personId"`
+
+	// Version The version of the choice, and not of the person.
+	Version Version `json:"version"`
+}
+
+// FirstPersonConflict defines model for FirstPersonConflict.
+type FirstPersonConflict struct {
+	Code FirstPersonConflictCode `json:"code"`
+
+	// FirstPerson The person who is shown first. Until the user chooses one, it is the person who was added first.
+	FirstPerson FirstPerson `json:"firstPerson"`
+}
+
+// FirstPersonConflictCode defines model for FirstPersonConflict.Code.
+type FirstPersonConflictCode string
 
 // Healthy defines model for Healthy.
 type Healthy struct {
@@ -796,6 +830,12 @@ type TreeList struct {
 	Trees []Tree `json:"trees"`
 }
 
+// TreeStart defines model for TreeStart.
+type TreeStart struct {
+	// FirstPerson It is left out when the tree is empty.
+	FirstPerson *FirstPerson `json:"firstPerson,omitempty"`
+}
+
 // TreeView defines model for TreeView.
 type TreeView struct {
 	// Parentages All parentages between these people. The same two people can have more than one, of different kinds.
@@ -935,6 +975,9 @@ type CreateTreeJSONRequestBody = NewTree
 // ChangeTreeJSONRequestBody defines body for ChangeTree for application/json ContentType.
 type ChangeTreeJSONRequestBody = TreeChange
 
+// ChooseFirstPersonJSONRequestBody defines body for ChooseFirstPerson for application/json ContentType.
+type ChooseFirstPersonJSONRequestBody = FirstPerson
+
 // AddPersonJSONRequestBody defines body for AddPerson for application/json ContentType.
 type AddPersonJSONRequestBody = NewPerson
 
@@ -982,6 +1025,12 @@ type ServerInterface interface {
 	// ChangeTree Replaces the name and the languages of a tree.
 	// (PUT /api/trees/{treeId})
 	ChangeTree(w http.ResponseWriter, r *http.Request, treeId ID)
+	// GetFirstPerson Says around which person the tree opens (KIN-026).
+	// (GET /api/trees/{treeId}/first-person)
+	GetFirstPerson(w http.ResponseWriter, r *http.Request, treeId ID)
+	// ChooseFirstPerson Chooses the person around whom the tree opens (KIN-026).
+	// (PUT /api/trees/{treeId}/first-person)
+	ChooseFirstPerson(w http.ResponseWriter, r *http.Request, treeId ID)
 	// ListPeople Gives a part of the people of a tree, sorted by surname and then by given name (GEN-050).
 	// (GET /api/trees/{treeId}/people)
 	ListPeople(w http.ResponseWriter, r *http.Request, treeId ID, params ListPeopleParams)
@@ -1129,6 +1178,58 @@ func (siw *ServerInterfaceWrapper) ChangeTree(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeTree(w, r, treeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFirstPerson operation middleware
+func (siw *ServerInterfaceWrapper) GetFirstPerson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFirstPerson(w, r, treeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChooseFirstPerson operation middleware
+func (siw *ServerInterfaceWrapper) ChooseFirstPerson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChooseFirstPerson(w, r, treeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1966,6 +2067,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees", wrapper.CreateTree)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}", wrapper.GetTree)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}", wrapper.ChangeTree)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/first-person", wrapper.GetFirstPerson)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/first-person", wrapper.ChooseFirstPerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people", wrapper.ListPeople)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people", wrapper.AddPerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}", wrapper.GetPerson)
@@ -2256,6 +2359,127 @@ type ChangeTreedefaultJSONResponse struct {
 }
 
 func (response ChangeTreedefaultJSONResponse) VisitChangeTreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFirstPersonRequestObject struct {
+	TreeId ID `json:"treeId"`
+}
+
+type GetFirstPersonResponseObject interface {
+	VisitGetFirstPersonResponse(w http.ResponseWriter) error
+}
+
+type GetFirstPerson200JSONResponse TreeStart
+
+func (response GetFirstPerson200JSONResponse) VisitGetFirstPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFirstPerson404JSONResponse Error
+
+func (response GetFirstPerson404JSONResponse) VisitGetFirstPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFirstPersondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetFirstPersondefaultJSONResponse) VisitGetFirstPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseFirstPersonRequestObject struct {
+	TreeId ID `json:"treeId"`
+	Body   *ChooseFirstPersonJSONRequestBody
+}
+
+type ChooseFirstPersonResponseObject interface {
+	VisitChooseFirstPersonResponse(w http.ResponseWriter) error
+}
+
+type ChooseFirstPerson200JSONResponse FirstPerson
+
+func (response ChooseFirstPerson200JSONResponse) VisitChooseFirstPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseFirstPerson404JSONResponse Error
+
+func (response ChooseFirstPerson404JSONResponse) VisitChooseFirstPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseFirstPerson409JSONResponse FirstPersonConflict
+
+func (response ChooseFirstPerson409JSONResponse) VisitChooseFirstPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseFirstPersondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChooseFirstPersondefaultJSONResponse) VisitChooseFirstPersonResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3486,6 +3710,12 @@ type StrictServerInterface interface {
 	// ChangeTree Replaces the name and the languages of a tree.
 	// (PUT /api/trees/{treeId})
 	ChangeTree(ctx context.Context, request ChangeTreeRequestObject) (ChangeTreeResponseObject, error)
+	// GetFirstPerson Says around which person the tree opens (KIN-026).
+	// (GET /api/trees/{treeId}/first-person)
+	GetFirstPerson(ctx context.Context, request GetFirstPersonRequestObject) (GetFirstPersonResponseObject, error)
+	// ChooseFirstPerson Chooses the person around whom the tree opens (KIN-026).
+	// (PUT /api/trees/{treeId}/first-person)
+	ChooseFirstPerson(ctx context.Context, request ChooseFirstPersonRequestObject) (ChooseFirstPersonResponseObject, error)
 	// ListPeople Gives a part of the people of a tree, sorted by surname and then by given name (GEN-050).
 	// (GET /api/trees/{treeId}/people)
 	ListPeople(ctx context.Context, request ListPeopleRequestObject) (ListPeopleResponseObject, error)
@@ -3712,6 +3942,65 @@ func (sh *strictHandler) ChangeTree(w http.ResponseWriter, r *http.Request, tree
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeTreeResponseObject); ok {
 		if err := validResponse.VisitChangeTreeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFirstPerson operation middleware
+func (sh *strictHandler) GetFirstPerson(w http.ResponseWriter, r *http.Request, treeId ID) {
+	var request GetFirstPersonRequestObject
+
+	request.TreeId = treeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFirstPerson(ctx, request.(GetFirstPersonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFirstPerson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFirstPersonResponseObject); ok {
+		if err := validResponse.VisitGetFirstPersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChooseFirstPerson operation middleware
+func (sh *strictHandler) ChooseFirstPerson(w http.ResponseWriter, r *http.Request, treeId ID) {
+	var request ChooseFirstPersonRequestObject
+
+	request.TreeId = treeId
+
+	var body ChooseFirstPersonJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChooseFirstPerson(ctx, request.(ChooseFirstPersonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChooseFirstPerson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChooseFirstPersonResponseObject); ok {
+		if err := validResponse.VisitChooseFirstPersonResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

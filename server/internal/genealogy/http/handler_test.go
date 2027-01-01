@@ -21,6 +21,7 @@ type store struct {
 	people      []genealogy.Person
 	parentages  []genealogy.Parentage
 	unions      []genealogy.Union
+	first       *genealogy.FirstPerson
 }
 
 func newStore() *store { return &store{owner: shared.NewID(), tree: shared.NewID()} }
@@ -53,6 +54,26 @@ func (s *store) PersonForChange(ctx context.Context, tree, id shared.ID) (geneal
 	person, err := s.Person(ctx, tree, id)
 	person.Names = slices.Clone(person.Names)
 	return person, err
+}
+
+func (s *store) StartWith(_ context.Context, _, person shared.ID) error {
+	if s.first == nil {
+		s.first = &genealogy.FirstPerson{Person: person, Version: 1}
+	}
+	return nil
+}
+
+func (s *store) FirstPerson(context.Context, shared.ID) (*genealogy.FirstPerson, error) {
+	return s.first, nil
+}
+
+func (s *store) FirstPersonForChange(context.Context, shared.ID) (*genealogy.FirstPerson, error) {
+	return s.first, nil
+}
+
+func (s *store) SaveFirstPerson(_ context.Context, _ shared.ID, first genealogy.FirstPerson) error {
+	s.first = &first
+	return nil
 }
 
 func (s *store) AddName(_ context.Context, _, id shared.ID, name genealogy.Name) error {

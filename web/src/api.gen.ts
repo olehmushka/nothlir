@@ -91,6 +91,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees/{treeId}/people/{personId}/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds a name to a person, such as the married name (GEN-041). */
+        post: operations["addName"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trees/{treeId}/people/{personId}/names/{nameId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces a whole name with all its forms. */
+        put: operations["changeName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trees/{treeId}/people/{personId}/sex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets, changes or clears the sex of a person (GEN-019). */
+        put: operations["changeSex"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -214,6 +265,35 @@ export interface components {
             status: components["schemas"]["ClaimStatus"];
             version: components["schemas"]["Version"];
             value: components["schemas"]["SexValue"];
+        };
+        /** @description It holds the whole name, and not only the changed values. A form that is not here is removed. */
+        NameChange: {
+            version: components["schemas"]["Version"];
+            type: components["schemas"]["NameType"];
+            /** @description At least one form, in the order in which they were added. Exactly one is the original (ONT-040). */
+            forms: components["schemas"]["NewNameForm"][];
+        };
+        NameConflict: {
+            /** @enum {string} */
+            code: "name_changed";
+            name: components["schemas"]["Name"];
+        };
+        SexChange: {
+            /** @description The sex that the user saw. It is left out when the sex was unknown. */
+            seen?: components["schemas"]["SeenSex"];
+            /** @description Without it, the sex becomes unknown. */
+            value?: components["schemas"]["SexValue"];
+        };
+        /** @description A sex that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough. */
+        SeenSex: {
+            id: components["schemas"]["ID"];
+            version: components["schemas"]["Version"];
+        };
+        SexConflict: {
+            /** @enum {string} */
+            code: "sex_changed";
+            /** @description The newer value. It is left out when the sex is unknown now. */
+            sex?: components["schemas"]["Sex"];
         };
         /** @description It never holds a text for users. The client chooses the text by the code (MAP-011). */
         Error: {
@@ -479,6 +559,163 @@ export interface operations {
             };
             /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewName"];
+            };
+        };
+        responses: {
+            /** @description The changed person. The new name is the last one. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The code is name_type_unknown, name_without_form, name_not_one_original, name_form_empty or language_malformed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+                nameId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameChange"];
+            };
+        };
+        responses: {
+            /** @description The changed person. The name has its new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description The name, the person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The version is not the current one, so nothing was saved (MAP-009). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameConflict"];
+                };
+            };
+            /** @description The code is name_type_unknown, name_without_form, name_not_one_original, name_form_empty or language_malformed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeSex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SexChange"];
+            };
+        };
+        responses: {
+            /** @description The changed person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The sex is not the one that the user saw, so nothing was saved (MAP-009). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SexConflict"];
+                };
+            };
+            /** @description The code is sex_malformed. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

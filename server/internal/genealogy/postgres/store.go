@@ -29,42 +29,87 @@ func (s *Store) Add(ctx context.Context, person genealogy.Person) error {
 	if _, err := connection.Exec(ctx, "INSERT INTO nothlir.people (tree, id) VALUES ($1, $2)", person.Tree, person.ID); err != nil {
 		return fmt.Errorf("cannot save the person: %w", err)
 	}
-	for position, name := range person.Names {
-		if err := addName(ctx, connection, person, position, name); err != nil {
-			return fmt.Errorf("cannot save the name: %w", err)
+	for _, name := range person.Names {
+		if err := s.AddName(ctx, person.Tree, person.ID, name); err != nil {
+			return err
 		}
 	}
-	if sex := person.Sex; sex != nil {
-		_, err := connection.Exec(ctx,
-			"INSERT INTO nothlir.sexes (tree, id, person, status, version, value) VALUES ($1, $2, $3, $4, $5, $6)",
-			person.Tree, sex.ID, person.ID, sex.Status, sex.Version, sex.Value)
-		if err != nil {
-			return fmt.Errorf("cannot save the sex: %w", err)
-		}
+	if person.Sex == nil {
+		return nil
 	}
-	return nil
+	return s.SaveSex(ctx, person)
 }
 
-func addName(ctx context.Context, connection platform.Connection, person genealogy.Person, position int, name genealogy.Name) error {
+// AddName puts a new name after the other names of the person. It must run in a transaction that has locked or added the
+// person, because two names can't have the same position.
+func (s *Store) AddName(ctx context.Context, tree, person shared.ID, name genealogy.Name) error {
+	connection := s.database.Connection(ctx)
 	_, err := connection.Exec(ctx,
-		"INSERT INTO nothlir.names (tree, id, person, position, status, version, type) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-		person.Tree, name.ID, person.ID, position, name.Status, name.Version, name.Type)
+		`INSERT INTO nothlir.names (tree, id, person, position, status, version, type) VALUES ($1, $2, $3,
+			(SELECT coalesce(max(position) + 1, 0) FROM nothlir.names WHERE tree = $1 AND person = $3), $4, $5, $6)`,
+		tree, name.ID, person, name.Status, name.Version, name.Type)
 	if err != nil {
-		return err
+		return fmt.Errorf("cannot save the name: %w", err)
 	}
+	return addForms(ctx, connection, tree, name)
+}
+
+// SaveName replaces a name that exists, with all its forms. It must run in a transaction, because it writes many rows.
+func (s *Store) SaveName(ctx context.Context, tree shared.ID, name genealogy.Name) error {
+	connection := s.database.Connection(ctx)
+	_, err := connection.Exec(ctx, "UPDATE nothlir.names SET status = $3, version = $4, type = $5 WHERE tree = $1 AND id = $2",
+		tree, name.ID, name.Status, name.Version, name.Type)
+	if err != nil {
+		return fmt.Errorf("cannot save the name: %w", err)
+	}
+	if _, err := connection.Exec(ctx, "DELETE FROM nothlir.name_forms WHERE tree = $1 AND name = $2", tree, name.ID); err != nil {
+		return fmt.Errorf("cannot remove the old forms of the name: %w", err)
+	}
+	return addForms(ctx, connection, tree, name)
+}
+
+func addForms(ctx context.Context, connection platform.Connection, tree shared.ID, name genealogy.Name) error {
 	for position, form := range name.Forms {
 		parts := form.Parts
 		_, err := connection.Exec(ctx,
 			`INSERT INTO nothlir.name_forms (tree, name, position, language, script, full_name,
 				given_name, patronymic, surname, prefix, suffix, original)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-			person.Tree, name.ID, position, form.Language, form.Script, form.FullName,
+			tree, name.ID, position, form.Language, form.Script, form.FullName,
 			parts.GivenName, parts.Patronymic, parts.Surname, parts.Prefix, parts.Suffix, form.Original)
 		if err != nil {
-			return err
+			return fmt.Errorf("cannot save the form of the name: %w", err)
 		}
 	}
 	return nil
+}
+
+// SaveSex adds or replaces the sex of the person, or removes it when it is nil.
+func (s *Store) SaveSex(ctx context.Context, person genealogy.Person) error {
+	connection, sex := s.database.Connection(ctx), person.Sex
+	var err error
+	if sex == nil {
+		_, err = connection.Exec(ctx, "DELETE FROM nothlir.sexes WHERE tree = $1 AND person = $2", person.Tree, person.ID)
+	} else {
+		_, err = connection.Exec(ctx,
+			`INSERT INTO nothlir.sexes (tree, id, person, status, version, value) VALUES ($1, $2, $3, $4, $5, $6)
+			ON CONFLICT (tree, id) DO UPDATE SET status = excluded.status, version = excluded.version, value = excluded.value`,
+			person.Tree, sex.ID, person.ID, sex.Status, sex.Version, sex.Value)
+	}
+	if err != nil {
+		return fmt.Errorf("cannot save the sex: %w", err)
+	}
+	return nil
+}
+
+// PersonForChange locks the row of the person until the transaction ends. The lock has its own query, because a query that
+// waits for a lock still sees the old rows of the other tables.
+func (s *Store) PersonForChange(ctx context.Context, tree, id shared.ID) (genealogy.Person, error) {
+	_, err := s.database.Connection(ctx).Exec(ctx, "SELECT FROM nothlir.people WHERE tree = $1 AND id = $2 FOR UPDATE", tree, id)
+	if err != nil {
+		return genealogy.Person{}, fmt.Errorf("cannot lock the person: %w", err)
+	}
+	return s.Person(ctx, tree, id)
 }
 
 // Person returns genealogy.ErrNotFound if there is no such person in this tree.
@@ -125,9 +170,60 @@ func (s *Store) names(ctx context.Context, tree, person shared.ID) ([]genealogy.
 	return names, err
 }
 
+// These types are claims in the table of changes. Old rows stay in this form, so a field must never get another meaning.
+type (
+	nameBefore struct {
+		Person  string       `json:"person"`
+		Status  string       `json:"status"`
+		Version int64        `json:"version"`
+		Type    string       `json:"type"`
+		Forms   []formBefore `json:"forms"`
+	}
+	formBefore struct {
+		Language   string `json:"language"`
+		Script     string `json:"script"`
+		FullName   string `json:"fullName"`
+		GivenName  string `json:"givenName,omitempty"`
+		Patronymic string `json:"patronymic,omitempty"`
+		Surname    string `json:"surname,omitempty"`
+		Prefix     string `json:"prefix,omitempty"`
+		Suffix     string `json:"suffix,omitempty"`
+		Original   bool   `json:"original"`
+	}
+	sexBefore struct {
+		Person  string `json:"person"`
+		Status  string `json:"status"`
+		Version int64  `json:"version"`
+		Value   string `json:"value"`
+	}
+)
+
+func nameRecord(person shared.ID, name genealogy.Name) nameBefore {
+	before := nameBefore{Person: person.String(), Status: string(name.Status), Version: name.Version, Type: string(name.Type)}
+	for _, form := range name.Forms {
+		before.Forms = append(before.Forms, formBefore{
+			Language:   string(form.Language),
+			Script:     string(form.Script),
+			FullName:   form.FullName,
+			GivenName:  form.Parts.GivenName,
+			Patronymic: form.Parts.Patronymic,
+			Surname:    form.Parts.Surname,
+			Prefix:     form.Parts.Prefix,
+			Suffix:     form.Parts.Suffix,
+			Original:   form.Original,
+		})
+	}
+	return before
+}
+
 // Record saves the change in the table that all contexts share.
 func (s *Store) Record(ctx context.Context, change genealogy.Change) error {
-	return s.database.Record(ctx, platform.Change{
-		Tree: change.Tree, User: change.User, Command: change.Command, Subject: change.Subject,
-	})
+	row := platform.Change{Tree: change.Tree, User: change.User, Command: change.Command, Subject: change.Subject}
+	if name := change.NameBefore; name != nil {
+		row.Before = nameRecord(change.Person, *name)
+	}
+	if sex := change.SexBefore; sex != nil {
+		row.Before = sexBefore{Person: change.Person.String(), Status: string(sex.Status), Version: sex.Version, Value: string(sex.Value)}
+	}
+	return s.database.Record(ctx, row)
 }

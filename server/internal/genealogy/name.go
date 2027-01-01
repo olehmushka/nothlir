@@ -4,6 +4,7 @@ package genealogy
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/olehmushka/nothlir/server/internal/shared"
@@ -93,6 +94,19 @@ func NewName(nameType string, forms []NewForm) (Name, error) {
 		return Name{}, ErrNotOneOriginal
 	}
 	return name, nil
+}
+
+// change returns the name with other values and the next version. If the values are the same, the name stays as it is.
+func (n Name) change(values NewNameValues) (Name, error) {
+	changed, err := NewName(values.Type, values.Forms)
+	if err != nil {
+		return Name{}, err
+	}
+	if changed.Type == n.Type && slices.Equal(changed.Forms, n.Forms) {
+		return n, nil
+	}
+	changed.ID, changed.Status, changed.Version = n.ID, n.Status, n.Version+1
+	return changed, nil
 }
 
 // In returns the first form that was added in the language (GEN-042), or the original if there is none (ONT-040).

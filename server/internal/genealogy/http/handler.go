@@ -61,6 +61,78 @@ func (h *Handler) GetPerson(ctx context.Context, request api.GetPersonRequestObj
 	return api.GetPerson200JSONResponse(message(person)), nil
 }
 
+// AddName adds one more name to a person, or answers with the code of the refusal.
+func (h *Handler) AddName(ctx context.Context, request api.AddNameRequestObject) (api.AddNameResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	person, err := h.service.AddName(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId),
+		nameValues(request.Body.Type, request.Body.Forms))
+	if code, refused := refusal(err); refused {
+		return api.AddName422JSONResponse{Code: code}, nil
+	}
+	if errors.Is(err, genealogy.ErrNotFound) {
+		return api.AddName404JSONResponse{Code: api.NotFound}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return api.AddName201JSONResponse(message(person)), nil
+}
+
+// ChangeName replaces a whole name, or answers with the code of the refusal. The answer to an old version holds the
+// current name.
+func (h *Handler) ChangeName(ctx context.Context, request api.ChangeNameRequestObject) (api.ChangeNameResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body, id := request.Body, shared.ID(request.NameId)
+	person, err := h.service.ChangeName(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId), id,
+		body.Version, nameValues(body.Type, body.Forms))
+	if code, refused := refusal(err); refused {
+		return api.ChangeName422JSONResponse{Code: code}, nil
+	}
+	switch {
+	case errors.Is(err, genealogy.ErrNotFound):
+		return api.ChangeName404JSONResponse{Code: api.NotFound}, nil
+	case errors.Is(err, genealogy.ErrChanged):
+		// The name is always there, because only a name that exists has another version.
+		name, _ := person.Name(id)
+		return api.ChangeName409JSONResponse{Code: api.NameChanged, Name: nameMessage(name)}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.ChangeName200JSONResponse(message(person)), nil
+}
+
+// ChangeSex sets, changes or clears the sex, or answers with the code of the refusal. The answer to an older sex holds
+// the current one.
+func (h *Handler) ChangeSex(ctx context.Context, request api.ChangeSexRequestObject) (api.ChangeSexResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var seen *genealogy.SeenSex
+	if given := request.Body.Seen; given != nil {
+		seen = &genealogy.SeenSex{ID: shared.ID(given.Id), Version: given.Version}
+	}
+	person, err := h.service.ChangeSex(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId), seen, (*string)(request.Body.Value))
+	if code, refused := refusal(err); refused {
+		return api.ChangeSex422JSONResponse{Code: code}, nil
+	}
+	switch {
+	case errors.Is(err, genealogy.ErrNotFound):
+		return api.ChangeSex404JSONResponse{Code: api.NotFound}, nil
+	case errors.Is(err, genealogy.ErrChanged):
+		return api.ChangeSex409JSONResponse{Code: api.SexChanged, Sex: sexMessage(person.Sex)}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.ChangeSex200JSONResponse(message(person)), nil
+}
+
 // refusal gives the code for values that a person can't have.
 func refusal(err error) (code api.ErrorCode, refused bool) {
 	switch {
@@ -86,24 +158,28 @@ func values(body api.NewPerson) genealogy.NewPersonValues {
 		return person
 	}
 	for _, given := range *body.Names {
-		name := genealogy.NewNameValues{Type: string(given.Type)}
-		for _, form := range given.Forms {
-			name.Forms = append(name.Forms, genealogy.NewForm{
-				Language: form.Language,
-				FullName: text(form.FullName),
-				Parts: genealogy.Parts{
-					GivenName:  text(form.GivenName),
-					Patronymic: text(form.Patronymic),
-					Surname:    text(form.Surname),
-					Prefix:     text(form.Prefix),
-					Suffix:     text(form.Suffix),
-				},
-				Original: form.Original,
-			})
-		}
-		person.Names = append(person.Names, name)
+		person.Names = append(person.Names, nameValues(given.Type, given.Forms))
 	}
 	return person
+}
+
+func nameValues(nameType api.NameType, forms []api.NewNameForm) genealogy.NewNameValues {
+	name := genealogy.NewNameValues{Type: string(nameType)}
+	for _, form := range forms {
+		name.Forms = append(name.Forms, genealogy.NewForm{
+			Language: form.Language,
+			FullName: text(form.FullName),
+			Parts: genealogy.Parts{
+				GivenName:  text(form.GivenName),
+				Patronymic: text(form.Patronymic),
+				Surname:    text(form.Surname),
+				Prefix:     text(form.Prefix),
+				Suffix:     text(form.Suffix),
+			},
+			Original: form.Original,
+		})
+	}
+	return name
 }
 
 func message(person genealogy.Person) api.Person {
@@ -116,15 +192,21 @@ func message(person genealogy.Person) api.Person {
 		id := api.ID(main.ID)
 		answer.MainNameId = &id
 	}
-	if sex := person.Sex; sex != nil {
-		answer.Sex = &api.Sex{
-			Id:      api.ID(sex.ID),
-			Status:  api.ClaimStatus(sex.Status),
-			Version: sex.Version,
-			Value:   api.SexValue(sex.Value),
-		}
-	}
+	answer.Sex = sexMessage(person.Sex)
 	return answer
+}
+
+// sexMessage returns nil for an unknown sex, so it is left out of the message.
+func sexMessage(sex *genealogy.Sex) *api.Sex {
+	if sex == nil {
+		return nil
+	}
+	return &api.Sex{
+		Id:      api.ID(sex.ID),
+		Status:  api.ClaimStatus(sex.Status),
+		Version: sex.Version,
+		Value:   api.SexValue(sex.Value),
+	}
 }
 
 func nameMessage(name genealogy.Name) api.Name {

@@ -96,6 +96,21 @@ func (e HealthyStatus) Valid() bool {
 	}
 }
 
+// Defines values for NameConflictCode.
+const (
+	NameChanged NameConflictCode = "name_changed"
+)
+
+// Valid indicates whether the value is a known member of the NameConflictCode enum.
+func (e NameConflictCode) Valid() bool {
+	switch e {
+	case NameChanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NameType.
 const (
 	Birth     NameType = "birth"
@@ -111,6 +126,21 @@ func (e NameType) Valid() bool {
 	case Married:
 		return true
 	case Religious:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SexConflictCode.
+const (
+	SexChanged SexConflictCode = "sex_changed"
+)
+
+// Valid indicates whether the value is a known member of the SexConflictCode enum.
+func (e SexConflictCode) Valid() bool {
+	switch e {
+	case SexChanged:
 		return true
 	default:
 		return false
@@ -209,6 +239,25 @@ type Name struct {
 	Version Version `json:"version"`
 }
 
+// NameChange It holds the whole name, and not only the changed values. A form that is not here is removed.
+type NameChange struct {
+	// Forms At least one form, in the order in which they were added. Exactly one is the original (ONT-040).
+	Forms []NewNameForm `json:"forms"`
+	Type  NameType      `json:"type"`
+
+	// Version A number that grows with each change. A command to change something carries the version that the user saw.
+	Version Version `json:"version"`
+}
+
+// NameConflict defines model for NameConflict.
+type NameConflict struct {
+	Code NameConflictCode `json:"code"`
+	Name Name             `json:"name"`
+}
+
+// NameConflictCode defines model for NameConflict.Code.
+type NameConflictCode string
+
 // NameForm A part without a text is left out.
 type NameForm struct {
 	FullName  string  `json:"fullName"`
@@ -294,6 +343,14 @@ type Person struct {
 	Sex *Sex `json:"sex,omitempty"`
 }
 
+// SeenSex A sex that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough.
+type SeenSex struct {
+	Id ID `json:"id"`
+
+	// Version A number that grows with each change. A command to change something carries the version that the user saw.
+	Version Version `json:"version"`
+}
+
 // Sex defines model for Sex.
 type Sex struct {
 	Id ID `json:"id"`
@@ -305,6 +362,26 @@ type Sex struct {
 	// Version A number that grows with each change. A command to change something carries the version that the user saw.
 	Version Version `json:"version"`
 }
+
+// SexChange defines model for SexChange.
+type SexChange struct {
+	// Seen The sex that the user saw. It is left out when the sex was unknown.
+	Seen *SeenSex `json:"seen,omitempty"`
+
+	// Value Without it, the sex becomes unknown.
+	Value *SexValue `json:"value,omitempty"`
+}
+
+// SexConflict defines model for SexConflict.
+type SexConflict struct {
+	Code SexConflictCode `json:"code"`
+
+	// Sex The newer value. It is left out when the sex is unknown now.
+	Sex *Sex `json:"sex,omitempty"`
+}
+
+// SexConflictCode defines model for SexConflict.Code.
+type SexConflictCode string
 
 // SexValue defines model for SexValue.
 type SexValue string
@@ -381,6 +458,15 @@ type ChangeTreeJSONRequestBody = TreeChange
 // AddPersonJSONRequestBody defines body for AddPerson for application/json ContentType.
 type AddPersonJSONRequestBody = NewPerson
 
+// AddNameJSONRequestBody defines body for AddName for application/json ContentType.
+type AddNameJSONRequestBody = NewName
+
+// ChangeNameJSONRequestBody defines body for ChangeName for application/json ContentType.
+type ChangeNameJSONRequestBody = NameChange
+
+// ChangeSexJSONRequestBody defines body for ChangeSex for application/json ContentType.
+type ChangeSexJSONRequestBody = SexChange
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetHealth Says if the server and its database work.
@@ -404,6 +490,15 @@ type ServerInterface interface {
 	// GetPerson Gives one person with everything known about them.
 	// (GET /api/trees/{treeId}/people/{personId})
 	GetPerson(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
+	// AddName Adds a name to a person, such as the married name (GEN-041).
+	// (POST /api/trees/{treeId}/people/{personId}/names)
+	AddName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
+	// ChangeName Replaces a whole name with all its forms.
+	// (PUT /api/trees/{treeId}/people/{personId}/names/{nameId})
+	ChangeName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, nameId ID)
+	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
+	// (PUT /api/trees/{treeId}/people/{personId}/sex)
+	ChangeSex(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -570,6 +665,120 @@ func (siw *ServerInterfaceWrapper) GetPerson(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// AddName operation middleware
+func (siw *ServerInterfaceWrapper) AddName(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddName(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeName operation middleware
+func (siw *ServerInterfaceWrapper) ChangeName(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "nameId" -------------
+	var nameId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nameId", r.PathValue("nameId"), &nameId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nameId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeName(w, r, treeId, personId, nameId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeSex operation middleware
+func (siw *ServerInterfaceWrapper) ChangeSex(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeSex(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -697,6 +906,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}", wrapper.ChangeTree)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people", wrapper.AddPerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}", wrapper.GetPerson)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names", wrapper.AddName)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names/{nameId}", wrapper.ChangeName)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/sex", wrapper.ChangeSex)
 
 	return m
 }
@@ -1103,6 +1315,242 @@ func (response GetPersondefaultJSONResponse) VisitGetPersonResponse(w http.Respo
 	return err
 }
 
+type AddNameRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+	Body     *AddNameJSONRequestBody
+}
+
+type AddNameResponseObject interface {
+	VisitAddNameResponse(w http.ResponseWriter) error
+}
+
+type AddName201JSONResponse Person
+
+func (response AddName201JSONResponse) VisitAddNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddName404JSONResponse Error
+
+func (response AddName404JSONResponse) VisitAddNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddName422JSONResponse Error
+
+func (response AddName422JSONResponse) VisitAddNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddNamedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AddNamedefaultJSONResponse) VisitAddNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeNameRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+	NameId   ID `json:"nameId"`
+	Body     *ChangeNameJSONRequestBody
+}
+
+type ChangeNameResponseObject interface {
+	VisitChangeNameResponse(w http.ResponseWriter) error
+}
+
+type ChangeName200JSONResponse Person
+
+func (response ChangeName200JSONResponse) VisitChangeNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeName404JSONResponse Error
+
+func (response ChangeName404JSONResponse) VisitChangeNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeName409JSONResponse NameConflict
+
+func (response ChangeName409JSONResponse) VisitChangeNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeName422JSONResponse Error
+
+func (response ChangeName422JSONResponse) VisitChangeNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeNamedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChangeNamedefaultJSONResponse) VisitChangeNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeSexRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+	Body     *ChangeSexJSONRequestBody
+}
+
+type ChangeSexResponseObject interface {
+	VisitChangeSexResponse(w http.ResponseWriter) error
+}
+
+type ChangeSex200JSONResponse Person
+
+func (response ChangeSex200JSONResponse) VisitChangeSexResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeSex404JSONResponse Error
+
+func (response ChangeSex404JSONResponse) VisitChangeSexResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeSex409JSONResponse SexConflict
+
+func (response ChangeSex409JSONResponse) VisitChangeSexResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeSex422JSONResponse Error
+
+func (response ChangeSex422JSONResponse) VisitChangeSexResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeSexdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChangeSexdefaultJSONResponse) VisitChangeSexResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Says if the server and its database work.
@@ -1126,6 +1574,15 @@ type StrictServerInterface interface {
 	// GetPerson Gives one person with everything known about them.
 	// (GET /api/trees/{treeId}/people/{personId})
 	GetPerson(ctx context.Context, request GetPersonRequestObject) (GetPersonResponseObject, error)
+	// AddName Adds a name to a person, such as the married name (GEN-041).
+	// (POST /api/trees/{treeId}/people/{personId}/names)
+	AddName(ctx context.Context, request AddNameRequestObject) (AddNameResponseObject, error)
+	// ChangeName Replaces a whole name with all its forms.
+	// (PUT /api/trees/{treeId}/people/{personId}/names/{nameId})
+	ChangeName(ctx context.Context, request ChangeNameRequestObject) (ChangeNameResponseObject, error)
+	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
+	// (PUT /api/trees/{treeId}/people/{personId}/sex)
+	ChangeSex(ctx context.Context, request ChangeSexRequestObject) (ChangeSexResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1361,6 +1818,109 @@ func (sh *strictHandler) GetPerson(w http.ResponseWriter, r *http.Request, treeI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPersonResponseObject); ok {
 		if err := validResponse.VisitGetPersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddName operation middleware
+func (sh *strictHandler) AddName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request AddNameRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	var body AddNameJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddName(ctx, request.(AddNameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddName")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddNameResponseObject); ok {
+		if err := validResponse.VisitAddNameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeName operation middleware
+func (sh *strictHandler) ChangeName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, nameId ID) {
+	var request ChangeNameRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+	request.NameId = nameId
+
+	var body ChangeNameJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeName(ctx, request.(ChangeNameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeName")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeNameResponseObject); ok {
+		if err := validResponse.VisitChangeNameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeSex operation middleware
+func (sh *strictHandler) ChangeSex(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request ChangeSexRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	var body ChangeSexJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeSex(ctx, request.(ChangeSexRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeSex")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeSexResponseObject); ok {
+		if err := validResponse.VisitChangeSexResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

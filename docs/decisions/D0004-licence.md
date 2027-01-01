@@ -13,6 +13,7 @@ desktop client uses Qt, and some Qt modules are GPL only for open source project
 
 All code and documents in this repository are under `AGPL-3.0-or-later`. A dependency must have a licence
 that fits it. MIT, BSD, Apache-2.0, MPL-2.0, LGPL-3.0 and GPL-3.0 fit. A licence that is GPL-2.0 only does not fit.
+A font under OFL-1.1 fits too, because a font file is a separate work.
 
 ## Alternatives
 

@@ -2,7 +2,7 @@
 id: T0021
 title: Create and open a tree on the page
 epic: E002
-status: todo
+status: done
 depends: [T0019, T0020]
 spec: [TRE-009, MAP-009, MAP-010, MAP-011]
 decisions: [D0007, D0009]
@@ -26,12 +26,12 @@ The user sees their trees, creates one, opens it, and changes its name and langu
 
 ## Acceptance criteria
 
-- [ ] A user without trees sees an offer to create the first one.
-- [ ] TRE-009: the form offers Ukrainian and English first, and the user can choose any language or no second one.
-- [ ] A created tree is still in the list after the page is loaded again.
-- [ ] MAP-009: when another window changed the tree first, the page shows the newer value and keeps what the user typed.
-- [ ] When the server can't be reached, the page says so and keeps what the user typed.
-- [ ] MAP-010, MAP-011: the new pages are in the browser tests for phone width and all three languages.
+- [x] A user without trees sees an offer to create the first one.
+- [x] TRE-009: the form offers Ukrainian and English first, and the user can choose any language or no second one.
+- [x] A created tree is still in the list after the page is loaded again.
+- [x] MAP-009: when another window changed the tree first, the page shows the newer value and keeps what the user typed.
+- [x] When the server can't be reached, the page says so and keeps what the user typed.
+- [x] MAP-010, MAP-011: the new pages are in the browser tests for phone width and all three languages.
 
 ## Verify
 

@@ -1,0 +1,136 @@
+import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { client, withTimeout } from "./api";
+import type { components } from "./api.gen";
+
+export type Tree = components["schemas"]["Tree"];
+
+/** The values of a tree that the user can choose. */
+export interface TreeValues {
+  name: string;
+  mainLanguage: string;
+  secondLanguage: string | null;
+}
+
+export type TreeProblem = "noConnection" | "refused" | "badRequest" | "notFound" | "nameEmpty" | "languagesEqual" | "changed";
+
+/** Says why the server did not do what the page asked. */
+export class TreeError extends Error {
+  constructor(
+    readonly problem: TreeProblem,
+    /** The current tree, when the problem is "changed". */
+    readonly newer?: Tree,
+  ) {
+    super(problem);
+  }
+}
+
+const problems: Partial<Record<string, TreeProblem>> = {
+  bad_request: "badRequest",
+  not_found: "notFound",
+  tree_name_empty: "nameEmpty",
+  languages_equal: "languagesEqual",
+};
+
+const listKey = ["trees"];
+const treeKey = (id: string) => ["trees", id];
+
+export function newQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      // The server can be on this computer, so the client always tries, even when the browser has no network.
+      // It does not try again by itself, because the user should see a problem at once.
+      queries: { networkMode: "always", retry: false },
+      mutations: { networkMode: "always" },
+    },
+  });
+}
+
+export function useTrees() {
+  return useQuery<Tree[], TreeError>({
+    queryKey: listKey,
+    queryFn: async ({ signal }) => (await ask(signal, (stop) => client.GET("/api/trees", { signal: stop }))).trees,
+  });
+}
+
+export function useTree(id: string) {
+  return useQuery<Tree, TreeError>({
+    queryKey: treeKey(id),
+    queryFn: ({ signal }) =>
+      ask(signal, (stop) => client.GET("/api/trees/{treeId}", { params: { path: { treeId: id } }, signal: stop })),
+  });
+}
+
+export function useCreateTree() {
+  const keep = useKeepTree();
+  return useMutation<Tree, TreeError, TreeValues>({
+    mutationFn: (values) =>
+      ask(undefined, (stop) => client.POST("/api/trees", { body: toMessage(values), signal: stop })),
+    onSuccess: keep,
+  });
+}
+
+/** Changes the tree that the user saw. If it is not the current one, the error has the newer tree (MAP-009). */
+export function useChangeTree() {
+  const keep = useKeepTree();
+  return useMutation<Tree, TreeError, { seen: Tree; values: TreeValues }>({
+    mutationFn: ({ seen, values }) =>
+      ask(undefined, (stop) =>
+        client.PUT("/api/trees/{treeId}", {
+          params: { path: { treeId: seen.id } },
+          body: { ...toMessage(values), version: seen.version },
+          signal: stop,
+        }),
+      ),
+    onSuccess: keep,
+    onError: async ({ newer }) => {
+      if (newer !== undefined) {
+        await keep(newer);
+      }
+    },
+  });
+}
+
+export function valuesOf({ name, mainLanguage, secondLanguage }: Tree): TreeValues {
+  return { name, mainLanguage, secondLanguage: secondLanguage ?? null };
+}
+
+function toMessage({ name, mainLanguage, secondLanguage }: TreeValues) {
+  return { name, mainLanguage, ...(secondLanguage !== null && { secondLanguage }) };
+}
+
+/** Gives a function that puts a tree from the server on all pages. */
+function useKeepTree() {
+  const queries = useQueryClient();
+  return async (tree: Tree) => {
+    // A question that started earlier could bring an older tree.
+    await queries.cancelQueries({ queryKey: treeKey(tree.id) });
+    queries.setQueryData(treeKey(tree.id), tree);
+    // The list could still have the old name, so the next page reads it again.
+    queries.removeQueries({ queryKey: listKey, exact: true });
+  };
+}
+
+async function ask<T>(
+  signal: AbortSignal | undefined,
+  send: (signal: AbortSignal) => Promise<{ data?: T; error?: unknown }>,
+): Promise<T> {
+  const answer = await withTimeout(signal, send).catch(() => {
+    throw new TreeError("noConnection");
+  });
+  if (answer.data !== undefined) {
+    return answer.data;
+  }
+  throw toTreeError(answer.error);
+}
+
+function toTreeError(error: unknown): TreeError {
+  // Something else than our server can answer too, and then there is no code.
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return new TreeError("noConnection");
+  }
+  if (error.code === "tree_changed" && "tree" in error) {
+    return new TreeError("changed", error.tree as Tree);
+  }
+  return new TreeError(problems[String(error.code)] ?? "refused");
+}

@@ -1,13 +1,19 @@
 import { expect, type Locator, test } from "@playwright/test";
 
 import { lowContrastTexts } from "./contrast";
-import { changeLanguage, english, expectWorkingPage, hebrew, type Language, ukrainian } from "./languages";
+import { changeLanguage, english, expectWorkingPage, hebrew, languageButton, ukrainian } from "./languages";
+import { createTree } from "./trees";
 
 // Add every new page here, with a text that only it shows, so that MAP-010 and MAP-013 are checked for it too.
+// ":tree" stands for a tree that the test creates, with a name that is one very long word.
 const pages = [
-  { path: "/", text: "home.summary" },
+  { path: "/", text: "trees.heading" },
+  { path: "/trees/new", text: "tree.mainLanguage" },
+  { path: "/trees/:tree", text: "tree.settings" },
   { path: "/no/such/page", text: "notFound.heading" },
 ] as const;
+
+const longName = "Wolfeschlegelsteinhausenbergerdorff".repeat(2);
 
 test("the page shows that the server and the database work", async ({ page }) => {
   await page.goto("/");
@@ -51,33 +57,34 @@ test("MAP-012: in Hebrew, the frame goes from right to left", async ({ page }) =
   await page.goto("/");
   const name = page.getByRole("banner").getByRole("link", { name: "Nothlir" });
   const state = page.getByRole("status");
-  const languageButton = (language: Language) =>
-    page.getByRole("banner").getByRole("button", { name: language.texts["language.label"] });
-  const askAgain = (language: Language) => page.getByRole("button", { name: language.texts["server.askAgain"] });
+  const askAgain = (language: typeof english) => page.getByRole("button", { name: language.texts["server.askAgain"] });
 
   await expectWorkingPage(page, english);
-  expect(await leftEdge(name)).toBeLessThan(await leftEdge(languageButton(english)));
+  expect(await leftEdge(name)).toBeLessThan(await leftEdge(languageButton(page, english)));
   expect(await leftEdge(state)).toBeLessThan(await leftEdge(askAgain(english)));
 
   await changeLanguage(page, english, hebrew);
   await expectWorkingPage(page, hebrew);
-  expect(await leftEdge(name)).toBeGreaterThan(await leftEdge(languageButton(hebrew)));
+  expect(await leftEdge(name)).toBeGreaterThan(await leftEdge(languageButton(page, hebrew)));
   expect(await leftEdge(state)).toBeGreaterThan(await leftEdge(askAgain(hebrew)));
 });
 
 for (const { path, text } of pages) {
   test(`MAP-013: ${path} follows the light or dark setting of the device, and its text is easy to read`, async ({
     page,
+    request,
   }) => {
+    // The first page shows this tree too, in its list.
+    const { id } = await createTree(request, longName);
     const backgrounds: string[] = [];
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      await page.goto(path);
+      await page.goto(path.replace(":tree", id));
       await expectWorkingPage(page, english, text);
       backgrounds.push(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
       expect(await page.evaluate(lowContrastTexts), `texts of the ${colorScheme} page`).toEqual([]);
 
-      await page.getByRole("button", { name: english.texts["language.label"] }).click();
+      await languageButton(page, english).click();
       await expect(page.getByRole("option", { name: hebrew.name })).toBeVisible();
       expect(await page.evaluate(lowContrastTexts), `texts of the ${colorScheme} page with an open list`).toEqual([]);
     }
@@ -89,8 +96,9 @@ test.describe("on a phone", () => {
   test.use({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
 
   for (const { path, text } of pages) {
-    test(`MAP-010: ${path} can't be moved sideways in any language`, async ({ page }) => {
-      await page.goto(path);
+    test(`MAP-010: ${path} can't be moved sideways in any language`, async ({ page, request }) => {
+      const { id } = await createTree(request, longName);
+      await page.goto(path.replace(":tree", id));
 
       let current = english;
       for (const next of [english, ukrainian, hebrew]) {

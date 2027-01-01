@@ -1,6 +1,7 @@
 import { FormattedMessage } from "react-intl";
 
 import { applicationName } from "./applicationName";
+import { TreeList } from "./TreeList";
 
 export function FirstPage() {
   return (
@@ -9,6 +10,7 @@ export function FirstPage() {
       <p>
         <FormattedMessage id="home.summary" />
       </p>
+      <TreeList />
     </>
   );
 }

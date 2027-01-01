@@ -36,6 +36,8 @@ const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
   localStorage.clear();
+  // The state is in the frame of every page. This page asks the server for nothing else.
+  window.history.replaceState(null, "", "/no/such/page");
   fetchMock.mockReset();
   // The client sends one Request. The tests need only its address and its signal.
   vi.stubGlobal("fetch", (request: Request) =>

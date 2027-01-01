@@ -9,7 +9,7 @@ const colours = new Map(
 );
 
 // Every text colour, with each background that it can be on. The browser tests measure the real pages, but no page has a
-// dialog, a text field or a disabled button yet.
+// dialog or a disabled button yet.
 const pairs = ["text", "muted", "accent", "danger"]
   .flatMap((text) => ["page", "surface", "hover"].map((background) => [text, background] as const))
   .concat([["on-accent", "accent"]]);

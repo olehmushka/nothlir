@@ -1,0 +1,74 @@
+.tree-list {
+  margin-block: 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+/* Each link is high enough for a finger. */
+.tree-list a {
+  display: block;
+  padding-block: var(--space-3);
+}
+
+.tree-form {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-4);
+  max-inline-size: 28rem;
+}
+
+.tree-form > * {
+  max-inline-size: 100%;
+  margin: 0;
+}
+
+.tree-form > .react-aria-TextField {
+  inline-size: 100%;
+}
+
+.problem {
+  color: var(--color-danger);
+}
+
+.newer-values {
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius);
+}
+
+.newer-values dt {
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+.newer-values dd {
+  margin-block: 0 var(--space-2);
+  margin-inline: 0;
+}
+
+/* The label is above the button, as in a text field. */
+.react-aria-Select.name-language {
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-1);
+}
+
+.name-language[data-invalid] .react-aria-Button {
+  border-color: var(--color-danger);
+}
+
+/* The search field stays in place, and only the languages move. */
+.react-aria-Popover.name-language-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.name-language-list .react-aria-SearchField {
+  padding: var(--space-2);
+}
+
+.name-language-list .react-aria-ListBox {
+  overflow: auto;
+}

@@ -11,14 +11,20 @@ export const hebrew = { name: "עברית", texts: he };
 
 export type Language = typeof english;
 
+/** The button in the header. A form of a tree also has buttons for languages, so the header matters. */
+export function languageButton(page: Page, language: Language) {
+  return page.getByRole("banner").getByRole("button", { name: language.texts["language.label"] });
+}
+
 export async function changeLanguage(page: Page, from: Language, to: Language) {
-  await page.getByRole("button", { name: from.texts["language.label"] }).click();
+  await languageButton(page, from).click();
   await page.getByRole("option", { name: to.name }).click();
 }
 
 /** Checks the page, which shows the given text, after the server has answered, so no text on it changes later. */
-export async function expectWorkingPage(page: Page, { name, texts }: Language, text: keyof typeof en = "home.summary") {
-  await expect(page.getByRole("button", { name: texts["language.label"] })).toContainText(name);
-  await expect(page.getByText(texts[text])).toBeVisible();
+export async function expectWorkingPage(page: Page, language: Language, text: keyof typeof en = "home.summary") {
+  const { name, texts } = language;
+  await expect(languageButton(page, language)).toContainText(name);
+  await expect(page.getByText(texts[text], { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("status")).toHaveText(texts["server.works"]);
 }

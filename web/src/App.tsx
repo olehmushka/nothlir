@@ -1,21 +1,32 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 
 import { FirstPage } from "./FirstPage";
 import { Frame } from "./Frame";
 import { LanguageProvider } from "./LanguageProvider";
+import { NewTreePage } from "./NewTreePage";
 import { NotFoundPage } from "./NotFoundPage";
+import { TreePage } from "./TreePage";
+import { newQueryClient } from "./trees";
 
 export function App() {
+  const [queryClient] = useState(newQueryClient);
+
   return (
-    <LanguageProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<Frame />}>
-            <Route index element={<FirstPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </LanguageProvider>
+    <QueryClientProvider client={queryClient}>
+      <LanguageProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Frame />}>
+              <Route index element={<FirstPage />} />
+              <Route path="trees/new" element={<NewTreePage />} />
+              <Route path="trees/:treeId" element={<TreePage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </LanguageProvider>
+    </QueryClientProvider>
   );
 }

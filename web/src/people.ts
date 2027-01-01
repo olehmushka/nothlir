@@ -2,6 +2,7 @@ import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryCli
 
 import { client } from "./api";
 import type { components } from "./api.gen";
+import { formsToSend, type NameValues } from "./nameValues";
 import { ask, firstPersonKey, peopleListKey, relativesKey, type Tree, type TreeError, treeViewKey } from "./trees";
 
 export type Person = components["schemas"]["Person"];
@@ -14,6 +15,8 @@ export type SexValue = components["schemas"]["SexValue"];
 export type Sex = components["schemas"]["Sex"];
 type NewName = components["schemas"]["NewName"];
 type NewPerson = components["schemas"]["NewPerson"];
+export type NewRelative = components["schemas"]["NewRelative"];
+export type ParentageKind = components["schemas"]["ParentageKind"];
 
 export const typeMessageIds = {
   birth: "name.birth",
@@ -26,6 +29,16 @@ export const sexMessageIds = {
   male: "sex.male",
   other: "sex.other",
 } as const;
+
+export const kindMessageIds = {
+  birth: "relatives.birth",
+  genetic: "relatives.genetic",
+  adoptive: "relatives.adoptive",
+  foster: "relatives.foster",
+  step: "relatives.step",
+  guardian: "relatives.guardian",
+  other: "relatives.other",
+} as const satisfies Record<ParentageKind, string>;
 
 const personKey = (treeId: string, personId: string) => ["people", treeId, personId];
 
@@ -96,6 +109,12 @@ function useForgetViews(treeId: string) {
   };
 }
 
+/** Gives the values of a new person for the server. The name is the one at birth (GEN-041), and both can be left out. */
+export function newPerson(name: NameValues, sex: SexValue | null): NewPerson {
+  const forms = formsToSend(name);
+  return { names: forms.length === 0 ? [] : [{ type: "birth", forms }], ...(sex !== null && { sex }) };
+}
+
 export function useAddPerson(treeId: string) {
   const queries = useQueryClient();
   const forgetViews = useForgetViews(treeId);
@@ -115,6 +134,27 @@ export function useAddPerson(treeId: string) {
 interface PersonPath {
   treeId: string;
   personId: string;
+}
+
+/** Adds a relative of a person, with all links in one step (GEN-010). */
+export function useAddRelative(path: PersonPath) {
+  const queries = useQueryClient();
+  const forgetViews = useForgetViews(path.treeId);
+  return useMutation<Person, TreeError, NewRelative>({
+    mutationFn: (relative) =>
+      ask(undefined, (stop) =>
+        client.POST("/api/trees/{treeId}/people/{personId}/relatives", {
+          params: { path },
+          body: relative,
+          signal: stop,
+        }),
+      ),
+    onSuccess: (person) => {
+      queries.setQueryData(personKey(path.treeId, person.id), person);
+    },
+    // Also after a problem, because the server can save a change and its answer can still get lost.
+    onSettled: forgetViews,
+  });
 }
 
 /** Adds a name, or changes the one that the user saw. If that is not the current one, the error has the newer name (MAP-009). */

@@ -12,6 +12,16 @@ const messageIds = {
   nameEmpty: "tree.nameEmpty",
   languagesEqual: "tree.languagesEqual",
   nameWithoutForm: "name.empty",
+  noSharedParent: "relative.noSharedParent",
+  notAParent: "relative.notAParent",
+  ownAncestor: "relative.ownAncestor",
+  ownParent: "relative.ownParent",
+  ownPartner: "relative.ownPartner",
+  parentageExists: "relative.parentageExists",
+  secondBirthFather: "relative.secondBirthFather",
+  secondBirthMother: "relative.secondBirthMother",
+  thirdBirthParent: "relative.thirdBirthParent",
+  thirdGeneticParent: "relative.thirdGeneticParent",
 } as const satisfies Record<Problem, string>;
 
 /** The texts for a form about a person. */

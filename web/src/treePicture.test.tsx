@@ -39,7 +39,7 @@ function draw(view: TreeView, language = "en", chosenId?: string) {
   localStorage.setItem("nothlir.language", language);
   return render(
     <LanguageProvider>
-      <TreePicture view={view} chosenId={chosenId} onChoose={() => undefined} />
+      <TreePicture view={view} chosenId={chosenId} onChoose={() => undefined} onAdd={() => undefined} />
     </LanguageProvider>,
   );
 }
@@ -241,6 +241,27 @@ describe("MAP-007, D0011: in a tree of 2,000 people", () => {
     expect(places).toEqual(places.toSorted((a, b) => a - b));
     expect(cards().length).toBeLessThan(150);
   }, 20_000);
+});
+
+test("KIN-028: a press on the chosen card brings it and its three buttons into the window again", async () => {
+  const { container } = draw(family, "en", "Ann");
+  const window = container.querySelector(".tree-window");
+  const chosen = cards().find((card) => card.getAttribute("aria-current") === "true");
+  if (!window || !chosen) throw new Error("There is no chosen card");
+  // In its largest size, the tree can move so far that the card is outside.
+  for (let press = 0; press < 3; press++) pressButton("Larger");
+  fireEvent.mouseDown(window, { clientX: 640, clientY: 300 });
+  fireEvent.mouseMove(document, { clientX: 640, clientY: 1000 });
+  fireEvent.mouseUp(document);
+  // Just after a movement, d3 stops the click that belongs to it.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(boxOf(container, chosen).bottom).toBeGreaterThan(720);
+  fireEvent.click(chosen);
+
+  expectVisible(container, chosen);
+  for (const name of ["Add a parent", "Add a partner", "Add a child"]) {
+    expectVisible(container, screen.getByRole("button", { name }));
+  }
 });
 
 describe("the buttons for the size", () => {

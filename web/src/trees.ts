@@ -20,6 +20,16 @@ export type TreeProblem =
   | "nameEmpty"
   | "languagesEqual"
   | "nameWithoutForm"
+  | "noSharedParent"
+  | "notAParent"
+  | "ownAncestor"
+  | "ownParent"
+  | "ownPartner"
+  | "parentageExists"
+  | "secondBirthFather"
+  | "secondBirthMother"
+  | "thirdBirthParent"
+  | "thirdGeneticParent"
   | "changed";
 
 /** Says why the server did not do what the page asked. */
@@ -39,6 +49,16 @@ const problems: Partial<Record<string, TreeProblem>> = {
   tree_name_empty: "nameEmpty",
   languages_equal: "languagesEqual",
   name_without_form: "nameWithoutForm",
+  no_shared_parent: "noSharedParent",
+  not_a_parent: "notAParent",
+  own_ancestor: "ownAncestor",
+  own_parent: "ownParent",
+  own_partner: "ownPartner",
+  parentage_exists: "parentageExists",
+  second_birth_father: "secondBirthFather",
+  second_birth_mother: "secondBirthMother",
+  third_birth_parent: "thirdBirthParent",
+  third_genetic_parent: "thirdGeneticParent",
 };
 
 // Where the answer to an old version has the newer value.

@@ -4,9 +4,9 @@ import { FormattedMessage, useIntl } from "react-intl";
 import { useLocation, useNavigate, useParams } from "react-router";
 
 import { NameFields } from "./NameFields";
-import { emptyForm, formsToSend, type NameValues } from "./nameValues";
+import { emptyName, type NameValues } from "./nameValues";
 import { NotFoundPage } from "./NotFoundPage";
-import { type SexValue, useAddPerson } from "./people";
+import { newPerson, type SexValue, useAddPerson } from "./people";
 import { ReadingProblem } from "./ReadingProblem";
 import { SexField } from "./SexField";
 import { centreName, isForFirstPerson } from "./treeAddress";
@@ -49,10 +49,7 @@ function NewPersonForm({ tree }: { tree: Tree }) {
   const location = useLocation();
   const add = useAddPerson(tree.id);
   // A newer tree from the server does not change the form while the user types.
-  const [name, setName] = useState<NameValues>(() => ({
-    forms: [tree.mainLanguage, tree.secondLanguage].filter((code) => code !== undefined).map(emptyForm),
-    chosenOriginal: null,
-  }));
+  const [name, setName] = useState<NameValues>(() => emptyName(tree));
   const [sex, setSex] = useState<SexValue | null>(null);
   // A second press must not add the person twice. The state of the request reaches the page a moment after the press, and
   // the form is still there for a moment after the answer, so the form remembers by itself that it has sent the person.
@@ -65,9 +62,8 @@ function NewPersonForm({ tree }: { tree: Tree }) {
       return;
     }
     isSent.current = true;
-    const forms = formsToSend(name);
     add.mutate(
-      { names: forms.length === 0 ? [] : [{ type: "birth", forms }], ...(sex !== null && { sex }) },
+      newPerson(name, sex),
       {
         // "replace" means that the button "back" of the browser does not go to this form again.
         onSuccess: ({ id }) =>
@@ -84,7 +80,7 @@ function NewPersonForm({ tree }: { tree: Tree }) {
 
   return (
     <form className="tree-form" onSubmit={submit}>
-      {/* The relation to another person comes here in E003. */}
+      {/* This person has no relation yet (GEN-018). RelativeForm adds a relative from the tree. */}
       <h2>
         <FormattedMessage id="name.birth" />
       </h2>

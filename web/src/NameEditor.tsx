@@ -6,7 +6,7 @@ import { Choice } from "./Choice";
 import { FormButtons } from "./FormButtons";
 import { NameFields } from "./NameFields";
 import { NameForms } from "./NameForms";
-import { emptyForm, formsToSend, type NameValues, valuesOfName } from "./nameValues";
+import { emptyName, formsToSend, type NameValues, valuesOfName } from "./nameValues";
 import { NewerValue } from "./NewerValue";
 import { type Name, type Person, typeMessageIds, useSaveName } from "./people";
 import { personFormTexts, TreeProblemText } from "./TreeProblemText";
@@ -125,12 +125,9 @@ export function NameEditor({ tree, person, name, onTyped, onClose }: Props) {
 }
 
 /** A person has the surname at birth first, and then other names (GEN-041). The user can choose another type. */
-function newName({ mainLanguage, secondLanguage }: Tree, { names }: Person): { type: NameType; name: NameValues } {
+function newName(tree: Tree, { names }: Person): { type: NameType; name: NameValues } {
   return {
     type: names.some(({ type }) => type === "birth") ? "married" : "birth",
-    name: {
-      forms: [mainLanguage, secondLanguage].filter((code) => code !== undefined).map(emptyForm),
-      chosenOriginal: null,
-    },
+    name: emptyName(tree),
   };
 }

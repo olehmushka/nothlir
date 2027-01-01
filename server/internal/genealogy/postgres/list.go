@@ -63,6 +63,10 @@ func (s *Store) PrepareList(ctx context.Context, tree shared.ID, language geneal
 			return fmt.Errorf("cannot delete the old list: %w", err)
 		}
 	}
+	// The names wait here until all are known. It is dropped below, so the transaction can make another list.
+	if _, err := connection.Exec(ctx, "CREATE TEMPORARY TABLE new_list_names (person uuid, name text) ON COMMIT DROP"); err != nil {
+		return fmt.Errorf("cannot create the table for the names: %w", err)
+	}
 	var last shared.ID
 	for {
 		people, err := s.peopleAfter(ctx, tree, last)
@@ -72,10 +76,29 @@ func (s *Store) PrepareList(ctx context.Context, tree shared.ID, language geneal
 		if len(people) == 0 {
 			break
 		}
-		if err := s.saveEntries(ctx, tree, language, people); err != nil {
+		owners, names, err := s.savePlaces(ctx, tree, language, people)
+		if err != nil {
 			return err
 		}
+		if _, err := connection.Exec(ctx, "INSERT INTO new_list_names SELECT * FROM unnest($1::uuid[], $2::text[])", owners, names); err != nil {
+			return fmt.Errorf("cannot collect the names of the list: %w", err)
+		}
 		last = people[len(people)-1].ID
+	}
+	// Names with the same start are then next to each other in the table too. In the order of the people, they would be
+	// spread over all of it, and the filter would read almost the whole table until PostgreSQL cleans it (MAP-007).
+	_, err = connection.Exec(ctx,
+		`INSERT INTO nothlir.people_list_names (tree, name, person, surname, given_name)
+		SELECT tree, name, person, surname, given_name
+		FROM new_list_names JOIN nothlir.people_list_entries USING (person)
+		WHERE tree = $1
+		ORDER BY name COLLATE "C", person
+		ON CONFLICT DO NOTHING`, tree)
+	if err != nil {
+		return fmt.Errorf("cannot save the names of the list: %w", err)
+	}
+	if _, err := connection.Exec(ctx, "DROP TABLE new_list_names"); err != nil {
+		return fmt.Errorf("cannot delete the table for the names: %w", err)
 	}
 	if _, err := connection.Exec(ctx, "UPDATE nothlir.people_lists SET language = $2 WHERE tree = $1", tree, language); err != nil {
 		return fmt.Errorf("cannot save the language of the list: %w", err)
@@ -90,7 +113,7 @@ func (s *Store) SaveInList(ctx context.Context, person genealogy.Person) error {
 	if err != nil || language == nil {
 		return err
 	}
-	return s.saveEntries(ctx, person.Tree, *language, []genealogy.Person{person})
+	return s.saveEntry(ctx, *language, person)
 }
 
 // lockList locks the list of the tree until the transaction ends, and returns the language that it was made for. Changes
@@ -138,14 +161,10 @@ func (s *Store) addNames(ctx context.Context, tree shared.ID, people []genealogy
 	return err
 }
 
-// saveEntries saves the place of each person, and the names that the filter looks at.
-func (s *Store) saveEntries(ctx context.Context, tree shared.ID, language genealogy.Language, people []genealogy.Person) error {
+// savePlaces saves the place of each person. It returns the names that the filter looks at, but does not save them. The
+// person at a position in owners has the name at the same position in names.
+func (s *Store) savePlaces(ctx context.Context, tree shared.ID, language genealogy.Language, people []genealogy.Person) (owners []shared.ID, names []string, err error) {
 	ids, surnames, givenNames := make([]shared.ID, len(people)), make([]string, len(people)), make([]string, len(people))
-	// The person at a position in owners has the name at the same position in names.
-	var (
-		owners []shared.ID
-		names  []string
-	)
 	for i, person := range people {
 		place := person.PlaceIn(language)
 		ids[i], surnames[i], givenNames[i] = place.Person, indexed(place.Surname), indexed(place.GivenName)
@@ -153,16 +172,26 @@ func (s *Store) saveEntries(ctx context.Context, tree shared.ID, language geneal
 			owners, names = append(owners, person.ID), append(names, indexed(name))
 		}
 	}
-	connection := s.database.Connection(ctx)
-	_, err := connection.Exec(ctx,
+	_, err = s.database.Connection(ctx).Exec(ctx,
 		`INSERT INTO nothlir.people_list_entries (tree, person, surname, given_name)
 		SELECT $1, person, surname, given_name FROM unnest($2::uuid[], $3::text[], $4::text[]) AS places (person, surname, given_name)
 		ON CONFLICT (tree, person) DO UPDATE SET surname = excluded.surname, given_name = excluded.given_name`,
 		tree, ids, surnames, givenNames)
 	if err != nil {
-		return fmt.Errorf("cannot save the places in the list: %w", err)
+		return nil, nil, fmt.Errorf("cannot save the places in the list: %w", err)
 	}
-	if _, err := connection.Exec(ctx, "DELETE FROM nothlir.people_list_names WHERE tree = $1 AND person = ANY($2)", tree, ids); err != nil {
+	return owners, names, nil
+}
+
+// saveEntry saves the place of one person, and the names that the filter looks at.
+func (s *Store) saveEntry(ctx context.Context, language genealogy.Language, person genealogy.Person) error {
+	tree := person.Tree
+	owners, names, err := s.savePlaces(ctx, tree, language, []genealogy.Person{person})
+	if err != nil {
+		return err
+	}
+	connection := s.database.Connection(ctx)
+	if _, err := connection.Exec(ctx, "DELETE FROM nothlir.people_list_names WHERE tree = $1 AND person = $2", tree, person.ID); err != nil {
 		return fmt.Errorf("cannot delete the old names of the list: %w", err)
 	}
 	// Two long names of a person can have the same indexed part.

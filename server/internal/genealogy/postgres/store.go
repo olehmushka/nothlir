@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -26,7 +27,8 @@ func NewStore(database *platform.Database) *Store {
 // Add saves a new person with all their claims. It must run in a transaction, because it writes many rows.
 func (s *Store) Add(ctx context.Context, person genealogy.Person) error {
 	connection := s.database.Connection(ctx)
-	if _, err := connection.Exec(ctx, "INSERT INTO nothlir.people (tree, id) VALUES ($1, $2)", person.Tree, person.ID); err != nil {
+	_, err := connection.Exec(ctx, "INSERT INTO nothlir.people (tree, id, version) VALUES ($1, $2, $3)", person.Tree, person.ID, person.Version)
+	if err != nil {
 		return fmt.Errorf("cannot save the person: %w", err)
 	}
 	for _, name := range person.Names {
@@ -62,10 +64,40 @@ func (s *Store) SaveName(ctx context.Context, tree shared.ID, name genealogy.Nam
 	if err != nil {
 		return fmt.Errorf("cannot save the name: %w", err)
 	}
-	if _, err := connection.Exec(ctx, "DELETE FROM nothlir.name_forms WHERE tree = $1 AND name = $2", tree, name.ID); err != nil {
-		return fmt.Errorf("cannot remove the old forms of the name: %w", err)
+	if err := deleteForms(ctx, connection, tree, name.ID); err != nil {
+		return err
 	}
 	return addForms(ctx, connection, tree, name)
+}
+
+// DeleteName removes a name with all its forms. It must run in a transaction, because it deletes many rows. The database
+// refuses to delete the chosen name of a person.
+func (s *Store) DeleteName(ctx context.Context, tree, name shared.ID) error {
+	connection := s.database.Connection(ctx)
+	if err := deleteForms(ctx, connection, tree, name); err != nil {
+		return err
+	}
+	if _, err := connection.Exec(ctx, "DELETE FROM nothlir.names WHERE tree = $1 AND id = $2", tree, name); err != nil {
+		return fmt.Errorf("cannot delete the name: %w", err)
+	}
+	return nil
+}
+
+// SaveMainName saves the chosen name and the version of the person.
+func (s *Store) SaveMainName(ctx context.Context, person genealogy.Person) error {
+	_, err := s.database.Connection(ctx).Exec(ctx, "UPDATE nothlir.people SET version = $3, main_name = $4 WHERE tree = $1 AND id = $2",
+		person.Tree, person.ID, person.Version, person.ChosenName)
+	if err != nil {
+		return fmt.Errorf("cannot save the main name: %w", err)
+	}
+	return nil
+}
+
+func deleteForms(ctx context.Context, connection platform.Connection, tree, name shared.ID) error {
+	if _, err := connection.Exec(ctx, "DELETE FROM nothlir.name_forms WHERE tree = $1 AND name = $2", tree, name); err != nil {
+		return fmt.Errorf("cannot delete the forms of the name: %w", err)
+	}
+	return nil
 }
 
 func addForms(ctx context.Context, connection platform.Connection, tree shared.ID, name genealogy.Name) error {
@@ -123,9 +155,10 @@ func (s *Store) Person(ctx context.Context, tree, id shared.ID) (genealogy.Perso
 		value   *genealogy.SexValue
 	)
 	err := s.database.Connection(ctx).QueryRow(ctx,
-		`SELECT sexes.id, sexes.status, sexes.version, sexes.value
+		`SELECT people.version, people.main_name, sexes.id, sexes.status, sexes.version, sexes.value
 		FROM nothlir.people LEFT JOIN nothlir.sexes ON sexes.tree = people.tree AND sexes.person = people.id
-		WHERE people.tree = $1 AND people.id = $2`, tree, id).Scan(&sexID, &status, &version, &value)
+		WHERE people.tree = $1 AND people.id = $2`, tree, id).Scan(
+		&person.Version, &person.ChosenName, &sexID, &status, &version, &value)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return genealogy.Person{}, genealogy.ErrNotFound
 	}
@@ -190,6 +223,18 @@ type (
 		Suffix     string `json:"suffix,omitempty"`
 		Original   bool   `json:"original"`
 	}
+	deletedNameBefore struct {
+		nameBefore
+		// Index is the place among the names of the person, from 0. The main name can depend on it (GEN-015).
+		Index int `json:"index"`
+		// Chosen says if the user chose this name as the main one.
+		Chosen bool `json:"chosen"`
+	}
+	// choiceBefore has no main name when there was no choice.
+	choiceBefore struct {
+		Version  int64  `json:"version"`
+		MainName string `json:"mainName,omitempty"`
+	}
 	sexBefore struct {
 		Person  string `json:"person"`
 		Status  string `json:"status"`
@@ -216,13 +261,34 @@ func nameRecord(person shared.ID, name genealogy.Name) nameBefore {
 	return before
 }
 
+func deletedNameRecord(person genealogy.Person, name genealogy.Name) deletedNameBefore {
+	return deletedNameBefore{
+		nameBefore: nameRecord(person.ID, name),
+		Index:      slices.IndexFunc(person.Names, func(other genealogy.Name) bool { return other.ID == name.ID }),
+		Chosen:     person.ChosenName != nil && *person.ChosenName == name.ID,
+	}
+}
+
+func choiceRecord(person genealogy.Person) choiceBefore {
+	before := choiceBefore{Version: person.Version}
+	if person.ChosenName != nil {
+		before.MainName = person.ChosenName.String()
+	}
+	return before
+}
+
 // Record saves the change in the table that all contexts share.
 func (s *Store) Record(ctx context.Context, change genealogy.Change) error {
 	row := platform.Change{Tree: change.Tree, User: change.User, Command: change.Command, Subject: change.Subject}
-	if name := change.NameBefore; name != nil {
+	name, sex, person := change.NameBefore, change.SexBefore, change.PersonBefore
+	switch {
+	case name != nil && person != nil:
+		row.Before = deletedNameRecord(*person, *name)
+	case name != nil:
 		row.Before = nameRecord(change.Person, *name)
-	}
-	if sex := change.SexBefore; sex != nil {
+	case person != nil:
+		row.Before = choiceRecord(*person)
+	case sex != nil:
 		row.Before = sexBefore{Person: change.Person.String(), Status: string(sex.Status), Version: sex.Version, Value: string(sex.Value)}
 	}
 	return s.database.Record(ctx, row)

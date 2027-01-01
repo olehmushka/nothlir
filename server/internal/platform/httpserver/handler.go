@@ -32,6 +32,8 @@ type People interface {
 	GetPerson(ctx context.Context, request api.GetPersonRequestObject) (api.GetPersonResponseObject, error)
 	AddName(ctx context.Context, request api.AddNameRequestObject) (api.AddNameResponseObject, error)
 	ChangeName(ctx context.Context, request api.ChangeNameRequestObject) (api.ChangeNameResponseObject, error)
+	DeleteName(ctx context.Context, request api.DeleteNameRequestObject) (api.DeleteNameResponseObject, error)
+	ChooseMainName(ctx context.Context, request api.ChooseMainNameRequestObject) (api.ChooseMainNameResponseObject, error)
 	ChangeSex(ctx context.Context, request api.ChangeSexRequestObject) (api.ChangeSexResponseObject, error)
 }
 

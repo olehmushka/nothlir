@@ -73,6 +73,10 @@ func (s *Sex) change(value *string) (*Sex, error) {
 type Person struct {
 	ID   shared.ID
 	Tree shared.ID
+	// Version grows with each change of the chosen name (MAP-009). Each claim has its own version.
+	Version int64
+	// ChosenName is the ID of the name that the user chose as the main one. It is nil without a choice (GEN-015).
+	ChosenName *shared.ID
 	// Names are in the order in which they were added. There can be none (GEN-040).
 	Names []Name
 	// Sex is nil when it was left out. It is then unknown (GEN-019).
@@ -93,7 +97,7 @@ type NewNameValues struct {
 
 // NewPerson makes a person whose claims are all open, or says why it can't.
 func NewPerson(tree shared.ID, values NewPersonValues) (Person, error) {
-	person := Person{ID: shared.NewID(), Tree: tree}
+	person := Person{ID: shared.NewID(), Tree: tree, Version: 1}
 	for _, given := range values.Names {
 		name, err := NewName(given.Type, given.Forms)
 		if err != nil {
@@ -121,9 +125,42 @@ func (p Person) Name(id shared.ID) (Name, bool) {
 	return Name{}, false
 }
 
-// MainName returns the birth name, or the first name that was added if there is no birth name (GEN-015).
-// It returns false when the person has no name.
+// chooses says if the user chose the name with this ID as the main one.
+func (p Person) chooses(id shared.ID) bool {
+	return p.ChosenName != nil && *p.ChosenName == id
+}
+
+// choose returns the person with another choice of the main name, or without a choice, and with the next version.
+func (p Person) choose(id *shared.ID) Person {
+	p.ChosenName = id
+	p.Version++
+	return p
+}
+
+// without returns the person without the name. If it was the chosen one, there is no choice any more (GEN-015).
+func (p Person) without(id shared.ID) Person {
+	// This is a new list, because the old one still belongs to the person before the change.
+	var names []Name
+	for _, name := range p.Names {
+		if name.ID != id {
+			names = append(names, name)
+		}
+	}
+	p.Names = names
+	if p.chooses(id) {
+		return p.choose(nil)
+	}
+	return p
+}
+
+// MainName returns the name that the user chose. Without a choice, it is the birth name, or the first name that was added
+// if there is no birth name (GEN-015). It returns false when the person has no name.
 func (p Person) MainName() (Name, bool) {
+	if p.ChosenName != nil {
+		if name, ok := p.Name(*p.ChosenName); ok {
+			return name, true
+		}
+	}
 	for _, name := range p.Names {
 		if name.Type == Birth {
 			return name, true

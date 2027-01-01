@@ -114,6 +114,16 @@ func (p *ports) SaveName(context.Context, shared.ID, genealogy.Name) error {
 	return nil
 }
 
+func (p *ports) DeleteName(context.Context, shared.ID, shared.ID) error {
+	p.used = append(p.used, "delete name")
+	return nil
+}
+
+func (p *ports) SaveMainName(context.Context, genealogy.Person) error {
+	p.used = append(p.used, "save main name")
+	return nil
+}
+
 func (p *ports) SaveSex(context.Context, genealogy.Person) error {
 	p.used = append(p.used, "save sex")
 	return nil
@@ -158,6 +168,12 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 			}
 			if _, err := service.ChangeSex(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), nil, &wrong); !errors.Is(err, tt.wantAdd) {
 				t.Errorf("change the sex = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.ChooseMainName(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), 1, shared.NewID()); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("choose the main name = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.DeleteName(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), shared.NewID(), 1); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("delete a name = %v, want %v", err, tt.wantAdd)
 			}
 			if _, err := service.Get(t.Context(), shared.NewID(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.wantGet) {
 				t.Errorf("get = %v, want %v", err, tt.wantGet)

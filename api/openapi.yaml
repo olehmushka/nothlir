@@ -296,6 +296,94 @@ paths:
                 $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteName
+      summary: Deletes a name with all its forms. The last name can be deleted too (GEN-040).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: nameId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: version
+          in: query
+          description: The version of the name that the user saw.
+          required: true
+          schema:
+            $ref: "#/components/schemas/Version"
+      responses:
+        "200":
+          description: The changed person. Without the chosen name, there is no choice of the main name any more (GEN-015).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          description: The name, the person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The version is not the current one, so nothing was deleted (MAP-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NameConflict"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/main-name:
+    put:
+      operationId: chooseMainName
+      summary: Makes a name of the person the main one (GEN-015).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MainNameChoice"
+      responses:
+        "200":
+          description: The changed person, with their new version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          description: The name, the person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The version is not the current one, so nothing was saved (MAP-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MainNameConflict"
+        default:
+          $ref: "#/components/responses/Error"
   /api/trees/{treeId}/people/{personId}/sex:
     put:
       operationId: changeSex
@@ -490,10 +578,13 @@ components:
           type: string
     Person:
       type: object
-      required: [id, names]
+      required: [id, version, names]
       properties:
         id:
           $ref: "#/components/schemas/ID"
+        version:
+          description: It grows with each change of the chosen main name. Each name and the sex have their own versions.
+          $ref: "#/components/schemas/Version"
         names:
           type: array
           description: In the order in which they were added.
@@ -582,6 +673,25 @@ components:
           enum: [name_changed]
         name:
           $ref: "#/components/schemas/Name"
+    MainNameChoice:
+      type: object
+      required: [version, nameId]
+      properties:
+        version:
+          description: The version of the person.
+          $ref: "#/components/schemas/Version"
+        nameId:
+          $ref: "#/components/schemas/ID"
+    MainNameConflict:
+      type: object
+      required: [code, person]
+      properties:
+        code:
+          type: string
+          enum: [main_name_changed]
+        person:
+          description: The whole person, because the newer main name can be one that the user has not seen.
+          $ref: "#/components/schemas/Person"
     SexChange:
       type: object
       properties:

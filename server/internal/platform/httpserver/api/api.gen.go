@@ -8,6 +8,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -90,6 +91,21 @@ const (
 func (e HealthyStatus) Valid() bool {
 	switch e {
 	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MainNameConflictCode.
+const (
+	MainNameChanged MainNameConflictCode = "main_name_changed"
+)
+
+// Valid indicates whether the value is a known member of the MainNameConflictCode enum.
+func (e MainNameConflictCode) Valid() bool {
+	switch e {
+	case MainNameChanged:
 		return true
 	default:
 		return false
@@ -225,6 +241,25 @@ type ID = openapi_types.UUID
 // Examples: uk
 type Language = string
 
+// MainNameChoice defines model for MainNameChoice.
+type MainNameChoice struct {
+	NameId ID `json:"nameId"`
+
+	// Version The version of the person.
+	Version Version `json:"version"`
+}
+
+// MainNameConflict defines model for MainNameConflict.
+type MainNameConflict struct {
+	Code MainNameConflictCode `json:"code"`
+
+	// Person The whole person, because the newer main name can be one that the user has not seen.
+	Person Person `json:"person"`
+}
+
+// MainNameConflictCode defines model for MainNameConflict.Code.
+type MainNameConflictCode string
+
 // Name defines model for Name.
 type Name struct {
 	// Forms In the order in which they were added.
@@ -341,6 +376,9 @@ type Person struct {
 
 	// Sex It is left out when the sex is unknown (GEN-019).
 	Sex *Sex `json:"sex,omitempty"`
+
+	// Version It grows with each change of the chosen main name. Each name and the sex have their own versions.
+	Version Version `json:"version"`
 }
 
 // SeenSex A sex that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough.
@@ -449,6 +487,12 @@ type UnhealthyStatus string
 // Version A number that grows with each change. A command to change something carries the version that the user saw.
 type Version = int64
 
+// DeleteNameParams defines parameters for DeleteName.
+type DeleteNameParams struct {
+	// Version The version of the name that the user saw.
+	Version Version `form:"version" json:"version"`
+}
+
 // CreateTreeJSONRequestBody defines body for CreateTree for application/json ContentType.
 type CreateTreeJSONRequestBody = NewTree
 
@@ -457,6 +501,9 @@ type ChangeTreeJSONRequestBody = TreeChange
 
 // AddPersonJSONRequestBody defines body for AddPerson for application/json ContentType.
 type AddPersonJSONRequestBody = NewPerson
+
+// ChooseMainNameJSONRequestBody defines body for ChooseMainName for application/json ContentType.
+type ChooseMainNameJSONRequestBody = MainNameChoice
 
 // AddNameJSONRequestBody defines body for AddName for application/json ContentType.
 type AddNameJSONRequestBody = NewName
@@ -490,9 +537,15 @@ type ServerInterface interface {
 	// GetPerson Gives one person with everything known about them.
 	// (GET /api/trees/{treeId}/people/{personId})
 	GetPerson(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
+	// ChooseMainName Makes a name of the person the main one (GEN-015).
+	// (PUT /api/trees/{treeId}/people/{personId}/main-name)
+	ChooseMainName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
 	// AddName Adds a name to a person, such as the married name (GEN-041).
 	// (POST /api/trees/{treeId}/people/{personId}/names)
 	AddName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
+	// DeleteName Deletes a name with all its forms. The last name can be deleted too (GEN-040).
+	// (DELETE /api/trees/{treeId}/people/{personId}/names/{nameId})
+	DeleteName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, nameId ID, params DeleteNameParams)
 	// ChangeName Replaces a whole name with all its forms.
 	// (PUT /api/trees/{treeId}/people/{personId}/names/{nameId})
 	ChangeName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, nameId ID)
@@ -665,6 +718,41 @@ func (siw *ServerInterfaceWrapper) GetPerson(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ChooseMainName operation middleware
+func (siw *ServerInterfaceWrapper) ChooseMainName(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChooseMainName(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddName operation middleware
 func (siw *ServerInterfaceWrapper) AddName(w http.ResponseWriter, r *http.Request) {
 
@@ -691,6 +779,66 @@ func (siw *ServerInterfaceWrapper) AddName(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddName(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteName operation middleware
+func (siw *ServerInterfaceWrapper) DeleteName(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "nameId" -------------
+	var nameId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nameId", r.PathValue("nameId"), &nameId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nameId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteNameParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteName(w, r, treeId, personId, nameId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -907,7 +1055,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people", wrapper.AddPerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}", wrapper.GetPerson)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names", wrapper.AddName)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names/{nameId}", wrapper.DeleteName)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/names/{nameId}", wrapper.ChangeName)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/main-name", wrapper.ChooseMainName)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/sex", wrapper.ChangeSex)
 
 	return m
@@ -1315,6 +1465,75 @@ func (response GetPersondefaultJSONResponse) VisitGetPersonResponse(w http.Respo
 	return err
 }
 
+type ChooseMainNameRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+	Body     *ChooseMainNameJSONRequestBody
+}
+
+type ChooseMainNameResponseObject interface {
+	VisitChooseMainNameResponse(w http.ResponseWriter) error
+}
+
+type ChooseMainName200JSONResponse Person
+
+func (response ChooseMainName200JSONResponse) VisitChooseMainNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseMainName404JSONResponse Error
+
+func (response ChooseMainName404JSONResponse) VisitChooseMainNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseMainName409JSONResponse MainNameConflict
+
+func (response ChooseMainName409JSONResponse) VisitChooseMainNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChooseMainNamedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChooseMainNamedefaultJSONResponse) VisitChooseMainNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AddNameRequestObject struct {
 	TreeId   ID `json:"treeId"`
 	PersonId ID `json:"personId"`
@@ -1373,6 +1592,76 @@ type AddNamedefaultJSONResponse struct {
 }
 
 func (response AddNamedefaultJSONResponse) VisitAddNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNameRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+	NameId   ID `json:"nameId"`
+	Params   DeleteNameParams
+}
+
+type DeleteNameResponseObject interface {
+	VisitDeleteNameResponse(w http.ResponseWriter) error
+}
+
+type DeleteName200JSONResponse Person
+
+func (response DeleteName200JSONResponse) VisitDeleteNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteName404JSONResponse Error
+
+func (response DeleteName404JSONResponse) VisitDeleteNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteName409JSONResponse NameConflict
+
+func (response DeleteName409JSONResponse) VisitDeleteNameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteNamedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteNamedefaultJSONResponse) VisitDeleteNameResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -1574,9 +1863,15 @@ type StrictServerInterface interface {
 	// GetPerson Gives one person with everything known about them.
 	// (GET /api/trees/{treeId}/people/{personId})
 	GetPerson(ctx context.Context, request GetPersonRequestObject) (GetPersonResponseObject, error)
+	// ChooseMainName Makes a name of the person the main one (GEN-015).
+	// (PUT /api/trees/{treeId}/people/{personId}/main-name)
+	ChooseMainName(ctx context.Context, request ChooseMainNameRequestObject) (ChooseMainNameResponseObject, error)
 	// AddName Adds a name to a person, such as the married name (GEN-041).
 	// (POST /api/trees/{treeId}/people/{personId}/names)
 	AddName(ctx context.Context, request AddNameRequestObject) (AddNameResponseObject, error)
+	// DeleteName Deletes a name with all its forms. The last name can be deleted too (GEN-040).
+	// (DELETE /api/trees/{treeId}/people/{personId}/names/{nameId})
+	DeleteName(ctx context.Context, request DeleteNameRequestObject) (DeleteNameResponseObject, error)
 	// ChangeName Replaces a whole name with all its forms.
 	// (PUT /api/trees/{treeId}/people/{personId}/names/{nameId})
 	ChangeName(ctx context.Context, request ChangeNameRequestObject) (ChangeNameResponseObject, error)
@@ -1825,6 +2120,40 @@ func (sh *strictHandler) GetPerson(w http.ResponseWriter, r *http.Request, treeI
 	}
 }
 
+// ChooseMainName operation middleware
+func (sh *strictHandler) ChooseMainName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request ChooseMainNameRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	var body ChooseMainNameJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChooseMainName(ctx, request.(ChooseMainNameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChooseMainName")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChooseMainNameResponseObject); ok {
+		if err := validResponse.VisitChooseMainNameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AddName operation middleware
 func (sh *strictHandler) AddName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
 	var request AddNameRequestObject
@@ -1852,6 +2181,35 @@ func (sh *strictHandler) AddName(w http.ResponseWriter, r *http.Request, treeId 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddNameResponseObject); ok {
 		if err := validResponse.VisitAddNameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteName operation middleware
+func (sh *strictHandler) DeleteName(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, nameId ID, params DeleteNameParams) {
+	var request DeleteNameRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+	request.NameId = nameId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteName(ctx, request.(DeleteNameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteName")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteNameResponseObject); ok {
+		if err := validResponse.VisitDeleteNameResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

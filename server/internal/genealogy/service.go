@@ -11,7 +11,7 @@ import (
 var ErrNotFound = errors.New("the person or the tree does not exist, or the user is not a member")
 
 // ErrChanged means that the user saw an older value than the current one (MAP-009).
-var ErrChanged = errors.New("the claim was changed after the user saw it")
+var ErrChanged = errors.New("the value was changed after the user saw it")
 
 // Store keeps the people with their claims. It does not check access.
 type Store interface {
@@ -25,18 +25,24 @@ type Store interface {
 	AddName(ctx context.Context, tree, person shared.ID, name Name) error
 	// SaveName replaces a name that exists, with all its forms.
 	SaveName(ctx context.Context, tree shared.ID, name Name) error
+	// DeleteName removes a name with all its forms. The name must not be the chosen one in the store any more.
+	DeleteName(ctx context.Context, tree, name shared.ID) error
+	// SaveMainName saves the chosen name and the version of the person.
+	SaveMainName(ctx context.Context, person Person) error
 	// SaveSex adds or replaces the sex of the person, or removes it when it is nil.
 	SaveSex(ctx context.Context, person Person) error
 }
 
 // The names of the commands are in the records of users, so they must never change.
 const (
-	commandAdd        = "add_person"
-	commandAddName    = "add_name"
-	commandChangeName = "change_name"
-	commandSetSex     = "set_sex"
-	commandChangeSex  = "change_sex"
-	commandClearSex   = "clear_sex"
+	commandAdd            = "add_person"
+	commandAddName        = "add_name"
+	commandChangeName     = "change_name"
+	commandDeleteName     = "delete_name"
+	commandChooseMainName = "choose_main_name"
+	commandSetSex         = "set_sex"
+	commandChangeSex      = "change_sex"
+	commandClearSex       = "clear_sex"
 )
 
 // Change says who changed something in a tree, with which command, and what it was before (MAP-006).
@@ -48,9 +54,11 @@ type Change struct {
 	Subject shared.ID
 	// Person is the person whose claim changed, or the new person.
 	Person shared.ID
-	// At most one of these two is set. Both are nil when the command created the subject.
-	NameBefore *Name
-	SexBefore  *Sex
+	// These are nil when the command created the subject. Only a deleted name has both the name and the person, because
+	// the person says which place the name had, and if it was the chosen one.
+	NameBefore   *Name
+	SexBefore    *Sex
+	PersonBefore *Person
 }
 
 // Changes keeps the records of all changes. It adds the time.
@@ -138,6 +146,49 @@ func (s *Service) ChangeName(ctx context.Context, user, tree, id, nameID shared.
 			}
 		}
 		return &Change{Command: commandChangeName, Subject: nameID, NameBefore: &before}, s.store.SaveName(ctx, tree, name)
+	})
+}
+
+// DeleteName deletes a name with all its forms, and returns the changed person. If the name was the chosen one, the person
+// has no choice any more. An older version gives the same result as in ChangeName.
+func (s *Service) DeleteName(ctx context.Context, user, tree, id, nameID shared.ID, version int64) (Person, error) {
+	return s.change(ctx, user, tree, id, func(ctx context.Context, person *Person) (*Change, error) {
+		name, ok := person.Name(nameID)
+		if !ok {
+			return nil, ErrNotFound
+		}
+		if name.Version != version {
+			return nil, ErrChanged
+		}
+		before := *person
+		*person = before.without(nameID)
+		// The choice is saved first, because the chosen name can't be deleted.
+		if person.Version != before.Version {
+			if err := s.store.SaveMainName(ctx, *person); err != nil {
+				return nil, err
+			}
+		}
+		change := Change{Command: commandDeleteName, Subject: nameID, NameBefore: &name, PersonBefore: &before}
+		return &change, s.store.DeleteName(ctx, tree, nameID)
+	})
+}
+
+// ChooseMainName makes a name of the person the main one, and returns the changed person. The version is the one of the
+// person. An older version and an equal choice give the same results as in ChangeName.
+func (s *Service) ChooseMainName(ctx context.Context, user, tree, id shared.ID, version int64, nameID shared.ID) (Person, error) {
+	return s.change(ctx, user, tree, id, func(ctx context.Context, person *Person) (*Change, error) {
+		if person.Version != version {
+			return nil, ErrChanged
+		}
+		if _, ok := person.Name(nameID); !ok {
+			return nil, ErrNotFound
+		}
+		if person.chooses(nameID) {
+			return nil, nil
+		}
+		before := *person
+		*person = before.choose(&nameID)
+		return &Change{Command: commandChooseMainName, Subject: id, PersonBefore: &before}, s.store.SaveMainName(ctx, *person)
 	})
 }
 

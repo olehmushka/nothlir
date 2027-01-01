@@ -2,7 +2,7 @@
 id: E003
 title: Link parents, children and partners
 milestone: M01
-status: todo
+status: done
 ---
 
 ## Goal
@@ -11,13 +11,13 @@ The user can build a family of any shape and sees it as a simple tree. Family si
 
 ## Done when
 
-- [ ] Opening a tree shows a simple tree view, with a panel for the chosen person. The list of people is a second page.
-- [ ] The user adds a parent, child, partner, brother or sister in one step from a person in the tree.
-- [ ] The family in ONT-027 can be entered, with two unions for Ann, and its nine people are drawn, each one once.
-- [ ] A person can have birth and adoptive parents at the same time.
-- [ ] Making a person their own ancestor is refused, with the reason. So are a third birth parent and a second union of the same couple.
-- [ ] Before a delete, the user sees which links will be lost. A restored person has the same links.
-- [ ] All of this works in the browser of a phone, and in Hebrew from right to left.
+- [x] Opening a tree shows a simple tree view, with a panel for the chosen person. The list of people is a second page.
+- [x] The user adds a parent, child, partner, brother or sister in one step from a person in the tree.
+- [x] The family in ONT-027 can be entered, with two unions for Ann, and its nine people are drawn, each one once.
+- [x] A person can have birth and adoptive parents at the same time.
+- [x] Making a person their own ancestor is refused, with the reason. So are a third birth parent and a second union of the same couple.
+- [x] Before a delete, the user sees which links will be lost. A restored person has the same links.
+- [x] All of this works in the browser of a phone, and in Hebrew from right to left.
 
 ## Requirements
 

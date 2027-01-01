@@ -95,3 +95,50 @@ func TestMalformedPlaceInTheListIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// GEN-051
+func TestGEN051ListIsFilteredByTheStartOfAName(t *testing.T) {
+	s := newStore()
+	handler := handlerFor(s, s.owner)
+	for range genealogy.ListPartSize + 1 {
+		if status, answer := ask(handler, http.MethodPost, s.address(), `{"names":[{"type":"birth","forms":[{"language":"uk","original":true,"givenName":"Олена","surname":"Коваль"}]}]}`); status != http.StatusCreated {
+			t.Fatalf("answer = %d %s", status, answer)
+		}
+	}
+	if status, answer := ask(handler, http.MethodPost, s.address(), `{}`); status != http.StatusCreated {
+		t.Fatalf("answer = %d %s", status, answer)
+	}
+	read := func(query url.Values) (people int, next string) {
+		t.Helper()
+		status, body := ask(handler, http.MethodGet, s.address()+"?"+query.Encode(), "")
+		var got struct {
+			People []struct{}
+			Next   string
+		}
+		if err := json.Unmarshal([]byte(body), &got); status != http.StatusOK || err != nil {
+			t.Fatalf("%v: answer = %d %s", query, status, body)
+		}
+		return len(got.People), got.Next
+	}
+	first, next := read(url.Values{"nameStart": {"КОВ"}})
+	if first != genealogy.ListPartSize || next == "" {
+		t.Fatalf("the first part has %d people and the next one %q", first, next)
+	}
+	if last, next := read(url.Values{"nameStart": {"ков"}, "after": {next}}); last != 1 || next != "" {
+		t.Errorf("the last part has %d people and the next one %q", last, next)
+	}
+	if none, _ := read(url.Values{"nameStart": {"%"}}); none != 0 {
+		t.Errorf("%d people have a name that starts with %%", none)
+	}
+}
+
+// PostgreSQL can't read these texts.
+func TestMalformedStartOfANameIsRefused(t *testing.T) {
+	s := newStore()
+	for _, start := range []string{"\x00", "Ко\x00", "\xff"} {
+		status, got := ask(handlerFor(s, s.owner), http.MethodGet, s.address()+"?nameStart="+url.QueryEscape(start), "")
+		if status != http.StatusBadRequest || got != `{"code":"bad_request"}` {
+			t.Errorf("%q: answer = %d %s", start, status, got)
+		}
+	}
+}

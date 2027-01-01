@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	// longestSorted is how many letters of a name are used for sorting. PostgreSQL refuses a row of an index over 2704 bytes.
-	longestSorted = 200
+	// longestIndexed is how many letters of a name are used for sorting and for the filter. PostgreSQL refuses a row of an
+	// index over 2704 bytes. A letter has up to 4 bytes, and a row has up to three names.
+	longestIndexed = 200
 	// batchSize is how many people are in memory at once while the list is made.
 	batchSize = 5000
 )
@@ -23,6 +24,21 @@ const selectListPart = `SELECT surname, given_name, person,
 		(SELECT main_name FROM nothlir.people WHERE people.tree = entries.tree AND people.id = entries.person)
 	FROM nothlir.people_list_entries AS entries
 	WHERE tree = $1 AND (without_surname, surname, given_name, person) > ($2, $3, $4, $5)
+	ORDER BY without_surname, surname, given_name, person
+	LIMIT $6`
+
+// selectFilteredPart reads the names that start with the text from their index. This range is used and not LIKE, because
+// the signs of LIKE can be in the text. No letter comes after the last one of Unicode, which is 1114111.
+// A person can have many such names, so the rows are grouped. All rows of a person have the same place.
+const selectFilteredPart = `SELECT surname, given_name, person,
+		(SELECT main_name FROM nothlir.people WHERE people.tree = $1 AND people.id = found.person)
+	FROM (
+		SELECT person, bool_or(without_surname) AS without_surname, any_value(surname) AS surname, any_value(given_name) AS given_name
+		FROM nothlir.people_list_names
+		WHERE tree = $1 AND name >= $7 AND name < $7 || chr(1114111)
+			AND (without_surname, surname, given_name, person) > ($2, $3, $4, $5)
+		GROUP BY person
+	) AS found
 	ORDER BY without_surname, surname, given_name, person
 	LIMIT $6`
 
@@ -42,8 +58,10 @@ func (s *Store) PrepareList(ctx context.Context, tree shared.ID, language geneal
 	if made, err = s.lockList(ctx, tree, "UPDATE"); err != nil || made != nil && *made == language {
 		return err
 	}
-	if _, err := connection.Exec(ctx, "DELETE FROM nothlir.people_list_entries WHERE tree = $1", tree); err != nil {
-		return fmt.Errorf("cannot delete the old list: %w", err)
+	for _, table := range []string{"people_list_entries", "people_list_names"} {
+		if _, err := connection.Exec(ctx, "DELETE FROM nothlir."+table+" WHERE tree = $1", tree); err != nil {
+			return fmt.Errorf("cannot delete the old list: %w", err)
+		}
 	}
 	var last shared.ID
 	for {
@@ -92,7 +110,8 @@ func (s *Store) lockList(ctx context.Context, tree shared.ID, strength string) (
 	return language, nil
 }
 
-// peopleAfter returns the next people in the order of their IDs. They have only what the main name depends on.
+// peopleAfter returns the next people in the order of their IDs. They have only their names and
+// the choice of the main one.
 func (s *Store) peopleAfter(ctx context.Context, tree, last shared.ID) ([]genealogy.Person, error) {
 	rows, _ := s.database.Connection(ctx).Query(ctx,
 		"SELECT id, main_name FROM nothlir.people WHERE tree = $1 AND id > $2 ORDER BY id LIMIT $3", tree, last, batchSize)
@@ -119,13 +138,23 @@ func (s *Store) addNames(ctx context.Context, tree shared.ID, people []genealogy
 	return err
 }
 
+// saveEntries saves the place of each person, and the names that the filter looks at.
 func (s *Store) saveEntries(ctx context.Context, tree shared.ID, language genealogy.Language, people []genealogy.Person) error {
 	ids, surnames, givenNames := make([]shared.ID, len(people)), make([]string, len(people)), make([]string, len(people))
+	// The person at a position in owners has the name at the same position in names.
+	var (
+		owners []shared.ID
+		names  []string
+	)
 	for i, person := range people {
 		place := person.PlaceIn(language)
-		ids[i], surnames[i], givenNames[i] = place.Person, sorted(place.Surname), sorted(place.GivenName)
+		ids[i], surnames[i], givenNames[i] = place.Person, indexed(place.Surname), indexed(place.GivenName)
+		for _, name := range person.FilteredNames() {
+			owners, names = append(owners, person.ID), append(names, indexed(name))
+		}
 	}
-	_, err := s.database.Connection(ctx).Exec(ctx,
+	connection := s.database.Connection(ctx)
+	_, err := connection.Exec(ctx,
 		`INSERT INTO nothlir.people_list_entries (tree, person, surname, given_name)
 		SELECT $1, person, surname, given_name FROM unnest($2::uuid[], $3::text[], $4::text[]) AS places (person, surname, given_name)
 		ON CONFLICT (tree, person) DO UPDATE SET surname = excluded.surname, given_name = excluded.given_name`,
@@ -133,14 +162,27 @@ func (s *Store) saveEntries(ctx context.Context, tree shared.ID, language geneal
 	if err != nil {
 		return fmt.Errorf("cannot save the places in the list: %w", err)
 	}
+	if _, err := connection.Exec(ctx, "DELETE FROM nothlir.people_list_names WHERE tree = $1 AND person = ANY($2)", tree, ids); err != nil {
+		return fmt.Errorf("cannot delete the old names of the list: %w", err)
+	}
+	// Two long names of a person can have the same indexed part.
+	_, err = connection.Exec(ctx,
+		`INSERT INTO nothlir.people_list_names (tree, name, person, surname, given_name)
+		SELECT tree, name, person, surname, given_name
+		FROM unnest($2::uuid[], $3::text[]) AS names (person, name) JOIN nothlir.people_list_entries USING (person)
+		WHERE tree = $1
+		ON CONFLICT DO NOTHING`, tree, owners, names)
+	if err != nil {
+		return fmt.Errorf("cannot save the names of the list: %w", err)
+	}
 	return nil
 }
 
-// sorted returns the part of a name that is used for sorting.
-func sorted(name string) string {
+// indexed returns the part of a name that is used for sorting and for the filter.
+func indexed(name string) string {
 	letters := 0
 	for end := range name {
-		if letters == longestSorted {
+		if letters == longestIndexed {
 			return name[:end]
 		}
 		letters++
@@ -148,14 +190,19 @@ func sorted(name string) string {
 	return name
 }
 
-// ListPart returns at most this many people who come after the place, or the first ones without a place.
-func (s *Store) ListPart(ctx context.Context, tree shared.ID, after *genealogy.Place, count int) ([]genealogy.ListEntry, error) {
+// ListPart returns at most this many people who come after the place, or the first ones without a place. With a
+// start, they all have a name that starts with it. Names that are longer than longestIndexed are compared up to there.
+func (s *Store) ListPart(ctx context.Context, tree shared.ID, start string, after *genealogy.Place, count int) ([]genealogy.ListEntry, error) {
 	// Nobody has this place, and it comes before all others: it has a surname, but an empty one.
 	place, withoutSurname := genealogy.Place{}, false
 	if after != nil {
 		place, withoutSurname = *after, after.Surname == ""
 	}
-	rows, _ := s.database.Connection(ctx).Query(ctx, selectListPart, tree, withoutSurname, place.Surname, place.GivenName, place.Person, count)
+	query, arguments := selectListPart, []any{tree, withoutSurname, place.Surname, place.GivenName, place.Person, count}
+	if start != "" {
+		query, arguments = selectFilteredPart, append(arguments, indexed(start))
+	}
+	rows, _ := s.database.Connection(ctx).Query(ctx, query, arguments...)
 	var (
 		entries []genealogy.ListEntry
 		people  []genealogy.Person

@@ -539,8 +539,10 @@ export interface operations {
     listPeople: {
         parameters: {
             query?: {
-                /** @description The value "next" of the part before. Without it, the answer is the first part. */
+                /** @description The value "next" of the part before. Without it, the answer is the first part. The other parameters must be the same as for the part before. */
                 after?: string;
+                /** @description Only people with a given name or a surname that starts with this text are in the list (GEN-051). Every form of every name counts, and upper case does not matter. Spaces around the text are ignored. An empty text is the same as none. */
+                nameStart?: string;
             };
             header?: never;
             path: {
@@ -550,7 +552,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A part of the list. It is empty when the tree has no people. */
+            /** @description A part of the list. It is empty when the tree has no people, or when the filter finds nobody. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -559,7 +561,7 @@ export interface operations {
                     "application/json": components["schemas"]["PeoplePart"];
                 };
             };
-            /** @description The code is bad_request. The value "after" does not come from a part of a list. */
+            /** @description The code is bad_request. The value "after" does not come from a part of a list, or "nameStart" is not a valid text. */
             400: {
                 headers: {
                     [name: string]: unknown;

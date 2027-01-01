@@ -2,6 +2,8 @@ package genealogy
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"github.com/olehmushka/nothlir/server/internal/shared"
 )
@@ -33,6 +35,28 @@ func (p Person) PlaceIn(language Language) Place {
 	return place
 }
 
+// FilteredNames returns what the filter of the list looks at: the given name and the surname in every form of every name
+// (GEN-051). They are written as filtered writes them, and each one comes once.
+func (p Person) FilteredNames() []string {
+	var names []string
+	for _, name := range p.Names {
+		for _, form := range name.Forms {
+			for _, part := range []string{form.Parts.GivenName, form.Parts.Surname} {
+				if part = filtered(part); part != "" && !slices.Contains(names, part) {
+					names = append(names, part)
+				}
+			}
+		}
+	}
+	return names
+}
+
+// filtered writes a text so that upper case does not matter (GEN-051). One capital letter can have two small ones, such as
+// Σ with σ and ς. Going through capital letters makes them equal.
+func filtered(text string) string {
+	return strings.ToLower(strings.ToUpper(strings.TrimSpace(text)))
+}
+
 // ListEntry is what the store knows about a person in the list.
 type ListEntry struct {
 	// Place can have shorter names than the person, if the store can't sort by very long ones.
@@ -58,9 +82,9 @@ type ListPart struct {
 	Next *Place
 }
 
-// List returns the people who come after the place, or the first ones without a place. It returns ErrNotFound if the user
-// may not read the tree.
-func (s *Service) List(ctx context.Context, user, tree shared.ID, after *Place) (ListPart, error) {
+// List returns the people who come after the place, or the first ones without a place. If the start has a text, only people
+// with a name that starts with it are in the list (GEN-051). List returns ErrNotFound if the user may not read the tree.
+func (s *Service) List(ctx context.Context, user, tree shared.ID, start string, after *Place) (ListPart, error) {
 	languages, err := s.access.Languages(ctx, user, tree)
 	if err != nil {
 		return ListPart{}, err
@@ -71,7 +95,7 @@ func (s *Service) List(ctx context.Context, user, tree shared.ID, after *Place) 
 			return err
 		}
 		// One more person says if there is a next part.
-		entries, err = s.store.ListPart(ctx, tree, after, ListPartSize+1)
+		entries, err = s.store.ListPart(ctx, tree, filtered(start), after, ListPartSize+1)
 		return err
 	})
 	if err != nil {

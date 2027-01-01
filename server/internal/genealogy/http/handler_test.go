@@ -95,9 +95,13 @@ func (s *store) PrepareList(context.Context, shared.ID, genealogy.Language) erro
 func (s *store) SaveInList(context.Context, genealogy.Person) error { return nil }
 
 // ListPart sorts by the surname only, because the database has its own tests for the order.
-func (s *store) ListPart(_ context.Context, _ shared.ID, after *genealogy.Place, count int) ([]genealogy.ListEntry, error) {
+func (s *store) ListPart(_ context.Context, _ shared.ID, start string, after *genealogy.Place, count int) ([]genealogy.ListEntry, error) {
 	var entries []genealogy.ListEntry
 	for _, person := range s.people {
+		matches := func(name string) bool { return strings.HasPrefix(name, start) }
+		if start != "" && !slices.ContainsFunc(person.FilteredNames(), matches) {
+			continue
+		}
 		entry := genealogy.ListEntry{Place: person.PlaceIn("uk")}
 		if name, ok := person.MainName(); ok {
 			entry.MainName = &name

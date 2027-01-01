@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -20,6 +21,14 @@ func (h *Handler) ListPeople(ctx context.Context, request api.ListPeopleRequestO
 	if err != nil {
 		return nil, err
 	}
+	var start string
+	if request.Params.NameStart != nil {
+		start = *request.Params.NameStart
+	}
+	// PostgreSQL can't read such a text.
+	if !utf8.ValidString(start) || strings.Contains(start, "\x00") {
+		return api.ListPeople400JSONResponse{Code: api.BadRequest}, nil
+	}
 	var after *genealogy.Place
 	if request.Params.After != nil {
 		place, ok := placeOf(*request.Params.After)
@@ -28,7 +37,7 @@ func (h *Handler) ListPeople(ctx context.Context, request api.ListPeopleRequestO
 		}
 		after = &place
 	}
-	part, err := h.service.List(ctx, user, shared.ID(request.TreeId), after)
+	part, err := h.service.List(ctx, user, shared.ID(request.TreeId), start, after)
 	if errors.Is(err, genealogy.ErrNotFound) {
 		return api.ListPeople404JSONResponse{Code: api.NotFound}, nil
 	}

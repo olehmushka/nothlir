@@ -21,7 +21,7 @@ const (
 
 // selectListPart starts at a place in the index, so the people before it cost nothing.
 const selectListPart = `SELECT surname, given_name, person,
-		(SELECT main_name FROM nothlir.people WHERE people.tree = entries.tree AND people.id = entries.person)
+		(SELECT main_name FROM nothlir.current_people AS people WHERE people.tree = entries.tree AND people.id = entries.person)
 	FROM nothlir.people_list_entries AS entries
 	WHERE tree = $1 AND (without_surname, surname, given_name, person) > ($2, $3, $4, $5)
 	ORDER BY without_surname, surname, given_name, person
@@ -31,7 +31,7 @@ const selectListPart = `SELECT surname, given_name, person,
 // the signs of LIKE can be in the text. No letter comes after the last one of Unicode, which is 1114111.
 // A person can have many such names, so the rows are grouped. All rows of a person have the same place.
 const selectFilteredPart = `SELECT surname, given_name, person,
-		(SELECT main_name FROM nothlir.people WHERE people.tree = $1 AND people.id = found.person)
+		(SELECT main_name FROM nothlir.current_people AS people WHERE people.tree = $1 AND people.id = found.person)
 	FROM (
 		SELECT person, bool_or(without_surname) AS without_surname, any_value(surname) AS surname, any_value(given_name) AS given_name
 		FROM nothlir.people_list_names
@@ -118,7 +118,7 @@ func (s *Store) SaveInList(ctx context.Context, person genealogy.Person) error {
 
 // lockList locks the list of the tree until the transaction ends, and returns the language that it was made for. Changes
 // of people lock it with SHARE, so they don't wait for each other. Making the list locks it with UPDATE. So it waits for
-// the people who are being saved, and nobody is lost.
+// the people who are being saved, and nobody is lost. Deleting a person locks it with UPDATE too.
 // This lock comes before the lock of a person. In another order, two transactions could wait for each other for ever.
 func (s *Store) lockList(ctx context.Context, tree shared.ID, strength string) (*genealogy.Language, error) {
 	connection := s.database.Connection(ctx)
@@ -137,7 +137,7 @@ func (s *Store) lockList(ctx context.Context, tree shared.ID, strength string) (
 // the choice of the main one.
 func (s *Store) peopleAfter(ctx context.Context, tree, last shared.ID) ([]genealogy.Person, error) {
 	rows, _ := s.database.Connection(ctx).Query(ctx,
-		"SELECT id, main_name FROM nothlir.people WHERE tree = $1 AND id > $2 ORDER BY id LIMIT $3", tree, last, batchSize)
+		"SELECT id, main_name FROM nothlir.current_people WHERE tree = $1 AND id > $2 ORDER BY id LIMIT $3", tree, last, batchSize)
 	people, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (genealogy.Person, error) {
 		person := genealogy.Person{Tree: tree}
 		return person, row.Scan(&person.ID, &person.ChosenName)

@@ -34,7 +34,7 @@ func (s *Store) union(ctx context.Context, condition string, arguments ...any) (
 }
 
 const selectUnions = `SELECT unions.id, unions.first_partner, unions.second_partner, kinds.id, kinds.status, kinds.version, kinds.value
-	FROM nothlir.unions LEFT JOIN nothlir.union_kinds AS kinds ON kinds.tree = unions.tree AND kinds.of_union = unions.id`
+	FROM nothlir.current_unions AS unions LEFT JOIN nothlir.union_kinds AS kinds ON kinds.tree = unions.tree AND kinds.of_union = unions.id`
 
 // scanUnion reads a row of a query that starts with selectUnions.
 func scanUnion(row pgx.CollectableRow) (genealogy.Union, error) {

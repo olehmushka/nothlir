@@ -33,6 +33,8 @@ type People interface {
 	GetFirstPerson(ctx context.Context, request api.GetFirstPersonRequestObject) (api.GetFirstPersonResponseObject, error)
 	ChooseFirstPerson(ctx context.Context, request api.ChooseFirstPersonRequestObject) (api.ChooseFirstPersonResponseObject, error)
 	GetPerson(ctx context.Context, request api.GetPersonRequestObject) (api.GetPersonResponseObject, error)
+	GetLinks(ctx context.Context, request api.GetLinksRequestObject) (api.GetLinksResponseObject, error)
+	DeletePerson(ctx context.Context, request api.DeletePersonRequestObject) (api.DeletePersonResponseObject, error)
 	AddName(ctx context.Context, request api.AddNameRequestObject) (api.AddNameResponseObject, error)
 	ChangeName(ctx context.Context, request api.ChangeNameRequestObject) (api.ChangeNameResponseObject, error)
 	DeleteName(ctx context.Context, request api.DeleteNameRequestObject) (api.DeleteNameResponseObject, error)

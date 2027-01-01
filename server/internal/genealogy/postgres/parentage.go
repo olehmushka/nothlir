@@ -13,10 +13,10 @@ import (
 // selectIsAncestor goes up from a person, and each step reads only the links of the people found in the step before.
 // UNION drops people who were already found, so the search always ends.
 const selectIsAncestor = `WITH RECURSIVE ancestors (person) AS (
-		SELECT parent FROM nothlir.parentages WHERE tree = $1 AND child = $3 AND kind = ANY($4)
+		SELECT parent FROM nothlir.current_parentages WHERE tree = $1 AND child = $3 AND kind = ANY($4)
 		UNION
 		SELECT parentages.parent
-		FROM ancestors JOIN nothlir.parentages ON parentages.child = ancestors.person
+		FROM ancestors JOIN nothlir.current_parentages AS parentages ON parentages.child = ancestors.person
 		WHERE parentages.tree = $1 AND parentages.kind = ANY($4)
 	)
 	SELECT EXISTS (SELECT FROM ancestors WHERE person = $2)`
@@ -41,14 +41,14 @@ func (s *Store) Parents(ctx context.Context, tree, child shared.ID) ([]genealogy
 
 // OtherBirthParents returns the birth links from the birth children of the parent to their other parents.
 func (s *Store) OtherBirthParents(ctx context.Context, tree, parent shared.ID) ([]genealogy.Parent, error) {
-	return s.parents(ctx, selectParents+` JOIN nothlir.parentages AS own ON own.tree = parentages.tree AND own.child = parentages.child
+	return s.parents(ctx, selectParents+` JOIN nothlir.current_parentages AS own ON own.tree = parentages.tree AND own.child = parentages.child
 		WHERE own.tree = $1 AND own.parent = $2 AND own.kind = $3 AND parentages.kind = $3 AND parentages.parent <> $2`,
 		tree, parent, genealogy.BirthParent)
 }
 
 const selectParents = `SELECT parentages.id, parentages.status, parentages.version, parentages.kind, parentages.child, parentages.parent,
 		sexes.id, sexes.status, sexes.version, sexes.value
-	FROM nothlir.parentages LEFT JOIN nothlir.sexes ON sexes.tree = parentages.tree AND sexes.person = parentages.parent`
+	FROM nothlir.current_parentages AS parentages LEFT JOIN nothlir.sexes ON sexes.tree = parentages.tree AND sexes.person = parentages.parent`
 
 // parents runs a query that starts with selectParents.
 func (s *Store) parents(ctx context.Context, query string, arguments ...any) ([]genealogy.Parent, error) {

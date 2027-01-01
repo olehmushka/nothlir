@@ -47,9 +47,7 @@ func (h *Handler) ListPeople(ctx context.Context, request api.ListPeopleRequestO
 	// The list is never nil, because the client expects [] and not null.
 	answer := api.ListPeople200JSONResponse{People: make([]api.ListedPerson, 0, len(part.People))}
 	for _, person := range part.People {
-		answer.People = append(answer.People, api.ListedPerson{
-			Id: api.ID(person.ID), Name: formMessage(person.Name), SecondName: formMessage(person.SecondName),
-		})
+		answer.People = append(answer.People, listedPersonMessage(person))
 	}
 	if part.Next != nil {
 		next, err := placeText(*part.Next)
@@ -89,6 +87,10 @@ func placeOf(text string) (genealogy.Place, bool) {
 		return genealogy.Place{}, false
 	}
 	return genealogy.Place{Surname: message.Surname, GivenName: message.GivenName, Person: shared.ID(person)}, true
+}
+
+func listedPersonMessage(person genealogy.ListedPerson) api.ListedPerson {
+	return api.ListedPerson{Id: api.ID(person.ID), Name: formMessage(person.Name), SecondName: formMessage(person.SecondName)}
 }
 
 // formMessage returns nil for a form that is not shown.

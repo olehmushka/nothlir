@@ -40,13 +40,41 @@ func (s *store) Person(_ context.Context, tree, id shared.ID) (genealogy.Person,
 	return genealogy.Person{}, genealogy.ErrNotFound
 }
 
-// People and LinksOf are only for the questions of other contexts, and no message of this one needs them.
-func (s *store) People(context.Context, shared.ID, []shared.ID) ([]genealogy.Person, error) {
-	return nil, nil
+func (s *store) People(_ context.Context, _ shared.ID, ids []shared.ID) ([]genealogy.Person, error) {
+	return slices.DeleteFunc(slices.Clone(s.people), func(person genealogy.Person) bool { return !slices.Contains(ids, person.ID) }), nil
 }
 
-func (s *store) LinksOf(context.Context, shared.ID, []shared.ID) ([]genealogy.Parentage, []genealogy.Union, error) {
-	return nil, nil, nil
+func (s *store) LinksOf(_ context.Context, _ shared.ID, people []shared.ID) ([]genealogy.Parentage, []genealogy.Union, error) {
+	hasNone := func(one, other shared.ID) bool {
+		return !slices.Contains(people, one) && !slices.Contains(people, other)
+	}
+	parentages := slices.DeleteFunc(slices.Clone(s.parentages), func(link genealogy.Parentage) bool { return hasNone(link.Child, link.Parent) })
+	unions := slices.DeleteFunc(slices.Clone(s.unions), func(union genealogy.Union) bool { return hasNone(union.Partners[0], union.Partners[1]) })
+	return parentages, unions, nil
+}
+
+func (s *store) PersonForDeletion(ctx context.Context, tree, id shared.ID) (genealogy.Person, error) {
+	return s.Person(ctx, tree, id)
+}
+
+// DeletePerson removes everything for good, because the database has its own tests for what stays.
+func (s *store) DeletePerson(_ context.Context, _, id shared.ID) error {
+	s.people = slices.DeleteFunc(s.people, func(person genealogy.Person) bool { return person.ID == id })
+	s.parentages = slices.DeleteFunc(s.parentages, func(link genealogy.Parentage) bool { return link.Child == id || link.Parent == id })
+	s.unions = slices.DeleteFunc(s.unions, func(union genealogy.Union) bool { return slices.Contains(union.Partners[:], id) })
+	return nil
+}
+
+func (s *store) AddedFirst(context.Context, shared.ID) (shared.ID, error) {
+	if len(s.people) == 0 {
+		return shared.ID{}, genealogy.ErrNotFound
+	}
+	return s.people[0].ID, nil
+}
+
+func (s *store) ForgetFirstPerson(context.Context, shared.ID) error {
+	s.first = nil
+	return nil
 }
 
 // PersonForChange copies the names, so that a refused command can't change them here.

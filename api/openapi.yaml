@@ -304,6 +304,79 @@ paths:
                 $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
+    delete:
+      operationId: deletePerson
+      summary: Deletes a person with all their links, and nobody else (GEN-017).
+      description: >-
+        Ask for the links first, and show them to the user. If the tree opened around this person, it then opens around the one who was
+        added first among the others (KIN-026).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: linkIds
+          in: query
+          description: >-
+            The IDs of all parentages and unions that the user saw in the answer of getLinks, in any order. It is left out when there
+            were none.
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/ID"
+      responses:
+        "204":
+          description: The person is deleted.
+        "404":
+          description: The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The person has other links than the user saw, so nothing was deleted (MAP-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinksConflict"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/links:
+    get:
+      operationId: getLinks
+      summary: Gives the links that are lost when the person is deleted (GEN-017).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      responses:
+        "200":
+          description: The links of the person. Brothers and sisters are not links, so they are not here.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Links"
+        "404":
+          description: The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
   /api/trees/{treeId}/people/{personId}/names:
     post:
       operationId: addName
@@ -1369,6 +1442,35 @@ components:
         union:
           description: The union as it is now.
           $ref: "#/components/schemas/Union"
+    Links:
+      type: object
+      required: [people, parentages, unions]
+      properties:
+        people:
+          type: array
+          description: Everyone at the other end of a link, each one once. The person who was asked about is not here.
+          items:
+            $ref: "#/components/schemas/ListedPerson"
+        parentages:
+          type: array
+          description: All links to parents and to children. The same two people can have more than one, of different kinds (ONT-020).
+          items:
+            $ref: "#/components/schemas/Parentage"
+        unions:
+          type: array
+          description: They are in the order in which they were added.
+          items:
+            $ref: "#/components/schemas/Union"
+    LinksConflict:
+      type: object
+      required: [code, links]
+      properties:
+        code:
+          type: string
+          enum: [links_changed]
+        links:
+          description: The links as they are now.
+          $ref: "#/components/schemas/Links"
     TreeView:
       type: object
       required: [people, parentages, unions]

@@ -2,7 +2,7 @@
 id: T0052
 title: Delete a person
 epic: E003
-status: todo
+status: done
 depends: [T0038, T0040, T0041]
 spec: [GEN-012, GEN-017, ONT-027, KIN-026, MAP-003, MAP-006, MAP-007, MAP-009]
 decisions: [D0006, D0009, D0010, D0012]
@@ -28,16 +28,16 @@ The server says which links a deletion would cost, and deletes a person so that 
 
 ## Acceptance criteria
 
-- [ ] GEN-017, ONT-027: the answer before the deletion of Antony has his union and his two parents. After it, eight people stay and Ann has one union.
-- [ ] GEN-017: Kevin, who has no other links left after his family is deleted, stays in the tree.
-- [ ] MAP-003: a deleted person gives the same answer as one who does not exist, for reading, for each change and for a new link.
-- [ ] The deleted person is not in the list, in the filter, in the tree view or among the relatives of anybody.
-- [ ] KIN-026: after the first person is deleted, the tree has another first person. With nobody left, it has none.
-- [ ] GEN-012: a union that is hidden in this way does not count as deleted by the user.
-- [ ] MAP-009: a deletion with an old list of links is refused, with the current links in the answer.
-- [ ] MAP-006: the deletion has one record.
-- [ ] MAP-007: the measurements with a million people still pass.
-- [ ] A test fails when code outside the named places reads the tables of people or links without the views.
+- [x] GEN-017, ONT-027: the answer before the deletion of Antony has his union and his two parents. After it, eight people stay and Ann has one union.
+- [x] GEN-017: Kevin, who has no other links left after his family is deleted, stays in the tree.
+- [x] MAP-003: a deleted person gives the same answer as one who does not exist, for reading, for each change and for a new link.
+- [x] The deleted person is not in the list, in the filter, in the tree view or among the relatives of anybody.
+- [x] KIN-026: after the first person is deleted, the tree has another first person. With nobody left, it has none.
+- [x] GEN-012: a union that is hidden in this way does not count as deleted by the user.
+- [x] MAP-009: a deletion with an old list of links is refused, with the current links in the answer.
+- [x] MAP-006: the deletion has one record.
+- [x] MAP-007: the measurements with a million people still pass.
+- [x] A test fails when code outside the named places reads the tables of people or links without the views.
 
 ## Verify
 

@@ -7,4 +7,5 @@ const (
 	SelectIsAncestor   = selectIsAncestor
 	SelectParentagesOf = selectParentagesOf
 	SelectUnionsOf     = selectUnionsOf
+	SelectAddedFirst   = selectAddedFirst
 )

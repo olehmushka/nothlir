@@ -27,8 +27,12 @@ func (s *Store) FirstPerson(ctx context.Context, tree shared.ID) (*genealogy.Fir
 	return s.firstPerson(ctx, "SELECT person, version FROM nothlir.first_people WHERE tree = $1", tree)
 }
 
-// FirstPersonForChange locks the row until the transaction ends. It returns nil if the tree is empty.
+// FirstPersonForChange locks the row until the transaction ends. It returns nil if the tree is empty. The lock of the list
+// comes first, so a choice and a deletion never wait for each other for ever.
 func (s *Store) FirstPersonForChange(ctx context.Context, tree shared.ID) (*genealogy.FirstPerson, error) {
+	if _, err := s.lockList(ctx, tree, "SHARE"); err != nil {
+		return nil, err
+	}
 	return s.firstPerson(ctx, "SELECT person, version FROM nothlir.first_people WHERE tree = $1 FOR UPDATE", tree)
 }
 
@@ -50,6 +54,30 @@ func (s *Store) SaveFirstPerson(ctx context.Context, tree shared.ID, first genea
 		tree, first.Person, first.Version)
 	if err != nil {
 		return fmt.Errorf("cannot save the first person of the tree: %w", err)
+	}
+	return nil
+}
+
+// selectAddedFirst reads only the start of an index.
+const selectAddedFirst = "SELECT id FROM nothlir.current_people WHERE tree = $1 ORDER BY position LIMIT 1"
+
+// AddedFirst returns genealogy.ErrNotFound if the tree is empty.
+func (s *Store) AddedFirst(ctx context.Context, tree shared.ID) (shared.ID, error) {
+	var person shared.ID
+	err := s.database.Connection(ctx).QueryRow(ctx, selectAddedFirst, tree).Scan(&person)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return shared.ID{}, genealogy.ErrNotFound
+	}
+	if err != nil {
+		return shared.ID{}, fmt.Errorf("cannot read who was added first: %w", err)
+	}
+	return person, nil
+}
+
+// ForgetFirstPerson leaves the tree without a first person, as it was before anybody was added.
+func (s *Store) ForgetFirstPerson(ctx context.Context, tree shared.ID) error {
+	if _, err := s.database.Connection(ctx).Exec(ctx, "DELETE FROM nothlir.first_people WHERE tree = $1", tree); err != nil {
+		return fmt.Errorf("cannot forget the first person of the tree: %w", err)
 	}
 	return nil
 }

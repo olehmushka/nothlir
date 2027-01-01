@@ -134,6 +134,26 @@ func (p *ports) SaveFirstPerson(context.Context, shared.ID, genealogy.FirstPerso
 	return nil
 }
 
+func (p *ports) AddedFirst(context.Context, shared.ID) (shared.ID, error) {
+	p.used = append(p.used, "added first")
+	return shared.ID{}, nil
+}
+
+func (p *ports) ForgetFirstPerson(context.Context, shared.ID) error {
+	p.used = append(p.used, "forget first person")
+	return nil
+}
+
+func (p *ports) PersonForDeletion(context.Context, shared.ID, shared.ID) (genealogy.Person, error) {
+	p.used = append(p.used, "person for deletion")
+	return genealogy.Person{}, nil
+}
+
+func (p *ports) DeletePerson(context.Context, shared.ID, shared.ID) error {
+	p.used = append(p.used, "delete person")
+	return nil
+}
+
 func (p *ports) AddName(context.Context, shared.ID, shared.ID, genealogy.Name) error {
 	p.used = append(p.used, "add name")
 	return nil
@@ -312,6 +332,9 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 			}
 			if _, err := service.DeleteUnion(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), nil); !errors.Is(err, tt.wantAdd) {
 				t.Errorf("delete a union = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.Delete(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), []shared.ID{shared.NewID()}); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("delete a person = %v, want %v", err, tt.wantAdd)
 			}
 			if _, err := service.Get(t.Context(), shared.NewID(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.wantGet) {
 				t.Errorf("get = %v, want %v", err, tt.wantGet)

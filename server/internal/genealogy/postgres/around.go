@@ -16,18 +16,18 @@ import (
 const (
 	selectParentagesOf = `SELECT DISTINCT links.*
 		FROM unnest($2::uuid[]) AS wanted (person) CROSS JOIN LATERAL (
-			SELECT id, status, version, kind, child, parent FROM nothlir.parentages WHERE tree = $1 AND child = wanted.person
+			SELECT id, status, version, kind, child, parent FROM nothlir.current_parentages WHERE tree = $1 AND child = wanted.person
 			UNION ALL
-			SELECT id, status, version, kind, child, parent FROM nothlir.parentages WHERE tree = $1 AND parent = wanted.person
+			SELECT id, status, version, kind, child, parent FROM nothlir.current_parentages WHERE tree = $1 AND parent = wanted.person
 			OFFSET 0
 		) AS links
 		ORDER BY id`
 	selectUnionsOf = selectUnions + `
 		WHERE unions.tree = $1 AND unions.id IN (
 			SELECT links.id FROM unnest($2::uuid[]) AS wanted (person) CROSS JOIN LATERAL (
-				SELECT id FROM nothlir.unions WHERE tree = $1 AND first_partner = wanted.person
+				SELECT id FROM nothlir.current_unions WHERE tree = $1 AND first_partner = wanted.person
 				UNION ALL
-				SELECT id FROM nothlir.unions WHERE tree = $1 AND second_partner = wanted.person
+				SELECT id FROM nothlir.current_unions WHERE tree = $1 AND second_partner = wanted.person
 				OFFSET 0
 			) AS links
 		)

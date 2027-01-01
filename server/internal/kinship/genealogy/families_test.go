@@ -455,3 +455,57 @@ func TestMAP003HiddenAndMissingThingsGiveTheSameAnswer(t *testing.T) {
 		}
 	}
 }
+
+// GEN-017, KIN-020, KIN-027
+func TestGEN017DeletedPersonIsNotInTheTreeViewOrAmongTheRelatives(t *testing.T) {
+	f := twoFamilies(t)
+	f.add(t, "Leo", "", "male")
+	f.link(t, "birth", "Ann", "Leo")
+	f.link(t, "birth", "Antony", "Leo")
+	antony := f.ids["Antony"]
+	links, err := f.people.Links(t.Context(), f.user, f.tree, antony)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen []shared.ID
+	for _, link := range links.Parentages {
+		seen = append(seen, link.ID)
+	}
+	for _, union := range links.Unions {
+		seen = append(seen, union.ID)
+	}
+	if _, err := f.people.Delete(t.Context(), f.user, f.tree, antony, seen); err != nil {
+		t.Fatal(err)
+	}
+	for name, id := range f.ids {
+		view, err := f.kinship.TreeView(t.Context(), f.user, f.tree, id)
+		relatives, relativesErr := f.kinship.Relatives(t.Context(), f.user, f.tree, id)
+		if id == antony {
+			if err != kinship.ErrNotFound || relativesErr != kinship.ErrNotFound {
+				t.Errorf("view and relatives of Antony: %v and %v, want %v", err, relativesErr, kinship.ErrNotFound)
+			}
+			continue
+		}
+		if err != nil || relativesErr != nil {
+			t.Fatalf("%s: %v, %v", name, err, relativesErr)
+		}
+		for _, person := range view.People {
+			if person.ID == antony {
+				t.Errorf("Antony is in the view of %s", name)
+			}
+		}
+		for _, link := range view.Parentages {
+			if link.Child == antony || link.Parent == antony {
+				t.Errorf("a parentage of Antony is in the view of %s", name)
+			}
+		}
+		for _, union := range view.Unions {
+			if slices.Contains(union.Partners[:], antony) {
+				t.Errorf("a union of Antony is in the view of %s", name)
+			}
+		}
+		if slices.ContainsFunc(relatives.People, func(person kinship.Person) bool { return person.ID == antony }) {
+			t.Errorf("Antony is among the relatives of %s", name)
+		}
+	}
+}

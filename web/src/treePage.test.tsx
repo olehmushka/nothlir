@@ -201,10 +201,10 @@ test("a person without a name can be in the middle too", async () => {
   expect(await inMiddle("Name unknown")).toBeDefined();
 });
 
-test("a press on a card opens the page of the person", async () => {
+test("KIN-027: a press on a card chooses the person and does not move the middle", async () => {
   const user = userEvent.setup();
   open();
   await user.click(await inMiddle("Олена Коваль Olena Koval"));
 
-  expect(window.location.pathname).toBe(`${treePath}/people/${olena.id}`);
+  expect(window.location.pathname + window.location.search).toBe(`${treePath}?person=${olena.id}`);
 });

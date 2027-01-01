@@ -1,7 +1,6 @@
-import { type CSSProperties, type FocusEvent, useMemo, useState } from "react";
+import { type CSSProperties, type FocusEvent, useEffectEvent, useLayoutEffect, useMemo, useState } from "react";
 import { Button, type PressEvent } from "react-aria-components";
 import { FormattedMessage, type IntlShape, useIntl } from "react-intl";
-import { useNavigate } from "react-router";
 
 import type { components } from "./api.gen";
 import { useLanguage } from "./LanguageContext";
@@ -18,27 +17,40 @@ type TreeView = components["schemas"]["TreeView"];
 type ViewedPerson = TreeView["people"][number];
 
 interface Props {
-  treeId: string;
   view: TreeView;
+  /** The person in the panel. They may be outside this view. */
+  chosenId?: string;
+  onChoose: (personId: string) => void;
 }
 
 /** One press on "larger" or "smaller" changes the size this many times. */
 const zoomStep = 1.4;
 
 /** Draws everyone around the person in the middle as cards, with one SVG picture of the lines behind them (D0011). */
-export function TreePicture({ treeId, view }: Props) {
+export function TreePicture(props: Props) {
   const { direction } = useLanguage().language;
   // With another person in the middle or a mirrored picture, the old place in the window means nothing.
-  const key = `${direction} ${view.people[0]?.id ?? ""}`;
-  return <MovingPicture key={key} treeId={treeId} view={view} direction={direction} />;
+  const key = `${direction} ${props.view.people[0]?.id ?? ""}`;
+  return <MovingPicture key={key} {...props} direction={direction} />;
 }
 
-function MovingPicture({ treeId, view, direction }: Props & Pick<Language, "direction">) {
+function MovingPicture({ view, chosenId, onChoose, direction }: Props & Pick<Language, "direction">) {
   const intl = useIntl();
-  const navigate = useNavigate();
   const { sizes, content, middle, rows, lines } = useMemo(() => layOut(view, direction), [view, direction]);
   const { windowRef, treeRef, labelsRef, near, movement } = useTreeMovement(content, middle);
   const [focusedId, setFocusedId] = useState<string>();
+  // When the panel closes, the focus returns to this card, so it stays in the page.
+  const [lastChosenId, setLastChosenId] = useState(chosenId);
+  if (chosenId !== undefined && chosenId !== lastChosenId) setLastChosenId(chosenId);
+
+  const showChosen = useEffectEvent(() => {
+    const chosen = rows.flatMap(({ people }) => people).find(({ person }) => person.id === chosenId);
+    if (chosen) movement.current?.showCard(chosen.box);
+  });
+  // This comes before the window gets smaller for the panel, so the card stays visible then (MAP-010).
+  useLayoutEffect(() => {
+    showChosen();
+  }, [chosenId]);
 
   // The keyboard goes to the next card in the page. So the cards before and after the one with the focus must be there.
   // It comes into the tree at the first or the last card, as if everyone were in the page.
@@ -47,14 +59,15 @@ function MovingPicture({ treeId, view, direction }: Props & Pick<Language, "dire
   const reachable = new Set([
     ...order.slice(0, 1),
     ...order.slice(-1),
+    lastChosenId,
     ...(focusedAt < 0 ? [] : order.slice(Math.max(0, focusedAt - 1), focusedAt + 2)),
   ]);
   const isNear = (box: Box) => near !== undefined && touches(box, near);
 
-  const openPerson = (id: string, { pointerType }: PressEvent) => {
+  const pressCard = (id: string, { pointerType }: PressEvent) => {
     const isPointer = pointerType === "mouse" || pointerType === "touch" || pointerType === "pen";
     if (isPointer && movement.current?.hasMoved()) return;
-    void navigate(`/trees/${treeId}/people/${id}`);
+    onChoose(id);
   };
   const focusCard = (id: string, box: Box, { target }: FocusEvent) => {
     setFocusedId(id);
@@ -116,11 +129,12 @@ function MovingPicture({ treeId, view, direction }: Props & Pick<Language, "dire
                       person={person}
                       place={box}
                       sizes={sizes}
+                      isChosen={person.id === chosenId}
                       onFocus={(event) => {
                         focusCard(person.id, box, event);
                       }}
                       onPress={(event) => {
-                        openPerson(person.id, event);
+                        pressCard(person.id, event);
                       }}
                     />
                   ))}

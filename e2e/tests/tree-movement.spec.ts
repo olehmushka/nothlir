@@ -63,7 +63,9 @@ async function moveFingers(touch: CDPSession, ways: [from: Point, to: Point][]) 
 /** The library of the cards waits a little for a late click, and then the page must still be the same. */
 async function expectStillTree(page: Page, treeId: string) {
   await page.waitForTimeout(200);
-  expect(new URL(page.url()).pathname).toBe(`/trees/${treeId}`);
+  const { pathname, search } = new URL(page.url());
+  // Nobody was chosen.
+  expect(pathname + search).toBe(`/trees/${treeId}`);
 }
 
 async function middleOf(page: Page, person: Person): Promise<Point> {
@@ -136,7 +138,7 @@ for (const language of [english, hebrew]) {
       const ann = await middleOf(page, family.ann);
       await moveFingers(touch, [[ann, { x: ann.x + 3, y: ann.y + 2 }]]);
 
-      await expect(page).toHaveURL(/\/people\//);
+      await expect(page).toHaveURL(/[?&]person=/);
     });
 
     test("KIN-025: 'show everyone' fits the whole tree into the window", async ({ page, request }) => {
@@ -220,7 +222,7 @@ test("the mouse moves the tree and the wheel zooms it at the pointer, and a smal
   await page.mouse.down();
   await page.mouse.move(ann.x - 27, ann.y + 62);
   await page.mouse.up();
-  await expect(page).toHaveURL(/\/people\//);
+  await expect(page).toHaveURL(/[?&]person=/);
 });
 
 for (const reducedMotion of ["reduce", "no-preference"] as const) {

@@ -48,7 +48,14 @@ function serve(request: Request): Promise<Response> {
   if (isList) {
     return Promise.resolve(Response.json(partFor(url.searchParams)));
   }
-  const person = parts.flat().find(({ id }) => url.pathname === `/api${address}/${id}`);
+  const [id, part] = url.pathname.slice(`/api${address}/`.length).split("/");
+  if (part === "tree-view") {
+    return Promise.resolve(Response.json({ people: [{ id, generation: 0 }], parentages: [], unions: [] }));
+  }
+  if (part === "relatives") {
+    return Promise.resolve(Response.json({ people: [], parents: [], partners: [], children: [], siblings: [] }));
+  }
+  const person = parts.flat().find((one) => one.id === id);
   return Promise.resolve(
     person ? Response.json(whole(person)) : Response.json({ code: "not_found" }, { status: 404 }),
   );
@@ -163,13 +170,15 @@ test("GEN-050, MAP-012: the list shows the names in the main and the second lang
   ]);
 });
 
-test("a person in the list opens their page", async () => {
+test("a person in the list opens the tree around them with the panel", async () => {
   const user = userEvent.setup();
   open();
   await user.click(await screen.findByRole("option", { name: /Taras/ }));
 
-  expect(await screen.findByRole("heading", { level: 1, name: /Taras/ })).toBeDefined();
-  expect(window.location.pathname).toBe(`${address}/${taras.id}`);
+  expect(await screen.findByRole("heading", { level: 2, name: /Taras/ })).toBeDefined();
+  expect(window.location.pathname + window.location.search).toBe(
+    `/trees/${koval.id}?around=${taras.id}&person=${taras.id}`,
+  );
 });
 
 test("GEN-050: the list loads the next part when the user moves down, and stops after the last one", async () => {
@@ -255,7 +264,7 @@ test("the filter is in the address, and 'back' from a person returns to the same
   expect(window.history.length).toBe(pages);
 
   await user.click(screen.getByRole("option", { name: /Taras/ }));
-  await screen.findByRole("heading", { level: 1, name: /Taras/ });
+  await screen.findByRole("heading", { level: 2, name: /Taras/ });
   act(() => {
     window.history.back();
   });
@@ -315,7 +324,7 @@ test("a person who was just added is in the right place in the list", async () =
   await expectRows(["Олена Коваль Olena Koval", "Тарас Шевчук Taras Shevchuk"]);
   await user.click(screen.getByRole("link", { name: "Add a person" }));
   await user.click(await screen.findByRole("button", { name: "Add a person" }));
-  await screen.findByRole("heading", { level: 1, name: /Hanna/ });
+  await screen.findByRole("heading", { level: 2, name: /Hanna/ });
   const seen = watchRows();
   act(() => {
     window.history.back();
@@ -341,7 +350,7 @@ test("a person who was just changed is in the right place in the list", async ()
   await user.click(await screen.findByRole("option", { name: /Olena/ }));
   await user.click((await screen.findAllByRole("button", { name: "Change" }))[0] as HTMLElement);
   await user.click(screen.getByRole("button", { name: "Save" }));
-  await screen.findByRole("heading", { level: 1, name: /Ющенко/ });
+  await screen.findByRole("heading", { level: 2, name: /Ющенко/ });
   act(() => {
     window.history.back();
   });

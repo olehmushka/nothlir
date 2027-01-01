@@ -9,7 +9,7 @@ import { NewPersonPage } from "./NewPersonPage";
 import { NewTreePage } from "./NewTreePage";
 import { NotFoundPage } from "./NotFoundPage";
 import { PeoplePage } from "./PeoplePage";
-import { PersonPage } from "./PersonPage";
+import { PersonAddress } from "./PersonAddress";
 import { TreePage } from "./TreePage";
 import { newQueryClient } from "./trees";
 import { TreeSettingsPage } from "./TreeSettingsPage";
@@ -29,7 +29,7 @@ export function App() {
               <Route path="trees/:treeId/settings" element={<TreeSettingsPage />} />
               <Route path="trees/:treeId/people" element={<PeoplePage />} />
               <Route path="trees/:treeId/people/new" element={<NewPersonPage />} />
-              <Route path="trees/:treeId/people/:personId" element={<PersonPage />} />
+              <Route path="trees/:treeId/people/:personId" element={<PersonAddress />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>

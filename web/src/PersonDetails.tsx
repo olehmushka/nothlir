@@ -1,15 +1,13 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "react-aria-components";
 import { FormattedMessage } from "react-intl";
 
 import { DeleteNameDialog } from "./DeleteNameDialog";
-import { MainName } from "./MainName";
 import { NameEditor } from "./NameEditor";
 import { NameForms } from "./NameForms";
 import { NameText } from "./NameText";
 import { NewerValue } from "./NewerValue";
 import {
-  mainForms,
   type Name,
   type Person,
   sexMessageIds,
@@ -17,6 +15,7 @@ import {
   typeMessageIds,
   useChooseMainName,
 } from "./people";
+import { PersonSection } from "./PersonSection";
 import { SexEditor } from "./SexEditor";
 import { personButtonTexts, TreeProblemText } from "./TreeProblemText";
 import type { Tree } from "./trees";
@@ -27,14 +26,33 @@ type Editing = Name | "newName" | "sex";
 
 const keyOf = (editing: Editing) => (typeof editing === "string" ? editing : editing.id);
 
-/** Shows a person, and lets the user change one thing at a time. */
-export function PersonDetails({ person, tree }: { person: Person; tree: Tree }) {
+interface Props {
+  person: Person;
+  tree: Tree;
+  /** Tells if an open form holds something that is not saved. */
+  onTyped: (hasTyped: boolean) => void;
+}
+
+/** Shows the names and the sex of a person, and lets the user change one thing at a time. */
+export function PersonDetails({ person, tree, onTyped }: Props) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [deleting, setDeleting] = useState<Name | null>(null);
   // The button that opened a form is not there while the form is open. Afterwards it gets the focus back.
   const [lastEdited, setLastEdited] = useState<string | null>(null);
   const [deletions, setDeletions] = useState(0);
   const choose = useChooseMainName({ treeId: tree.id, personId: person.id });
+
+  const typed = () => {
+    onTyped(true);
+  };
+  // When the form is gone in any way, nothing in it can be lost any more.
+  const isEditing = editing !== null;
+  useEffect(() => {
+    if (!isEditing) return;
+    return () => {
+      onTyped(false);
+    };
+  }, [isEditing, onTyped]);
 
   // Another window can delete the name that the user is changing. The form stays, so nothing that they typed is lost.
   const edited = editing === null || typeof editing === "string" ? undefined : editing;
@@ -81,13 +99,10 @@ export function PersonDetails({ person, tree }: { person: Person; tree: Tree }) 
 
   return (
     <>
-      <h1>
-        <MainName forms={mainForms(person, tree)} />
-      </h1>
       {names.map((name) => (
-        <Section key={name.id} heading={<FormattedMessage id={typeMessageIds[name.type]} />}>
+        <PersonSection key={name.id} heading={<FormattedMessage id={typeMessageIds[name.type]} />}>
           {edited?.id === name.id ? (
-            <NameEditor tree={tree} person={person} name={edited} onClose={close} />
+            <NameEditor tree={tree} person={person} name={edited} onTyped={typed} onClose={close} />
           ) : (
             <>
               {/* A screen reader reads each change in this element aloud, so the element itself always stays on the page. */}
@@ -128,13 +143,13 @@ export function PersonDetails({ person, tree }: { person: Person; tree: Tree }) 
               )}
             </>
           )}
-        </Section>
+        </PersonSection>
       ))}
       {!names.some(({ id }) => id === chosen) && mainNameProblem}
       {editing === "newName" && (
-        <Section heading={<FormattedMessage id="name.add" />}>
-          <NameEditor tree={tree} person={person} name={null} onClose={close} />
-        </Section>
+        <PersonSection heading={<FormattedMessage id="name.add" />}>
+          <NameEditor tree={tree} person={person} name={null} onTyped={typed} onClose={close} />
+        </PersonSection>
       )}
       {editing === null && (
         // After a name is deleted, its buttons are gone. A new key makes this button take the focus.
@@ -149,9 +164,9 @@ export function PersonDetails({ person, tree }: { person: Person; tree: Tree }) 
           <FormattedMessage id="name.add" />
         </Button>
       )}
-      <Section heading={<FormattedMessage id="sex.heading" />}>
+      <PersonSection heading={<FormattedMessage id="sex.heading" />}>
         {editing === "sex" ? (
-          <SexEditor treeId={tree.id} person={person} onClose={close} />
+          <SexEditor treeId={tree.id} person={person} onTyped={typed} onClose={close} />
         ) : (
           <>
             <p>
@@ -169,7 +184,7 @@ export function PersonDetails({ person, tree }: { person: Person; tree: Tree }) 
             )}
           </>
         )}
-      </Section>
+      </PersonSection>
       {deleting !== null && (
         <DeleteNameDialog
           tree={tree}
@@ -186,16 +201,5 @@ export function PersonDetails({ person, tree }: { person: Person; tree: Tree }) 
         />
       )}
     </>
-  );
-}
-
-/** A part of the page with the name of its heading, so that a screen reader says what a button in it changes. */
-function Section({ heading, children }: { heading: ReactNode; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section className="person-section" aria-labelledby={id}>
-      <h2 id={id}>{heading}</h2>
-      {children}
-    </section>
   );
 }

@@ -1,10 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { client } from "./api";
 import type { components } from "./api.gen";
 import { ask, firstPersonKey, type TreeError, treeViewKey } from "./trees";
 
 type TreeStart = components["schemas"]["TreeStart"];
+type FirstPerson = components["schemas"]["FirstPerson"];
 type TreeView = components["schemas"]["TreeView"];
 
 /** Asks around whom the tree opens (KIN-026). An empty tree has nobody. */
@@ -15,6 +16,29 @@ export function useFirstPerson(treeId: string) {
       ask(signal, (stop) =>
         client.GET("/api/trees/{treeId}/first-person", { params: { path: { treeId } }, signal: stop }),
       ),
+  });
+}
+
+/** Chooses who is first. If the choice that the user saw is old, the error has the newer one (MAP-009). */
+export function useChooseFirstPerson(treeId: string) {
+  const queries = useQueryClient();
+  const queryKey = firstPersonKey(treeId);
+  const keep = async (firstPerson: FirstPerson) => {
+    // A question that started earlier could bring an older choice.
+    await queries.cancelQueries({ queryKey });
+    queries.setQueryData<TreeStart>(queryKey, { firstPerson });
+  };
+  return useMutation<FirstPerson, TreeError<FirstPerson>, FirstPerson>({
+    mutationFn: (choice) =>
+      ask(undefined, (stop) =>
+        client.PUT("/api/trees/{treeId}/first-person", { params: { path: { treeId } }, body: choice, signal: stop }),
+      ),
+    onSuccess: keep,
+    onError: async ({ newer }) => {
+      if (newer !== undefined) {
+        await keep(newer);
+      }
+    },
   });
 }
 

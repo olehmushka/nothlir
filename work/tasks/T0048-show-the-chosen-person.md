@@ -2,7 +2,7 @@
 id: T0048
 title: Show the chosen person next to the tree
 epic: E003
-status: todo
+status: done
 depends: [T0040, T0047]
 spec: [KIN-004, KIN-027, MAP-009, MAP-010]
 decisions: [D0007]
@@ -28,13 +28,13 @@ A press on a card opens a panel with the names and relatives of the person, and 
 
 ## Acceptance criteria
 
-- [ ] KIN-027: a press on Ann shows her names, parents, both partners, children and Chen as her brother. The tree stays visible.
-- [ ] KIN-027: a press on a relative in the panel chooses them. "Show the tree around this person" puts them in the middle.
-- [ ] The user can also make this person the first one of the tree.
-- [ ] KIN-004: a half-brother is marked, and so is a brother for whom a parent is not known.
-- [ ] MAP-010: on a phone 360 pixels wide, the panel covers the lower part, can be closed, and the chosen card is visible above it.
-- [ ] The key Escape closes the panel, and the focus returns to the card.
-- [ ] MAP-009: changing a name in the panel still works as before, also with a newer value from another window.
+- [x] KIN-027: a press on Ann shows her names, parents, both partners, children and Chen as her brother. The tree stays visible.
+- [x] KIN-027: a press on a relative in the panel chooses them. "Show the tree around this person" puts them in the middle.
+- [x] The user can also make this person the first one of the tree.
+- [x] KIN-004: a half-brother is marked, and so is a brother for whom a parent is not known.
+- [x] MAP-010: on a phone 360 pixels wide, the panel covers the lower part, can be closed, and the chosen card is visible above it.
+- [x] The key Escape closes the panel, and the focus returns to the card.
+- [x] MAP-009: changing a name in the panel still works as before, also with a newer value from another window.
 
 ## Verify
 

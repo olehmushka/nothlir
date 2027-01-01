@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { lowContrastTexts } from "./contrast";
 import { changeLanguage, english, expectWorkingPage, hebrew, ukrainian } from "./languages";
-import { addPerson, section } from "./people";
+import { addPerson, personHeading, section } from "./people";
 import { createTree, newName } from "./trees";
 
 const names = { ukrainian: "Олена Коваль", english: "Olena Koval" };
@@ -25,17 +25,17 @@ test("MAP-009: of two windows that change one name, the second sees the newer va
   await fullName(page).fill("Olena Mine");
   await fullName(other).fill("Olena Newer");
   await other.getByRole("button", { name: texts["tree.save"] }).click();
-  await expect(other.getByRole("heading", { level: 1 })).toContainText("Olena Newer");
+  await expect(personHeading(other)).toContainText("Olena Newer");
   await page.getByRole("button", { name: texts["tree.save"] }).click();
 
   await expect(page.getByRole("alert")).toContainText("Olena Newer");
   await expect(fullName(page)).toHaveValue("Olena Mine");
   expect(await page.evaluate(lowContrastTexts)).toEqual([]);
   await other.reload();
-  await expect(other.getByRole("heading", { level: 1 })).toContainText("Olena Newer");
+  await expect(personHeading(other)).toContainText("Olena Newer");
 
   await page.getByRole("button", { name: texts["tree.save"] }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Olena Mine");
+  await expect(personHeading(page)).toContainText("Olena Mine");
 });
 
 test("after a name is deleted with the keyboard, the focus is on the button that adds one", async ({ page, request }) => {
@@ -46,7 +46,7 @@ test("after a name is deleted with the keyboard, the focus is on the button that
   await section(page, texts["name.birth"]).getByRole("button", { name: texts["person.delete"] }).press("Enter");
   await page.getByRole("alertdialog").getByRole("button", { name: texts["person.delete"] }).press("Enter");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(texts["name.unknown"]);
+  await expect(personHeading(page)).toHaveText(texts["name.unknown"]);
   await expect(page.getByRole("button", { name: texts["name.add"] })).toBeFocused();
 });
 
@@ -59,7 +59,7 @@ test.describe("on a phone", () => {
       const long = "Wolfeschlegelsteinhausenbergerdorff".repeat(2);
       const tree = await createTree(request, newName("Koval"));
       const person = await addPerson(request, tree.id, names);
-      const heading = page.getByRole("heading", { level: 1 });
+      const heading = personHeading(page);
       const save = page.getByRole("button", { name: texts["tree.save"] });
       const expectReadable = async () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);

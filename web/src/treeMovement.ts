@@ -29,6 +29,8 @@ export type TreeMovement = ReturnType<typeof makeMovement>;
  */
 export function makeMovement(element: HTMLElement, onMove: (view: View, size: WindowSize) => void) {
   let size: WindowSize = { width: 0, height: 0 };
+  /** The left side of the window in the page. */
+  let left = 0;
   let tree: { content: Content; middle: Box } | undefined;
   let hasStarted = false;
   /** The place where the tree glides to. */
@@ -96,17 +98,22 @@ export function makeMovement(element: HTMLElement, onMove: (view: View, size: Wi
 
   const readSize = () => {
     const old = size;
+    const oldLeft = left;
+    left = element.getBoundingClientRect().left;
     size = { width: element.clientWidth, height: element.clientHeight };
     setLimits();
     if (!hasStarted) {
       start();
       return;
     }
-    // The middle of the window stays over the same place of the tree.
-    const moveX = (size.width - old.width) / 2;
-    const moveY = (size.height - old.height) / 2;
-    if (moveX === 0 && moveY === 0) return;
+    if (size.width === old.width && size.height === old.height) return;
     const card = shownCard;
+    // The middle of the window stays over the same place of the tree. But when the panel opens next to a card, the card
+    // stays in its place on the screen. In Hebrew, the panel opens at the left side.
+    const moveX = card ? oldLeft - left : (size.width - old.width) / 2;
+    const moveY = card ? 0 : (size.height - old.height) / 2;
+    // A larger window shows more of the tree, also when nothing moves.
+    onMove(zoomTransform(element), size);
     go(({ k, x, y }, content) => {
       const moved = keepNear({ k, x: x + moveX, y: y + moveY }, content, size);
       return card ? showCard(moved, card, size) : moved;

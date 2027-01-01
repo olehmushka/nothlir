@@ -1,6 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { components } from "./api.gen";
@@ -36,15 +35,13 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
 });
 
-function draw(view: TreeView, language = "en") {
+function draw(view: TreeView, language = "en", chosenId?: string) {
   localStorage.setItem("nothlir.language", language);
-  const router = createMemoryRouter([{ path: "*", element: <TreePicture treeId="koval" view={view} /> }]);
-  const page = render(
+  return render(
     <LanguageProvider>
-      <RouterProvider router={router} />
+      <TreePicture view={view} chosenId={chosenId} onChoose={() => undefined} />
     </LanguageProvider>,
   );
-  return { ...page, router };
 }
 
 function alone(person: ViewedPerson): TreeView {
@@ -198,6 +195,14 @@ describe("MAP-007, D0011: in a tree of 2,000 people", () => {
       expect(bottom).toBeGreaterThanOrEqual(-360);
       expect(top).toBeLessThanOrEqual(720 + 360);
     }
+  });
+
+  test.each(["en", "he"])("MAP-010: the tree moves to a chosen person who is far away in %s", (language) => {
+    const { container } = draw(view, language, "000-00a");
+    const chosen = cards().filter((card) => card.getAttribute("aria-current") === "true");
+
+    expect(chosen).toHaveLength(1);
+    for (const card of chosen) expectVisible(container, card);
   });
 
   test("the cards change when the tree moves", () => {

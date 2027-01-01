@@ -28,11 +28,13 @@ interface Props {
   person: Person;
   /** The name to change. It is null for a new name. */
   name: Name | null;
+  /** The form holds something now that is not saved. */
+  onTyped: () => void;
   onClose: () => void;
 }
 
 /** The form that adds a name to a person, or changes one. */
-export function NameEditor({ tree, person, name, onClose }: Props) {
+export function NameEditor({ tree, person, name, onTyped, onClose }: Props) {
   const intl = useIntl();
   const save = useSaveName({ treeId: tree.id, personId: person.id });
   // While the user types, a newer name from the server does not change the form or the version (MAP-009).
@@ -50,6 +52,7 @@ export function NameEditor({ tree, person, name, onClose }: Props) {
   function edit(next: Partial<typeof values>) {
     typed.current = { ...typed.current, ...next };
     setValues(typed.current);
+    onTyped();
   }
 
   function submit(event: SubmitEvent) {

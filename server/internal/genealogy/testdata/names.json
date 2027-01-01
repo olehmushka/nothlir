@@ -1,0 +1,187 @@
+[
+  {
+    "about": "ONT-040 one name has two forms, and a language without a form gives the original",
+    "type": "birth",
+    "forms": [
+      {"language": "uk", "given": "Олена", "surname": "Коваль", "original": true},
+      {"language": "en", "given": "Olena", "surname": "Koval"}
+    ],
+    "want": [{"full": "Олена Коваль", "script": "Cyrl"}, {"full": "Olena Koval", "script": "Latn"}],
+    "shown": {"uk": "Олена Коваль", "en": "Olena Koval", "he": "Олена Коваль"}
+  },
+  {
+    "about": "ONT-040 the original does not have to be the first form",
+    "type": "birth",
+    "forms": [
+      {"language": "en", "full": "Olena Koval"},
+      {"language": "uk", "full": "Олена Коваль", "original": true}
+    ],
+    "want": [{"full": "Olena Koval", "script": "Latn"}, {"full": "Олена Коваль", "script": "Cyrl"}],
+    "shown": {"en": "Olena Koval", "pl": "Олена Коваль"}
+  },
+  {"about": "ONT-040 a name without forms", "type": "birth", "forms": [], "error": "no form"},
+  {
+    "about": "ONT-040 no original",
+    "type": "birth",
+    "forms": [{"language": "en", "full": "Olena Koval"}],
+    "error": "not one original"
+  },
+  {
+    "about": "ONT-040 two originals",
+    "type": "birth",
+    "forms": [
+      {"language": "uk", "full": "Олена Коваль", "original": true},
+      {"language": "en", "full": "Olena Koval", "original": true}
+    ],
+    "error": "not one original"
+  },
+  {
+    "about": "GEN-040 only a given name",
+    "type": "birth",
+    "forms": [{"language": "en", "given": "Olena", "original": true}],
+    "want": [{"full": "Olena", "script": "Latn"}]
+  },
+  {
+    "about": "GEN-040 only a surname",
+    "type": "birth",
+    "forms": [{"language": "en", "surname": "Koval", "original": true}],
+    "want": [{"full": "Koval", "script": "Latn"}]
+  },
+  {
+    "about": "GEN-040 only a full name",
+    "type": "birth",
+    "forms": [{"language": "en", "full": "Olena Koval", "original": true}],
+    "want": [{"full": "Olena Koval", "script": "Latn"}]
+  },
+  {
+    "about": "GEN-040 a form without text",
+    "type": "birth",
+    "forms": [{"language": "en", "original": true}],
+    "error": "no text"
+  },
+  {
+    "about": "GEN-040 a form of spaces",
+    "type": "birth",
+    "forms": [{"language": "en", "full": " ", "given": "\t", "surname": "\u00a0", "original": true}],
+    "error": "no text"
+  },
+  {
+    "about": "GEN-040 a second form without text",
+    "type": "birth",
+    "forms": [{"language": "en", "full": "Olena Koval", "original": true}, {"language": "uk"}],
+    "error": "no text"
+  },
+  {
+    "about": "GEN-040 a corrected full name stays as it is",
+    "type": "birth",
+    "forms": [{"language": "en", "full": "KOVAL,  Olena", "given": "Olena", "surname": "Koval", "original": true}],
+    "want": [{"full": "KOVAL,  Olena", "script": "Latn"}]
+  },
+  {
+    "about": "GEN-040 every part is in the full name",
+    "type": "birth",
+    "forms": [
+      {
+        "language": "uk", "prefix": "о.", "given": "Остап", "patronymic": "Петрович", "surname": "Глечикенко",
+        "suffix": "молодший", "original": true
+      }
+    ],
+    "want": [{"full": "о. Остап Петрович Глечикенко молодший", "script": "Cyrl"}]
+  },
+  {
+    "about": "GEN-042 the first form in a language is shown, and both are kept",
+    "type": "birth",
+    "forms": [
+      {"language": "uk", "full": "Олег Коваль", "original": true},
+      {"language": "en", "full": "Oleh Koval"},
+      {"language": "en", "full": "Oleg Koval"}
+    ],
+    "want": [
+      {"full": "Олег Коваль", "script": "Cyrl"}, {"full": "Oleh Koval", "script": "Latn"},
+      {"full": "Oleg Koval", "script": "Latn"}
+    ],
+    "shown": {"en": "Oleh Koval"}
+  },
+  {
+    "about": "GEN-042 the first form is shown even when a later one in the language is the original",
+    "type": "birth",
+    "forms": [
+      {"language": "en", "full": "Oleh Koval"},
+      {"language": "en", "full": "Oleg Koval", "original": true}
+    ],
+    "want": [{"full": "Oleh Koval", "script": "Latn"}, {"full": "Oleg Koval", "script": "Latn"}],
+    "shown": {"en": "Oleh Koval", "uk": "Oleg Koval"}
+  },
+  {
+    "about": "ONT-045 Ukrainian keeps both kinds of apostrophe",
+    "type": "birth",
+    "forms": [
+      {"language": "uk", "given": "Лук'ян", "surname": "Їжаченко", "original": true},
+      {"language": "uk", "given": "Лукʼян", "surname": "Ґудзиченко"}
+    ],
+    "want": [{"full": "Лук'ян Їжаченко", "script": "Cyrl"}, {"full": "Лукʼян Ґудзиченко", "script": "Cyrl"}]
+  },
+  {
+    "about": "ONT-045 Hebrew keeps its points and marks",
+    "type": "birth",
+    "forms": [{"language": "he", "given": "שָׂרָה", "surname": "בן־עֵץ", "original": true}],
+    "want": [{"full": "שָׂרָה בן־עֵץ", "script": "Hebr"}]
+  },
+  {
+    "about": "ONT-045 Polish keeps its letters, and a letter with a separate mark is not replaced",
+    "type": "birth",
+    "forms": [
+      {"language": "pl", "given": "Żółcisława", "surname": "Gąśnicka", "original": true},
+      {"language": "pl", "full": "Z\u0307ana Ge\u0328s\u0301"}
+    ],
+    "want": [
+      {"full": "Żółcisława Gąśnicka", "script": "Latn"}, {"full": "Z\u0307ana Ge\u0328s\u0301", "script": "Latn"}
+    ]
+  },
+  {
+    "about": "ONT-045 the script with the most letters is used",
+    "type": "birth",
+    "forms": [{"language": "uk", "full": "Олена (Olga) Коваль", "original": true}],
+    "want": [{"full": "Олена (Olga) Коваль", "script": "Cyrl"}]
+  },
+  {
+    "about": "ONT-045 the first script is used when two have equally many letters",
+    "type": "birth",
+    "forms": [{"language": "uk", "full": "Леся Olha", "original": true}],
+    "want": [{"full": "Леся Olha", "script": "Cyrl"}]
+  },
+  {
+    "about": "ONT-045 text without letters has no known script",
+    "type": "birth",
+    "forms": [{"language": "en", "full": "?", "original": true}],
+    "want": [{"full": "?", "script": "Zyyy"}]
+  },
+  {
+    "about": "spaces at both ends are removed",
+    "type": "married",
+    "forms": [
+      {"language": "en", "given": " Olena ", "surname": "\tBondar\u00a0", "original": true},
+      {"language": "en", "full": "  Mrs  Bondar "}
+    ],
+    "want": [{"full": "Olena Bondar", "script": "Latn"}, {"full": "Mrs  Bondar", "script": "Latn"}]
+  },
+  {
+    "about": "a religious name",
+    "type": "religious",
+    "forms": [{"language": "en", "given": "Theodora", "original": true}],
+    "want": [{"full": "Theodora", "script": "Latn"}]
+  },
+  {
+    "about": "a type that comes later",
+    "type": "nickname",
+    "forms": [{"language": "en", "full": "Lesia", "original": true}],
+    "error": "unknown type"
+  },
+  {"about": "no type", "type": "", "forms": [{"language": "en", "full": "Lesia", "original": true}], "error": "unknown type"},
+  {
+    "about": "a malformed language",
+    "type": "birth",
+    "forms": [{"language": "English", "full": "Olena", "original": true}],
+    "error": "malformed language"
+  }
+]

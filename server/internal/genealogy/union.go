@@ -130,32 +130,38 @@ func (s *Service) AddUnion(ctx context.Context, user, tree, person shared.ID, va
 	var union Union
 	err := s.transactions.InTransaction(ctx, func(ctx context.Context) error {
 		// Without this lock, two windows could both see that there is no union.
-		if err := s.store.LockLinks(ctx, tree); err != nil {
-			return err
-		}
-		for _, id := range []shared.ID{person, values.Partner} {
-			if _, err := s.store.Person(ctx, tree, id); err != nil {
-				return err
-			}
-		}
-		added, err := newUnion(person, values)
+		err := s.store.LockLinks(ctx, tree)
 		if err != nil {
 			return err
 		}
-		union, err = s.store.UnionOf(ctx, tree, added.Partners)
-		if err == nil {
-			return ErrUnionExists
-		}
-		if !errors.Is(err, ErrNotFound) {
-			return err
-		}
-		union = added
-		return s.saveNewUnion(ctx, user, tree, union)
+		union, err = s.unite(ctx, user, tree, person, values)
+		return err
 	})
 	if err != nil && !errors.Is(err, ErrUnionExists) {
 		return Union{}, err
 	}
 	return union, err
+}
+
+// unite is AddUnion inside a transaction that has locked the links.
+func (s *Service) unite(ctx context.Context, user, tree, person shared.ID, values NewUnionValues) (Union, error) {
+	for _, id := range []shared.ID{person, values.Partner} {
+		if _, err := s.store.Person(ctx, tree, id); err != nil {
+			return Union{}, err
+		}
+	}
+	union, err := newUnion(person, values)
+	if err != nil {
+		return Union{}, err
+	}
+	existing, err := s.store.UnionOf(ctx, tree, union.Partners)
+	if err == nil {
+		return existing, ErrUnionExists
+	}
+	if !errors.Is(err, ErrNotFound) {
+		return Union{}, err
+	}
+	return union, s.saveNewUnion(ctx, user, tree, union)
 }
 
 func (s *Service) saveNewUnion(ctx context.Context, user, tree shared.ID, union Union) error {

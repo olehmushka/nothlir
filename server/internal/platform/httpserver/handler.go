@@ -39,6 +39,7 @@ type People interface {
 	AddParentage(ctx context.Context, request api.AddParentageRequestObject) (api.AddParentageResponseObject, error)
 	ChangeParentage(ctx context.Context, request api.ChangeParentageRequestObject) (api.ChangeParentageResponseObject, error)
 	DeleteParentage(ctx context.Context, request api.DeleteParentageRequestObject) (api.DeleteParentageResponseObject, error)
+	AddRelative(ctx context.Context, request api.AddRelativeRequestObject) (api.AddRelativeResponseObject, error)
 	AddUnion(ctx context.Context, request api.AddUnionRequestObject) (api.AddUnionResponseObject, error)
 	ChangeUnionKind(ctx context.Context, request api.ChangeUnionKindRequestObject) (api.ChangeUnionKindResponseObject, error)
 	DeleteUnion(ctx context.Context, request api.DeleteUnionRequestObject) (api.DeleteUnionResponseObject, error)

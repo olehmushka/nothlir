@@ -2,7 +2,7 @@
 id: T0038
 title: Add a relative in one step
 epic: E003
-status: todo
+status: done
 depends: [T0037]
 spec: [ONT-027, GEN-010, GEN-011, GEN-012, GEN-018, ONT-020, ONT-021, ONT-023, MAP-006]
 decisions: [D0008, D0009, D0010]
@@ -27,12 +27,12 @@ One command adds a parent, child, partner, brother or sister of a person, either
 
 ## Acceptance criteria
 
-- [ ] GEN-010: a new parent, child, partner, brother and sister are each added in one step. The same works with an existing person.
-- [ ] GEN-010: when one link is refused, nothing is saved, also not the new person or a record.
-- [ ] GEN-011: a brother with only one shared parent is a half-brother. Without known parents, one parent without a name is created for both.
-- [ ] GEN-012: a new child with two birth parents who are no couple makes them one.
-- [ ] GEN-018: a new daughter is saved as female and as a child.
-- [ ] The family in ONT-027 can be entered only with this command, after the first person. It then has nine people, five unions and eight parentages.
+- [x] GEN-010: a new parent, child, partner, brother and sister are each added in one step. The same works with an existing person.
+- [x] GEN-010: when one link is refused, nothing is saved, also not the new person or a record.
+- [x] GEN-011: a brother with only one shared parent is a half-brother. Without known parents, one parent without a name is created for both.
+- [x] GEN-012: a new child with two birth parents who are no couple makes them one.
+- [x] GEN-018: a new daughter is saved as female and as a child.
+- [x] The family in ONT-027 can be entered only with this command, after the first person. It then has nine people, five unions and eight parentages.
 
 ## Verify
 

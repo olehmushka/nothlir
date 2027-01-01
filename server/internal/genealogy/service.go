@@ -149,18 +149,23 @@ func (s *Service) Add(ctx context.Context, user, tree shared.ID, values NewPerso
 		return Person{}, err
 	}
 	err = s.transactions.InTransaction(ctx, func(ctx context.Context) error {
-		if err := s.store.Add(ctx, person); err != nil {
-			return err
-		}
-		if err := s.store.SaveInList(ctx, person); err != nil {
-			return err
-		}
-		return s.changes.Record(ctx, Change{Tree: tree, User: user, Command: commandAdd, Subject: person.ID, Person: person.ID})
+		return s.savePerson(ctx, user, person)
 	})
 	if err != nil {
 		return Person{}, err
 	}
 	return person, nil
+}
+
+// savePerson saves a new person, their place in the list and the record. It must run in a transaction.
+func (s *Service) savePerson(ctx context.Context, user shared.ID, person Person) error {
+	if err := s.store.Add(ctx, person); err != nil {
+		return err
+	}
+	if err := s.store.SaveInList(ctx, person); err != nil {
+		return err
+	}
+	return s.changes.Record(ctx, Change{Tree: person.Tree, User: user, Command: commandAdd, Subject: person.ID, Person: person.ID})
 }
 
 // AddName adds one more name to a person, and returns the changed person.

@@ -3,7 +3,7 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 import { lowContrastTexts } from "./contrast";
 import { family } from "./family";
 import { changeLanguage, english, expectWorkingPage, hebrew, type Language, ukrainian } from "./languages";
-import { addPerson, addPersonWithParts, personHeading, personPanel, section } from "./people";
+import { addPerson, addPersonWithParts, personHeading, personPanel, relativesIn } from "./people";
 import { createTree, newName } from "./trees";
 
 type Person = (typeof family)[keyof typeof family];
@@ -115,8 +115,8 @@ test("KIN-028, GEN-010, GEN-051, GEN-024, ONT-027: the whole family is entered t
 
   await page.goto(`/trees/${tree.id}?person=${ann.id}`);
   await expect(page.locator(".person-card")).toHaveCount(9);
-  await expect(section(page, texts["relatives.partners"]).getByRole("button")).toHaveText(
-    [family.antony, family.david].map(nameOf),
+  await expect(relativesIn(page, texts["relatives.partners"])).toHaveText(
+    [family.antony, family.david].map((person) => `${nameOf(person)} ${texts["union.notKnown"]}`),
   );
   const view = await viewAround(request, tree.id, ann.id);
   expect([view.people.length, view.unions.length, view.parentages.length]).toEqual([9, 5, 8]);

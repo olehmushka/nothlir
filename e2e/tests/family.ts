@@ -19,7 +19,7 @@ type Member = keyof typeof family;
 
 const women: Member[] = ["ann", "alice", "elizabeth", "nicole"];
 
-/** Adds the family in ONT-027 without the page. Ann is the first person of the tree. */
+/** Adds the family in ONT-027 without the page. Ann is the first person of the tree. It gives the ID of each one. */
 export async function addFamily(request: APIRequestContext, tree: string) {
   const ids = new Map<Member, string>();
   for (const member of Object.keys(family) as Member[]) {
@@ -45,4 +45,5 @@ export async function addFamily(request: APIRequestContext, tree: string) {
   await link("chen", "unions", { partnerId: ids.get("nicole") });
   await link("ann", "unions", { partnerId: ids.get("antony") });
   await link("ann", "unions", { partnerId: ids.get("david") });
+  return ids;
 }

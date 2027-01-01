@@ -1,7 +1,8 @@
-import { type Ref, useCallback, useRef } from "react";
+import { type Ref, useCallback, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { FormattedMessage, useIntl } from "react-intl";
 
+import { DeletePersonDialog } from "./DeletePersonDialog";
 import { FirstPersonChoice } from "./FirstPersonChoice";
 import { MainName } from "./MainName";
 import { mainForms, usePerson } from "./people";
@@ -28,6 +29,8 @@ interface Props {
   onCloseForm: () => void;
   /** Prepares the page for the new person, and gives the function that shows them. */
   onAdded: (personId: string) => Promise<() => void>;
+  /** Shows the tree without this person. It gets the IDs of the people who had a link to them. */
+  onDeleted: (relativeIds: string[]) => Promise<void>;
   onClose: () => void;
 }
 
@@ -59,8 +62,10 @@ function ChosenPerson({
   onOpenForm,
   onCloseForm,
   onAdded,
+  onDeleted,
 }: Omit<Props, "ref" | "onClose">) {
   const { data: person, error, refetch } = usePerson(tree.id, personId);
+  const [isDeleting, setIsDeleting] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   // Two forms can be open at once, so closing one of them must not hide that the other one holds something.
   const unsaved = useRef({ details: false, links: false });
@@ -156,6 +161,24 @@ function ChosenPerson({
         onTyped={onLinksTyped}
         afterDeletion={addButton}
       />
+      <Button
+        className="react-aria-Button delete-person"
+        onPress={() => {
+          setIsDeleting(true);
+        }}
+      >
+        <FormattedMessage id="deletion.ask" />
+      </Button>
+      {isDeleting && (
+        <DeletePersonDialog
+          tree={tree}
+          person={person}
+          onDeleted={onDeleted}
+          onClose={() => {
+            setIsDeleting(false);
+          }}
+        />
+      )}
     </>
   );
 }

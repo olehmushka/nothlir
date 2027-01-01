@@ -45,6 +45,8 @@ interface Props {
   chosenId?: string;
   /** The chosen person, when they were just added. */
   added?: Added;
+  /** Someone whose card must be in the page, because it can get the focus. */
+  focusNextId?: string;
   placeOf?: RefObject<PlaceOf | null>;
   onChoose: (personId: string) => void;
   /** Opens the form for a relative of the chosen person. */
@@ -73,6 +75,7 @@ function MovingPicture({
   view,
   chosenId,
   added,
+  focusNextId,
   placeOf,
   onChoose,
   onAdd,
@@ -121,6 +124,7 @@ function MovingPicture({
     ...order.slice(0, 1),
     ...order.slice(-1),
     lastChosenId,
+    focusNextId,
     ...(focusedAt < 0 ? [] : order.slice(Math.max(0, focusedAt - 1), focusedAt + 2)),
   ]);
   const isNear = (box: Box) => near !== undefined && touches(box, near);

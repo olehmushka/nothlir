@@ -6,13 +6,14 @@ import { AddFirstPerson } from "./AddFirstPerson";
 import { DiscardDialog } from "./DiscardDialog";
 import { NotFoundPage } from "./NotFoundPage";
 import { cardId } from "./PersonCard";
+import { useForgetPerson } from "./people";
 import { PersonPanel } from "./PersonPanel";
 import { ReadingProblem } from "./ReadingProblem";
 import type { RelativeLink } from "./RelativeForm";
 import { centreName, chosenName } from "./treeAddress";
 import { type Added, type PlaceOf, TreePicture } from "./TreePicture";
 import { type Tree, useTree } from "./trees";
-import { useFirstPerson, useReadTreeView, useTreeView } from "./treeView";
+import { useFirstPerson, useReadFirstPerson, useReadTreeView, useTreeView } from "./treeView";
 import "./tree.css";
 
 /** The main page of a tree (KIN-026). The line with its name and tabs is in the frame. */
@@ -44,12 +45,26 @@ function TreeWithPanel({ tree }: { tree: Tree }) {
   const panelRef = useRef<HTMLElement>(null);
 
   const focusPanel = () => panelRef.current?.focus({ preventScroll: true });
+  /** The person who was just deleted, and the people who can get the focus now. */
+  const deleted = useRef<{ personId: string; focusIds: string[] }>(undefined);
+  const [focusNextId, setFocusNextId] = useState<string>();
+  const forgetPerson = useForgetPerson(tree.id);
+  const leaveDeleted = useEffectEvent(() => {
+    const gone = deleted.current;
+    deleted.current = undefined;
+    if (gone === undefined) return false;
+    const cards = gone.focusIds.map((id) => document.getElementById(cardId(id)));
+    (cards.find((card) => card !== null) ?? treeRef.current)?.focus({ preventScroll: true });
+    // Only now the page does not ask for this person any more, so it never shows that they are missing.
+    forgetPerson(gone.personId);
+    return true;
+  });
   // The focus follows the address, so this also works for the button "back" of the browser.
   const lastChosen = useRef("");
   useEffect(() => {
     if (chosen !== "") {
       panelRef.current?.focus({ preventScroll: true });
-    } else if (lastChosen.current !== "") {
+    } else if (!leaveDeleted() && lastChosen.current !== "") {
       // The person may be outside the view, and then they have no card.
       (document.getElementById(cardId(lastChosen.current)) ?? treeRef.current)?.focus({ preventScroll: true });
     }
@@ -112,9 +127,46 @@ function TreeWithPanel({ tree }: { tree: Tree }) {
     };
   };
 
+  const readFirstPerson = useReadFirstPerson(tree.id);
+  /**
+   * GEN-017: shows the tree without the chosen person, who is deleted now. When they were in the middle, one of their
+   * relatives comes there, or the first person of the tree when they had none.
+   */
+  const showWithoutChosen = async (relativeIds: string[]) => {
+    const wasMiddle = middle === undefined || middle === chosen;
+    let focusIds: string[] = [];
+    try {
+      const nextMiddle = wasMiddle ? (relativeIds[0] ?? (await readFirstPerson()).firstPerson?.personId) : middle;
+      if (nextMiddle !== undefined) {
+        // After this, the page has the new tree at once, and nothing blinks.
+        const shown = new Set((await readView(nextMiddle)).people.map(({ id }) => id));
+        focusIds = [...relativeIds.filter((id) => shown.has(id)), nextMiddle];
+      }
+    } catch {
+      // The person is deleted. When the page can't read the tree, it says so in the place of the tree.
+    }
+    deleted.current = { personId: chosen, focusIds };
+    setFocusNextId(focusIds.at(-1));
+    setAdded(undefined);
+    setAddress(
+      (old) => {
+        const changed = new URLSearchParams(old);
+        changed.delete(chosenName);
+        if (wasMiddle) {
+          if (relativeIds[0] === undefined) changed.delete(centreName);
+          else changed.set(centreName, relativeIds[0]);
+        }
+        return changed;
+      },
+      // The button "back" of the browser must not open a person who is gone.
+      { replace: true },
+    );
+  };
+
   /** Chooses another person. An empty ID closes the panel. */
   const go = (personId: string) => {
     setAdded(undefined);
+    setFocusNextId(undefined);
     setAddress((old) => {
       const changed = new URLSearchParams(old);
       if (personId === "") changed.delete(chosenName);
@@ -152,6 +204,7 @@ function TreeWithPanel({ tree }: { tree: Tree }) {
     treeId: tree.id,
     chosenId: chosen === "" ? undefined : chosen,
     added: added?.personId === chosen ? added : undefined,
+    focusNextId,
     placeOf,
     onChoose: choose,
     onAdd: openForm,
@@ -181,6 +234,7 @@ function TreeWithPanel({ tree }: { tree: Tree }) {
             focusPanel();
           }}
           onAdded={prepareAdded}
+          onDeleted={showWithoutChosen}
           onClose={close}
         />
       )}
@@ -203,6 +257,7 @@ interface AroundProps {
   treeId: string;
   chosenId: string | undefined;
   added: Added | undefined;
+  focusNextId: string | undefined;
   placeOf: RefObject<PlaceOf | null>;
   onChoose: (personId: string) => void;
   onAdd: (link: RelativeLink) => void;

@@ -93,6 +93,29 @@
   margin-block-end: var(--space-4);
 }
 
+.react-aria-Button.delete-person {
+  margin-block-start: var(--space-4);
+}
+
+.lost-links {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.lost-links > li {
+  padding-block: var(--space-1);
+}
+
+/* It gets the focus only so that it comes into view and is read aloud. */
+.deletion-news:focus {
+  outline: none;
+}
+
+.deletion-offer {
+  margin-block-end: var(--space-4);
+}
+
 /* The top of the panel always covers a part of it, so the heading must stop below that. */
 .form-heading {
   scroll-margin-block-start: 4rem;

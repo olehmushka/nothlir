@@ -113,3 +113,13 @@ In Hebrew and Arabic, the order of people goes from right to left.
 
 Opening a tree shows the tree view around the person who is shown first. Until the user chooses this person, it is the first one that was added. The list of
 people is a second page. An empty tree offers to add the first person.
+
+### KIN-027: The chosen person is shown next to the tree
+
+A click on a person in the tree shows their names, relatives and events in a panel, and the tree stays visible. On a phone, the panel
+covers the lower part of the screen. From the panel the user can show the tree around this person.
+
+### KIN-028: Relatives are added from the tree
+
+The chosen person has buttons in the tree to add a parent, a partner or a child. The form opens in the panel with this link already chosen, and the
+new person appears in the tree after saving.

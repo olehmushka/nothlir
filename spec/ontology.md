@@ -51,7 +51,7 @@ flowchart LR
 | Attribute | Person | What was true for a period: residence, occupation, education, religion, nationality, title, military service | Many |
 | Association | Person | Another link to a person: friend, neighbour, other | Many |
 | Absence | Person | A type of event did not happen, such as "never married" | Many |
-| Union kind | Union | Marriage, civil partnership or living together | One |
+| Union kind | Union | Marriage, civil partnership, living together or not known | One |
 | Date | Event | When it happened | One |
 | Location | Event | The place where it happened | One |
 | Participation | Event | Who took part, and the role: main person, witness, godparent, officiant, informant, other | Many |
@@ -116,7 +116,14 @@ these links and are never stored.
 
 ### ONT-021: A third birth parent is a conflict
 
-A person may have two birth parents and two genetic parents. One more of the same kind is a conflict to resolve.
+A person may have two birth parents and two genetic parents. One more of the same kind is a conflict to resolve. Two birth mothers,
+or two birth fathers, are a conflict too. All of them are kept until the user decides, and the conflict is clearly marked on
+the card of the person and on their page.
+
+Until the application can resolve conflicts (M02), it refuses such a parent and gives the reason.
+
+- Given Ann with the birth mother Alice, when Olena is added as another birth mother, then both are kept and Ann is marked as having a conflict.
+- Given Ann with the birth mother Alice, when Olena is added as an adoptive mother, then there is no conflict.
 
 ### ONT-022: Nobody is their own ancestor
 
@@ -128,6 +135,9 @@ Parentages that are not rejected must not make a circle through birth or genetic
 
 Its events tell the story, so the same couple may marry, divorce and marry again in one union. Another partner means another
 union. A person may have any number of unions, also at the same time. The partners may have any sex.
+
+When the user adds a union that exists, it is refused and the existing one is shown. When an import brings the same couple twice,
+the import is not refused: the two become one union with the events of both.
 
 ### ONT-024: An unknown partner is a person without a name
 

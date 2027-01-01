@@ -150,33 +150,40 @@ func (s *Store) PersonForChange(ctx context.Context, tree, id shared.ID) (geneal
 // Person returns genealogy.ErrNotFound if there is no such person in this tree.
 func (s *Store) Person(ctx context.Context, tree, id shared.ID) (genealogy.Person, error) {
 	person := genealogy.Person{ID: id, Tree: tree}
-	// All four are nil when the person has no row for the sex.
-	var (
-		sexID   *shared.ID
-		status  *genealogy.Status
-		version *int64
-		value   *genealogy.SexValue
-	)
+	var sex sexColumns
 	err := s.database.Connection(ctx).QueryRow(ctx,
 		`SELECT people.version, people.main_name, sexes.id, sexes.status, sexes.version, sexes.value
 		FROM nothlir.people LEFT JOIN nothlir.sexes ON sexes.tree = people.tree AND sexes.person = people.id
 		WHERE people.tree = $1 AND people.id = $2`, tree, id).Scan(
-		&person.Version, &person.ChosenName, &sexID, &status, &version, &value)
+		&person.Version, &person.ChosenName, &sex.id, &sex.status, &sex.version, &sex.value)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return genealogy.Person{}, genealogy.ErrNotFound
 	}
 	if err != nil {
 		return genealogy.Person{}, fmt.Errorf("cannot read the person: %w", err)
 	}
-	if sexID != nil {
-		person.Sex = &genealogy.Sex{ID: *sexID, Status: *status, Version: *version, Value: *value}
-	}
+	person.Sex = sex.claim()
 	names, err := s.names(ctx, tree, id)
 	if err != nil {
 		return genealogy.Person{}, fmt.Errorf("cannot read the names: %w", err)
 	}
 	person.Names = names[id]
 	return person, nil
+}
+
+// sexColumns are read with a LEFT JOIN. All four are nil when the person has no row for the sex.
+type sexColumns struct {
+	id      *shared.ID
+	status  *genealogy.Status
+	version *int64
+	value   *genealogy.SexValue
+}
+
+func (c sexColumns) claim() *genealogy.Sex {
+	if c.id == nil {
+		return nil
+	}
+	return &genealogy.Sex{ID: *c.id, Status: *c.status, Version: *c.version, Value: *c.value}
 }
 
 // names returns the names of each of these people. It reads them and their forms with one query, so a change at the same

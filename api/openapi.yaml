@@ -476,6 +476,53 @@ paths:
                 $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/parentages:
+    post:
+      operationId: addParentage
+      summary: Links a person to one of their parents, who is already in the tree (ONT-020).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          description: The child.
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewParentage"
+      responses:
+        "201":
+          description: The new link.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Parentage"
+        "404":
+          description: >-
+            The child, the parent or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: >-
+            The code is parentage_kind_unknown, parentage_exists when the two people have a link of this kind, own_parent (ONT-031),
+            own_ancestor (ONT-022), or one of these from ONT-021: third_birth_parent, third_genetic_parent, second_birth_mother or
+            second_birth_father.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   responses:
     Error:
@@ -722,6 +769,34 @@ components:
           $ref: "#/components/schemas/Version"
         value:
           $ref: "#/components/schemas/SexValue"
+    ParentageKind:
+      type: string
+      description: Birth is what the records say. Genetic means that it was proved, for example by DNA (ONT-020).
+      enum: [birth, genetic, adoptive, foster, step, guardian, other]
+    NewParentage:
+      type: object
+      required: [parentId, kind]
+      properties:
+        parentId:
+          $ref: "#/components/schemas/ID"
+        kind:
+          $ref: "#/components/schemas/ParentageKind"
+    Parentage:
+      type: object
+      required: [id, status, version, kind, childId, parentId]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        status:
+          $ref: "#/components/schemas/ClaimStatus"
+        version:
+          $ref: "#/components/schemas/Version"
+        kind:
+          $ref: "#/components/schemas/ParentageKind"
+        childId:
+          $ref: "#/components/schemas/ID"
+        parentId:
+          $ref: "#/components/schemas/ID"
     NameChange:
       type: object
       description: It holds the whole name, and not only the changed values. A form that is not here is removed.
@@ -813,5 +888,13 @@ components:
         - name_type_unknown
         - name_without_form
         - not_found
+        - own_ancestor
+        - own_parent
+        - parentage_exists
+        - parentage_kind_unknown
+        - second_birth_father
+        - second_birth_mother
         - sex_malformed
+        - third_birth_parent
+        - third_genetic_parent
         - tree_name_empty

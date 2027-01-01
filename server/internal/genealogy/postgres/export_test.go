@@ -4,4 +4,5 @@ package postgres
 const (
 	SelectListPart     = selectListPart
 	SelectFilteredPart = selectFilteredPart
+	SelectIsAncestor   = selectIsAncestor
 )

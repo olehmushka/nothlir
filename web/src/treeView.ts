@@ -8,15 +8,25 @@ type TreeStart = components["schemas"]["TreeStart"];
 type FirstPerson = components["schemas"]["FirstPerson"];
 type TreeView = components["schemas"]["TreeView"];
 
-/** Asks around whom the tree opens (KIN-026). An empty tree has nobody. */
-export function useFirstPerson(treeId: string) {
-  return useQuery<TreeStart, TreeError>({
+/** The question around whom the tree opens (KIN-026). An empty tree has nobody. */
+function firstPersonQuestion(treeId: string) {
+  return queryOptions<TreeStart, TreeError>({
     queryKey: firstPersonKey(treeId),
     queryFn: ({ signal }) =>
       ask(signal, (stop) =>
         client.GET("/api/trees/{treeId}/first-person", { params: { path: { treeId } }, signal: stop }),
       ),
   });
+}
+
+export function useFirstPerson(treeId: string) {
+  return useQuery(firstPersonQuestion(treeId));
+}
+
+/** Gives a function that reads who is first now, and remembers it for the page. */
+export function useReadFirstPerson(treeId: string) {
+  const queries = useQueryClient();
+  return () => queries.query(firstPersonQuestion(treeId));
 }
 
 /** Chooses who is first. If the choice that the user saw is old, the error has the newer one (MAP-009). */

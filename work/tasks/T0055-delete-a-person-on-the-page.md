@@ -2,7 +2,7 @@
 id: T0055
 title: Delete a person on the page
 epic: E003
-status: todo
+status: done
 depends: [T0048, T0053]
 spec: [GEN-017, GEN-025, MAP-009, MAP-010]
 decisions: [D0007, D0012]
@@ -25,12 +25,12 @@ The user deletes a person from the panel, after seeing what will be lost.
 
 ## Acceptance criteria
 
-- [ ] GEN-017: before Antony is deleted, the question names Ann, Kevin and Elizabeth with their links. It says that these people stay.
-- [ ] GEN-025: for a person who joins two parts, the user can keep them without a name. The card then says that the name is not known.
-- [ ] GEN-025: when the server does not know, the text says "may", and the same offer is there.
-- [ ] After the deletion, the tree is drawn again without the person, and the focus is on a card that exists.
-- [ ] MAP-009: when the links changed in another window, the question shows the current ones and asks again.
-- [ ] MAP-010: all of this works by touch on a phone 360 pixels wide.
+- [x] GEN-017: before Antony is deleted, the question names Ann, Kevin and Elizabeth with their links. It says that these people stay.
+- [x] GEN-025: for a person who joins two parts, the user can keep them without a name. The card then says that the name is not known.
+- [x] GEN-025: when the server does not know, the text says "may", and the same offer is there.
+- [x] After the deletion, the tree is drawn again without the person, and the focus is on a card that exists.
+- [x] MAP-009: when the links changed in another window, the question shows the current ones and asks again.
+- [x] MAP-010: all of this works by touch on a phone 360 pixels wide.
 
 ## Verify
 

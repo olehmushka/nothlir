@@ -113,6 +113,16 @@ export function useForgetViews(treeId: string) {
   };
 }
 
+/** Gives a function that forgets a deleted person, when the page does not show them any more. */
+export function useForgetPerson(treeId: string) {
+  const queries = useQueryClient();
+  const forgetViews = useForgetViews(treeId);
+  return (personId: string) => {
+    queries.removeQueries({ queryKey: personKey(treeId, personId) });
+    forgetViews();
+  };
+}
+
 /** Gives the values of a new person for the server. The name is the one at birth (GEN-041), and both can be left out. */
 export function newPerson(name: NameValues, sex: SexValue | null): NewPerson {
   const forms = formsToSend(name);
@@ -135,7 +145,7 @@ export function useAddPerson(treeId: string) {
   });
 }
 
-interface PersonPath {
+export interface PersonPath {
   treeId: string;
   personId: string;
 }
@@ -218,6 +228,26 @@ export function useChangeSex(path: PersonPath) {
         signal,
       }),
     (person, newer) => ({ ...person, sex: newer }),
+  );
+}
+
+/**
+ * Removes all names and the sex that the user saw. The person stays with all links (GEN-025). If something is not the
+ * current one, the error has the newer person (MAP-009).
+ */
+export function useRemoveNamesAndSex(path: PersonPath) {
+  return useChangePerson<Person, Person>(
+    path,
+    ({ names, sex }, signal) =>
+      client.POST("/api/trees/{treeId}/people/{personId}/names-and-sex/removal", {
+        params: { path },
+        body: {
+          names: names.map(({ id, version }) => ({ id, version })),
+          ...(sex !== undefined && { sex: { id: sex.id, version: sex.version } }),
+        },
+        signal,
+      }),
+    (person, newer) => newer ?? person,
   );
 }
 

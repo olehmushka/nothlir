@@ -53,6 +53,9 @@ const listKey = ["trees"];
 const treeKey = (id: string) => ["trees", id];
 /** The start of the keys of all lists of people of a tree, one list for each filter. */
 export const peopleListKey = (treeId: string) => ["peopleList", treeId];
+export const firstPersonKey = (treeId: string) => ["firstPerson", treeId];
+/** The start of the keys of all views of a tree, one view around each person. */
+export const treeViewKey = (treeId: string) => ["treeView", treeId];
 
 export function newQueryClient() {
   return new QueryClient({
@@ -127,8 +130,9 @@ function useKeepTree() {
     queries.setQueryData(treeKey(tree.id), tree);
     // The list could still have the old name, so the next page reads it again.
     queries.removeQueries({ queryKey: listKey, exact: true });
-    // The languages of the tree decide which names the list of people shows, and in which order.
+    // The languages of the tree decide which names the list of people and the tree view show, and in which order.
     void queries.resetQueries({ queryKey: peopleListKey(tree.id) });
+    void queries.resetQueries({ queryKey: treeViewKey(tree.id) });
   };
 }
 

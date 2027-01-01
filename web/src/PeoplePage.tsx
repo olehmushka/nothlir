@@ -3,7 +3,7 @@ import { Input, Label, SearchField } from "react-aria-components";
 import { FormattedMessage } from "react-intl";
 import { Link, useParams, useSearchParams } from "react-router";
 
-import { NameText } from "./NameText";
+import { AddFirstPerson } from "./AddFirstPerson";
 import { NotFoundPage } from "./NotFoundPage";
 import { usePeople } from "./people";
 import { PeopleRows } from "./PeopleRows";
@@ -49,11 +49,6 @@ function People({ tree }: { tree: Tree }) {
       <h1>
         <FormattedMessage id="people.heading" />
       </h1>
-      <p>
-        <Link to={`/trees/${tree.id}`}>
-          <NameText>{tree.name}</NameText>
-        </Link>
-      </p>
       {!isEmptyTree && (
         <>
           <p>
@@ -75,11 +70,7 @@ function People({ tree }: { tree: Tree }) {
         {list.isPending && <FormattedMessage id="reading.waiting" />}
         {people?.length === 0 && <FormattedMessage id={isEmptyTree ? "people.none" : "people.noneFound"} />}
       </p>
-      {isEmptyTree && (
-        <Link to={`/trees/${tree.id}/people/new`}>
-          <FormattedMessage id="people.addFirst" />
-        </Link>
-      )}
+      {isEmptyTree && <AddFirstPerson treeId={tree.id} />}
       {people === undefined && list.isError && <ReadingProblem onTryAgain={() => void list.refetch()} />}
       {people !== undefined && people.length > 0 && (
         // A new key for each filter, so that the list starts from its first row again.

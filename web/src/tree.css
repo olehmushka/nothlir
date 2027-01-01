@@ -1,0 +1,65 @@
+/* The main page of a tree. It is as high as the window, and only the tree inside it moves. */
+.tree-frame {
+  position: relative;
+  block-size: 100dvh;
+}
+
+.tree-frame > main {
+  min-block-size: 0;
+  overflow: auto;
+}
+
+/* The state of the server takes no line here. It shows only a problem, in a corner over the tree. */
+.tree-frame > footer {
+  position: absolute;
+  inset-block-end: var(--space-2);
+  inset-inline-start: var(--space-2);
+  max-inline-size: calc(100% - 2 * var(--space-2));
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+/* A screen reader still finds the state, but nobody can see it. */
+.tree-frame > footer:has([data-quiet]) {
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The focus of the keyboard must not go to a button that nobody can see. */
+.tree-frame [data-quiet] > .react-aria-Button {
+  display: none;
+}
+
+.tree-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 100%;
+  text-align: center;
+}
+
+.person-card {
+  max-inline-size: min(100%, 20rem);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-control-line);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.person-card:hover {
+  background: var(--color-hover);
+}
+
+/* The name in the second language has its own line. */
+.person-card bdi {
+  display: block;
+}

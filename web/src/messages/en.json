@@ -55,6 +55,7 @@
   "sex.other": "Other",
   "sex.unknown": "Unknown",
   "tree.changed": "The tree was changed after you opened it. These are the newer values. What you typed is still in the form.",
+  "tree.family": "Family",
   "tree.findLanguage": "Find a language",
   "tree.languagesEqual": "Choose two different languages, or no second language.",
   "tree.mainLanguage": "Main language for names",
@@ -69,9 +70,12 @@
   "tree.saved": "Saved",
   "tree.secondLanguage": "Second language for names",
   "tree.settings": "Settings",
+  "tree.tabs": "Pages of the tree",
   "tree.useNewer": "Use the newer values",
   "trees.create": "Create a tree",
   "trees.createFirst": "Create the first tree",
   "trees.heading": "Your trees",
-  "trees.none": "You have no trees yet."
+  "trees.none": "You have no trees yet.",
+  "view.aroundFirst": "Show the tree around the first person",
+  "view.notInTree": "This person is not in the tree."
 }

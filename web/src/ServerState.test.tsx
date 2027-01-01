@@ -167,3 +167,24 @@ test("an old answer does not replace the answer to a newer question", async () =
 
   expect(shownState()).toBe(texts.en.works);
 });
+
+test("on the page of a tree, only a problem with the server takes space", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState(null, "", "/trees/0199a000-0000-7000-8000-000000000001");
+  fetchMock.mockImplementation(answers.noConnection);
+  render(<App />);
+  const isQuiet = () => screen.getByRole("status").parentElement?.hasAttribute("data-quiet");
+  // Nothing is known yet, so the page does not show a box that goes away a moment later.
+  expect(isQuiet()).toBe(true);
+
+  await vi.waitFor(() => {
+    expect(shownState()).toBe(texts.en.noConnection);
+  });
+  expect(isQuiet()).toBe(false);
+  fetchMock.mockImplementation(answers.works);
+  await user.click(screen.getByRole("button", { name: "Ask again" }));
+  await vi.waitFor(() => {
+    expect(shownState()).toBe(texts.en.works);
+  });
+  expect(isQuiet()).toBe(true);
+});

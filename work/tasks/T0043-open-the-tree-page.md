@@ -2,7 +2,7 @@
 id: T0043
 title: Open a tree on its tree page
 epic: E003
-status: todo
+status: done
 depends: [T0041]
 spec: [KIN-026, MAP-010, MAP-012, MAP-013]
 decisions: [D0004, D0007]
@@ -28,13 +28,13 @@ Opening a tree shows a page that fills the window, with the first person in the 
 
 ## Acceptance criteria
 
-- [ ] KIN-026: a tree opens around its first person. The list of people and the settings are one press away.
-- [ ] KIN-026: an empty tree offers to add the first person. After saving, the tree opens around them.
-- [ ] An address with a person who is not in the tree says so, and offers to open the tree around the first person.
-- [ ] The button "back" of the browser returns to the person who was in the middle before.
-- [ ] MAP-010, MAP-012: on a phone 360 pixels wide, in all three languages, the page itself does not move sideways.
-- [ ] MAP-013: all texts are easy to read in the light and the dark theme.
-- [ ] The browser sends no request to another server.
+- [x] KIN-026: a tree opens around its first person. The list of people and the settings are one press away.
+- [x] KIN-026: an empty tree offers to add the first person. After saving, the tree opens around them.
+- [x] An address with a person who is not in the tree says so, and offers to open the tree around the first person.
+- [x] The button "back" of the browser returns to the person who was in the middle before.
+- [x] MAP-010, MAP-012: on a phone 360 pixels wide, in all three languages, the page itself does not move sideways.
+- [x] MAP-013: all texts are easy to read in the light and the dark theme.
+- [x] The browser sends no request to another server.
 
 ## Verify
 

@@ -9,7 +9,8 @@ body {
   margin: 0;
   background: var(--color-page);
   color: var(--color-text);
-  font-family: system-ui, sans-serif;
+  /* The first family has no Hebrew letters, so the browser takes them from the second one. */
+  font-family: "IBM Plex Sans", "IBM Plex Sans Hebrew", system-ui, sans-serif;
   font-size: var(--text-normal);
   line-height: 1.4;
   /* A long word goes to the next line, so it can't make the page wider than a phone (MAP-010). */
@@ -24,6 +25,7 @@ p {
 
 h1,
 h2 {
+  font-weight: 600;
   line-height: 1.2;
 }
 

@@ -10,7 +10,9 @@ import { createTree } from "./trees";
 const pages = [
   { path: "/", text: "trees.heading" },
   { path: "/trees/new", text: "tree.mainLanguage" },
-  { path: "/trees/:tree", text: "tree.settings" },
+  { path: "/trees/:tree", text: "tree.family" },
+  { path: "/trees/:tree?around=0199a000-0000-7000-8000-00000000000f", text: "view.notInTree" },
+  { path: "/trees/:tree/settings", text: "tree.mainLanguage" },
   { path: "/trees/:tree/people", text: "people.find" },
   { path: "/trees/:tree/people/new", text: "name.surnameAtBirth" },
   { path: "/trees/:tree/people/:person", text: "sex.heading" },
@@ -18,6 +20,31 @@ const pages = [
 ] as const;
 
 const longName = "Wolfeschlegelsteinhausenbergerdorff".repeat(2);
+
+const ownServer = "http://127.0.0.1:8080";
+
+test("no page sends a request to another server, and the fonts come from ours", async ({ page, request }) => {
+  const addresses: string[] = [];
+  page.on("request", (sent) => addresses.push(sent.url()));
+  for (const { path, text } of pages) {
+    await page.goto(await createPage(request, path));
+    await expectWorkingPage(page, english, text);
+  }
+  await changeLanguage(page, english, hebrew);
+  await expectWorkingPage(page, hebrew, "notFound.heading");
+  const loaded = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].filter(({ status }) => status === "loaded").map(({ family }) => family.replaceAll('"', ""));
+    });
+
+  await expect.poll(loaded).toContain("IBM Plex Sans");
+  await expect.poll(loaded).toContain("IBM Plex Sans Hebrew");
+  expect(addresses.some((address) => address.endsWith(".woff2"))).toBe(true);
+  // A "data:" address is a part of the page itself.
+  const others = addresses.filter((address) => !address.startsWith("data:") && new URL(address).origin !== ownServer);
+  expect(others).toEqual([]);
+});
 
 test("the page shows that the server and the database work", async ({ page }) => {
   await page.goto("/");

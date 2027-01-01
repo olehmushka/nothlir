@@ -12,6 +12,7 @@ import { PeoplePage } from "./PeoplePage";
 import { PersonPage } from "./PersonPage";
 import { TreePage } from "./TreePage";
 import { newQueryClient } from "./trees";
+import { TreeSettingsPage } from "./TreeSettingsPage";
 
 export function App() {
   const [queryClient] = useState(newQueryClient);
@@ -25,6 +26,7 @@ export function App() {
               <Route index element={<FirstPage />} />
               <Route path="trees/new" element={<NewTreePage />} />
               <Route path="trees/:treeId" element={<TreePage />} />
+              <Route path="trees/:treeId/settings" element={<TreeSettingsPage />} />
               <Route path="trees/:treeId/people" element={<PeoplePage />} />
               <Route path="trees/:treeId/people/new" element={<NewPersonPage />} />
               <Route path="trees/:treeId/people/:personId" element={<PersonPage />} />

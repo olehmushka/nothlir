@@ -33,8 +33,11 @@ export function ServerState() {
     setQuestion(question + 1);
   }
 
+  // The page of a tree shows only a problem. The first answer is not there yet when a page opens, so this is not a problem.
+  const isQuiet = state === "works" || (state === "waiting" && question === 1);
+
   return (
-    <div className="server-state">
+    <div className="server-state" data-quiet={isQuiet || undefined}>
       {/* A screen reader reads each change in this element aloud, so the element itself always stays on the page. */}
       <p role="status">
         <FormattedMessage id={messageIds[state]} />

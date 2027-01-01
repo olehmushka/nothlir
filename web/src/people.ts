@@ -2,7 +2,7 @@ import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryCli
 
 import { client } from "./api";
 import type { components } from "./api.gen";
-import { ask, peopleListKey, type Tree, type TreeError } from "./trees";
+import { ask, firstPersonKey, peopleListKey, type Tree, type TreeError, treeViewKey } from "./trees";
 
 export type Person = components["schemas"]["Person"];
 export type ListedPerson = components["schemas"]["ListedPerson"];
@@ -66,17 +66,19 @@ function everyoneOnce({ pages }: InfiniteData<PeoplePart>): ListedPerson[] {
   return [...everyone.values()];
 }
 
-/** Gives a function that makes the lists of people of a tree forget what they have, because their order can be old. */
-function useForgetLists(treeId: string) {
+/** Gives a function that forgets everything that shows many people of a tree, because names and orders can be old. */
+function useForgetViews(treeId: string) {
   const queries = useQueryClient();
   return () => {
-    void queries.resetQueries({ queryKey: peopleListKey(treeId) });
+    for (const queryKey of [peopleListKey(treeId), firstPersonKey(treeId), treeViewKey(treeId)]) {
+      void queries.resetQueries({ queryKey });
+    }
   };
 }
 
 export function useAddPerson(treeId: string) {
   const queries = useQueryClient();
-  const forgetLists = useForgetLists(treeId);
+  const forgetViews = useForgetViews(treeId);
   return useMutation<Person, TreeError, NewPerson>({
     mutationFn: (person) =>
       ask(undefined, (stop) =>
@@ -86,7 +88,7 @@ export function useAddPerson(treeId: string) {
       queries.setQueryData(personKey(treeId, person.id), person);
     },
     // Also after a problem, because the server can save a change and its answer can still get lost.
-    onSettled: forgetLists,
+    onSettled: forgetViews,
   });
 }
 
@@ -162,7 +164,7 @@ function useChangePerson<Change, Newer>(
   withNewer: (person: Person, newer: Newer | undefined) => Person,
 ) {
   const queries = useQueryClient();
-  const forgetLists = useForgetLists(treeId);
+  const forgetViews = useForgetViews(treeId);
   const queryKey = personKey(treeId, personId);
   return useMutation<Person, TreeError<Newer>, Change>({
     // Changes of one person go one after another, so an older answer can't replace a newer one.
@@ -182,7 +184,7 @@ function useChangePerson<Change, Newer>(
         void queries.invalidateQueries({ queryKey });
       }
     },
-    onSettled: forgetLists,
+    onSettled: forgetViews,
   });
 }
 

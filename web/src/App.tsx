@@ -5,6 +5,7 @@ import { BrowserRouter, Route, Routes } from "react-router";
 import { FirstPage } from "./FirstPage";
 import { Frame } from "./Frame";
 import { LanguageProvider } from "./LanguageProvider";
+import { NewPersonPage } from "./NewPersonPage";
 import { NewTreePage } from "./NewTreePage";
 import { NotFoundPage } from "./NotFoundPage";
 import { PersonPage } from "./PersonPage";
@@ -23,6 +24,7 @@ export function App() {
               <Route index element={<FirstPage />} />
               <Route path="trees/new" element={<NewTreePage />} />
               <Route path="trees/:treeId" element={<TreePage />} />
+              <Route path="trees/:treeId/people/new" element={<NewPersonPage />} />
               <Route path="trees/:treeId/people/:personId" element={<PersonPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

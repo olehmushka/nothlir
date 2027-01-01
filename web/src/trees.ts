@@ -12,14 +12,22 @@ export interface TreeValues {
   secondLanguage: string | null;
 }
 
-export type TreeProblem = "noConnection" | "refused" | "badRequest" | "notFound" | "nameEmpty" | "languagesEqual" | "changed";
+export type TreeProblem =
+  | "noConnection"
+  | "refused"
+  | "badRequest"
+  | "notFound"
+  | "nameEmpty"
+  | "languagesEqual"
+  | "nameWithoutForm"
+  | "changed";
 
 /** Says why the server did not do what the page asked. */
-export class TreeError extends Error {
+export class TreeError<Newer = unknown> extends Error {
   constructor(
     readonly problem: TreeProblem,
-    /** The current tree, when the problem is "changed". */
-    readonly newer?: Tree,
+    /** The current value, when the problem is "changed". A sex that is unknown now is left out. */
+    readonly newer?: Newer,
   ) {
     super(problem);
   }
@@ -30,6 +38,15 @@ const problems: Partial<Record<string, TreeProblem>> = {
   not_found: "notFound",
   tree_name_empty: "nameEmpty",
   languages_equal: "languagesEqual",
+  name_without_form: "nameWithoutForm",
+};
+
+// Where the answer to an old version has the newer value.
+const newerFields: Partial<Record<string, string>> = {
+  tree_changed: "tree",
+  name_changed: "name",
+  main_name_changed: "person",
+  sex_changed: "sex",
 };
 
 const listKey = ["trees"];
@@ -73,7 +90,7 @@ export function useCreateTree() {
 /** Changes the tree that the user saw. If it is not the current one, the error has the newer tree (MAP-009). */
 export function useChangeTree() {
   const keep = useKeepTree();
-  return useMutation<Tree, TreeError, { seen: Tree; values: TreeValues }>({
+  return useMutation<Tree, TreeError<Tree>, { seen: Tree; values: TreeValues }>({
     mutationFn: ({ seen, values }) =>
       ask(undefined, (stop) =>
         client.PUT("/api/trees/{treeId}", {
@@ -130,8 +147,10 @@ function toTreeError(error: unknown): TreeError {
   if (typeof error !== "object" || error === null || !("code" in error)) {
     return new TreeError("noConnection");
   }
-  if (error.code === "tree_changed" && "tree" in error) {
-    return new TreeError("changed", error.tree as Tree);
+  const code = String(error.code);
+  const field = newerFields[code];
+  if (field !== undefined) {
+    return new TreeError("changed", (error as Record<string, unknown>)[field]);
   }
-  return new TreeError(problems[String(error.code)] ?? "refused");
+  return new TreeError(problems[code] ?? "refused");
 }

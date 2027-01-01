@@ -34,3 +34,24 @@
 .name-form legend {
   padding-inline: var(--space-1);
 }
+
+.person-section {
+  margin-block-end: var(--space-4);
+}
+
+.main-name {
+  margin: 0;
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.react-aria-Button.add-name {
+  margin-block-end: var(--space-4);
+}
+
+/* On a narrow screen the buttons go to the next line. */
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

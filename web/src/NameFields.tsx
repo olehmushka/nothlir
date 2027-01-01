@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Input, Label, RadioGroup, TextField } from "react-aria-components";
+import { Button, Input, Label, RadioGroup, TextField } from "react-aria-components";
 import { FormattedMessage, useIntl } from "react-intl";
 
 import { Choice } from "./Choice";
@@ -7,7 +7,7 @@ import { useLanguage } from "./LanguageContext";
 import { NameLanguageSelect } from "./NameLanguageSelect";
 import { nameOfLanguage } from "./nameLanguages";
 import { NameText } from "./NameText";
-import { emptyForm, type FormValues, fullNameOf, hasText, type NameValues, originalOf } from "./nameValues";
+import { emptyForm, type FormValues, fullNameOf, hasText, type NameValues, originalOf, withoutForm } from "./nameValues";
 import "./person.css";
 
 interface Props {
@@ -15,10 +15,12 @@ interface Props {
   onChange: (values: NameValues) => void;
   /** It says which surname the user should type, such as the one at birth (GEN-041). */
   surnameLabel: string;
+  /** Shows a button that removes a form. A name has at least one form, so the last one has no button. */
+  canRemoveForms?: boolean;
 }
 
 /** The fields of one name, with all its forms. */
-export function NameFields({ values, onChange, surnameLabel }: Props) {
+export function NameFields({ values, onChange, surnameLabel, canRemoveForms = false }: Props) {
   const intl = useIntl();
   const { forms } = values;
   // The user can type in the first form at once, and then in each form that they add.
@@ -35,6 +37,13 @@ export function NameFields({ values, onChange, surnameLabel }: Props) {
             onChange({ ...values, forms: forms.map((one) => (one === form ? { ...one, ...change } : one)) });
           }}
           surnameLabel={surnameLabel}
+          onRemove={
+            canRemoveForms && forms.length > 1
+              ? () => {
+                  onChange(withoutForm(values, index));
+                }
+              : undefined
+          }
           autoFocus={index === formToFocus}
         />
       ))}
@@ -58,10 +67,11 @@ interface FormFieldsProps {
   values: FormValues;
   onChange: (change: Partial<FormValues>) => void;
   surnameLabel: string;
+  onRemove?: () => void;
   autoFocus: boolean;
 }
 
-function FormFields({ values, onChange, surnameLabel, autoFocus }: FormFieldsProps) {
+function FormFields({ values, onChange, surnameLabel, onRemove, autoFocus }: FormFieldsProps) {
   const intl = useIntl();
   const { language: pageLanguage } = useLanguage();
   const { language, givenName, surname, fullName } = values;
@@ -101,6 +111,11 @@ function FormFields({ values, onChange, surnameLabel, autoFocus }: FormFieldsPro
           }
         }}
       />
+      {onRemove !== undefined && (
+        <Button onPress={onRemove}>
+          <FormattedMessage id="name.removeForm" />
+        </Button>
+      )}
     </fieldset>
   );
 }

@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
 
 /** Adds a person with a birth name without the page, for a test that is not about adding them. */
 export async function addPerson(
@@ -22,4 +22,9 @@ export async function addPerson(
   });
   expect(answer.status()).toBe(201);
   return (await answer.json()) as { id: string };
+}
+
+/** The part of the page with one name or with the sex. It has the text of its heading. */
+export function section(page: Page, heading: string) {
+  return page.getByRole("region", { name: heading, exact: true });
 }

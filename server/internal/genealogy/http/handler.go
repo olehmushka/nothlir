@@ -107,6 +107,47 @@ func (h *Handler) ChangeName(ctx context.Context, request api.ChangeNameRequestO
 	return api.ChangeName200JSONResponse(message(person)), nil
 }
 
+// DeleteName deletes a name with all its forms. The answer to an old version holds the current name.
+func (h *Handler) DeleteName(ctx context.Context, request api.DeleteNameRequestObject) (api.DeleteNameResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id := shared.ID(request.NameId)
+	person, err := h.service.DeleteName(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId), id, request.Params.Version)
+	switch {
+	case errors.Is(err, genealogy.ErrNotFound):
+		return api.DeleteName404JSONResponse{Code: api.NotFound}, nil
+	case errors.Is(err, genealogy.ErrChanged):
+		// The name is always there, because only a name that exists has another version.
+		name, _ := person.Name(id)
+		return api.DeleteName409JSONResponse{Code: api.NameChanged, Name: nameMessage(name)}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.DeleteName200JSONResponse(message(person)), nil
+}
+
+// ChooseMainName makes a name the main one. The answer to an old version holds the current person, because the newer main
+// name can be one that the user has not seen.
+func (h *Handler) ChooseMainName(ctx context.Context, request api.ChooseMainNameRequestObject) (api.ChooseMainNameResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	person, err := h.service.ChooseMainName(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId),
+		request.Body.Version, shared.ID(request.Body.NameId))
+	switch {
+	case errors.Is(err, genealogy.ErrNotFound):
+		return api.ChooseMainName404JSONResponse{Code: api.NotFound}, nil
+	case errors.Is(err, genealogy.ErrChanged):
+		return api.ChooseMainName409JSONResponse{Code: api.MainNameChanged, Person: message(person)}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.ChooseMainName200JSONResponse(message(person)), nil
+}
+
 // ChangeSex sets, changes or clears the sex, or answers with the code of the refusal. The answer to an older sex holds
 // the current one.
 func (h *Handler) ChangeSex(ctx context.Context, request api.ChangeSexRequestObject) (api.ChangeSexResponseObject, error) {
@@ -184,7 +225,7 @@ func nameValues(nameType api.NameType, forms []api.NewNameForm) genealogy.NewNam
 
 func message(person genealogy.Person) api.Person {
 	// The list is never nil, because the client expects [] and not null.
-	answer := api.Person{Id: api.ID(person.ID), Names: make([]api.Name, 0, len(person.Names))}
+	answer := api.Person{Id: api.ID(person.ID), Version: person.Version, Names: make([]api.Name, 0, len(person.Names))}
 	for _, name := range person.Names {
 		answer.Names = append(answer.Names, nameMessage(name))
 	}

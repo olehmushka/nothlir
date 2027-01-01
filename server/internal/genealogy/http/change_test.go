@@ -13,6 +13,7 @@ const koval = `{"language":"en","original":true,"fullName":"Olena Koval"}`
 // personIn reads the parts of an answer that these tests need.
 func personIn(t *testing.T, body string) (person struct {
 	ID, MainNameID string
+	Version        int64
 	Names          []json.RawMessage
 	Sex            json.RawMessage
 }) {

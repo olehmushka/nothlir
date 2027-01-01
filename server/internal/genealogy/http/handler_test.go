@@ -64,6 +64,23 @@ func (s *store) SaveName(_ context.Context, _ shared.ID, changed genealogy.Name)
 	return nil
 }
 
+// DeleteName makes a new list, because a person that was read before must not change.
+func (s *store) DeleteName(_ context.Context, _, id shared.ID) error {
+	for i := range s.people {
+		s.people[i].Names = slices.DeleteFunc(slices.Clone(s.people[i].Names), func(name genealogy.Name) bool { return name.ID == id })
+	}
+	return nil
+}
+
+func (s *store) SaveMainName(_ context.Context, changed genealogy.Person) error {
+	for i := range s.people {
+		if s.people[i].ID == changed.ID {
+			s.people[i].Version, s.people[i].ChosenName = changed.Version, changed.ChosenName
+		}
+	}
+	return nil
+}
+
 func (s *store) SaveSex(_ context.Context, changed genealogy.Person) error {
 	for i := range s.people {
 		if s.people[i].ID == changed.ID {
@@ -109,16 +126,16 @@ func TestAddedPersonIsGiven(t *testing.T) {
 		// want has the signs PERSON, NAME0, NAME1 and SEX in place of the IDs.
 		want string
 	}{
-		{"GEN-040: without anything", `{}`, `{"id":"PERSON","names":[]}`},
+		{"GEN-040: without anything", `{}`, `{"id":"PERSON","version":1,"names":[]}`},
 		{"GEN-019: only the sex", `{"names":[],"sex":"other"}`,
-			`{"id":"PERSON","names":[],"sex":{"id":"SEX","status":"open","value":"other","version":1}}`},
+			`{"id":"PERSON","version":1,"names":[],"sex":{"id":"SEX","status":"open","value":"other","version":1}}`},
 		{"GEN-015: the birth name is the main one",
 			`{"names":[
 				{"type":"married","forms":[{"language":"en","original":true,"surname":" Bondar "}]},
 				{"type":"birth","forms":[
 					{"language":"uk","original":true,"givenName":"Олена","patronymic":"Іванівна","surname":"Коваль","prefix":"пані","suffix":"молодша"},
 					{"language":"en","original":false,"givenName":"Olena","surname":"Koval","fullName":"Koval Olena"}]}]}`,
-			`{"id":"PERSON","mainNameId":"NAME1","names":[` +
+			`{"id":"PERSON","version":1,"mainNameId":"NAME1","names":[` +
 				`{"forms":[{"fullName":"Bondar","language":"en","original":true,"script":"Latn","surname":"Bondar"}],` +
 				`"id":"NAME0","status":"open","type":"married","version":1},` +
 				`{"forms":[{"fullName":"пані Олена Іванівна Коваль молодша","givenName":"Олена","language":"uk","original":true,` +

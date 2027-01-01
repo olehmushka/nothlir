@@ -119,6 +119,24 @@ export interface paths {
         /** Replaces a whole name with all its forms. */
         put: operations["changeName"];
         post?: never;
+        /** Deletes a name with all its forms. The last name can be deleted too (GEN-040). */
+        delete: operations["deleteName"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trees/{treeId}/people/{personId}/main-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Makes a name of the person the main one (GEN-015). */
+        put: operations["chooseMainName"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -229,6 +247,8 @@ export interface components {
         };
         Person: {
             id: components["schemas"]["ID"];
+            /** @description It grows with each change of the chosen main name. Each name and the sex have their own versions. */
+            version: components["schemas"]["Version"];
             /** @description In the order in which they were added. */
             names: components["schemas"]["Name"][];
             /** @description The ID of the main name (GEN-015). It is left out when the person has no name. */
@@ -277,6 +297,17 @@ export interface components {
             /** @enum {string} */
             code: "name_changed";
             name: components["schemas"]["Name"];
+        };
+        MainNameChoice: {
+            /** @description The version of the person. */
+            version: components["schemas"]["Version"];
+            nameId: components["schemas"]["ID"];
+        };
+        MainNameConflict: {
+            /** @enum {string} */
+            code: "main_name_changed";
+            /** @description The whole person, because the newer main name can be one that the user has not seen. */
+            person: components["schemas"]["Person"];
         };
         SexChange: {
             /** @description The sex that the user saw. It is left out when the sex was unknown. */
@@ -666,6 +697,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteName: {
+        parameters: {
+            query: {
+                /** @description The version of the name that the user saw. */
+                version: components["schemas"]["Version"];
+            };
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+                nameId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changed person. Without the chosen name, there is no choice of the main name any more (GEN-015). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description The name, the person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The version is not the current one, so nothing was deleted (MAP-009). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameConflict"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    chooseMainName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MainNameChoice"];
+            };
+        };
+        responses: {
+            /** @description The changed person, with their new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description The name, the person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The version is not the current one, so nothing was saved (MAP-009). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MainNameConflict"];
                 };
             };
             default: components["responses"]["Error"];

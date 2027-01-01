@@ -164,6 +164,31 @@ func (p *ports) DeleteParentage(context.Context, shared.ID, shared.ID) error {
 	return nil
 }
 
+func (p *ports) Union(context.Context, shared.ID, shared.ID) (genealogy.Union, error) {
+	p.used = append(p.used, "union")
+	return genealogy.Union{}, nil
+}
+
+func (p *ports) UnionOf(context.Context, shared.ID, genealogy.Partners) (genealogy.Union, error) {
+	p.used = append(p.used, "union of")
+	return genealogy.Union{}, nil
+}
+
+func (p *ports) AddUnion(context.Context, shared.ID, genealogy.Union) error {
+	p.used = append(p.used, "add union")
+	return nil
+}
+
+func (p *ports) SaveUnionKind(context.Context, shared.ID, genealogy.Union) error {
+	p.used = append(p.used, "save union kind")
+	return nil
+}
+
+func (p *ports) DeleteUnion(context.Context, shared.ID, genealogy.Union) error {
+	p.used = append(p.used, "delete union")
+	return nil
+}
+
 func (p *ports) PrepareList(context.Context, shared.ID, genealogy.Language) error {
 	p.used = append(p.used, "prepare list")
 	return nil
@@ -240,6 +265,15 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 			}
 			if _, err := service.DeleteParentage(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), shared.NewID(), 1); !errors.Is(err, tt.wantAdd) {
 				t.Errorf("delete a parentage = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.AddUnion(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), genealogy.NewUnionValues{Kind: &wrong}); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("add a union = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.ChangeUnionKind(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), nil, &wrong); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("change the kind of a union = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.DeleteUnion(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), nil); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("delete a union = %v, want %v", err, tt.wantAdd)
 			}
 			if _, err := service.Get(t.Context(), shared.NewID(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.wantGet) {
 				t.Errorf("get = %v, want %v", err, tt.wantGet)

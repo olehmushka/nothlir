@@ -196,6 +196,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees/{treeId}/people/{personId}/unions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes a couple of a person and a partner, who are both already in the tree (ONT-023). */
+        post: operations["addUnion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trees/{treeId}/unions/{unionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes a union. The two people and their links to children stay (GEN-012). */
+        delete: operations["deleteUnion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trees/{treeId}/unions/{unionId}/kind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets, changes or clears the kind of a union. */
+        put: operations["changeUnionKind"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -361,6 +412,43 @@ export interface components {
             code: "parentage_changed";
             parentage: components["schemas"]["Parentage"];
         };
+        /** @enum {string} */
+        UnionKindValue: "marriage" | "civil_partnership" | "living_together";
+        NewUnion: {
+            partnerId: components["schemas"]["ID"];
+            /** @description Without it, the kind is not known. */
+            kind?: components["schemas"]["UnionKindValue"];
+        };
+        Union: {
+            id: components["schemas"]["ID"];
+            /** @description The two people. Their order has no meaning. */
+            partnerIds: components["schemas"]["ID"][];
+            /** @description It is left out when it is not known. */
+            kind?: components["schemas"]["UnionKind"];
+        };
+        UnionKind: {
+            id: components["schemas"]["ID"];
+            status: components["schemas"]["ClaimStatus"];
+            version: components["schemas"]["Version"];
+            value: components["schemas"]["UnionKindValue"];
+        };
+        UnionKindChange: {
+            /** @description The kind that the user saw. It is left out when the kind was not known. */
+            seen?: components["schemas"]["SeenUnionKind"];
+            /** @description Without it, the kind becomes not known. */
+            value?: components["schemas"]["UnionKindValue"];
+        };
+        /** @description A kind that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough. */
+        SeenUnionKind: {
+            id: components["schemas"]["ID"];
+            version: components["schemas"]["Version"];
+        };
+        UnionConflict: {
+            /** @enum {string} */
+            code: "union_exists" | "union_kind_changed";
+            /** @description The union as it is now. */
+            union: components["schemas"]["Union"];
+        };
         /** @description It holds the whole name, and not only the changed values. A form that is not here is removed. */
         NameChange: {
             version: components["schemas"]["Version"];
@@ -406,7 +494,7 @@ export interface components {
             code: components["schemas"]["ErrorCode"];
         };
         /** @enum {string} */
-        ErrorCode: "bad_request" | "cross_origin" | "internal_error" | "language_malformed" | "languages_equal" | "method_not_allowed" | "name_form_empty" | "name_not_one_original" | "name_type_unknown" | "name_without_form" | "not_found" | "own_ancestor" | "own_parent" | "parentage_exists" | "parentage_kind_unknown" | "second_birth_father" | "second_birth_mother" | "sex_malformed" | "third_birth_parent" | "third_genetic_parent" | "tree_name_empty";
+        ErrorCode: "bad_request" | "cross_origin" | "internal_error" | "language_malformed" | "languages_equal" | "method_not_allowed" | "name_form_empty" | "name_not_one_original" | "name_type_unknown" | "name_without_form" | "not_found" | "own_ancestor" | "own_parent" | "own_partner" | "parentage_exists" | "parentage_kind_unknown" | "second_birth_father" | "second_birth_mother" | "sex_malformed" | "third_birth_parent" | "third_genetic_parent" | "tree_name_empty" | "union_kind_malformed";
     };
     responses: {
         /** @description The server did not do what the request asks. */
@@ -1114,6 +1202,162 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParentageConflict"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addUnion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                /** @description One of the two partners. It does not matter which one. */
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUnion"];
+            };
+        };
+        responses: {
+            /** @description The new union. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Union"];
+                };
+            };
+            /** @description One of the two people or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The two people already have a union, so nothing was saved. The code is union_exists, and the union is the existing one (ONT-023). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnionConflict"];
+                };
+            };
+            /** @description The code is own_partner (ONT-031) or union_kind_malformed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteUnion: {
+        parameters: {
+            query?: {
+                /** @description The ID of the kind that the user saw. It is left out when the kind was not known. */
+                kindId?: components["schemas"]["ID"];
+                /** @description The version of the kind that the user saw. It is left out when the kind was not known. */
+                kindVersion?: components["schemas"]["Version"];
+            };
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                unionId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The union is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The union or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The kind is not the one that the user saw, so nothing was deleted (MAP-009). The code is union_kind_changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnionConflict"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeUnionKind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                unionId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnionKindChange"];
+            };
+        };
+        responses: {
+            /** @description The changed union. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Union"];
+                };
+            };
+            /** @description The union or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The kind is not the one that the user saw, so nothing was saved (MAP-009). The code is union_kind_changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnionConflict"];
+                };
+            };
+            /** @description The code is union_kind_malformed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             default: components["responses"]["Error"];

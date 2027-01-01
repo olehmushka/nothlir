@@ -46,6 +46,7 @@ const (
 	NotFound             ErrorCode = "not_found"
 	OwnAncestor          ErrorCode = "own_ancestor"
 	OwnParent            ErrorCode = "own_parent"
+	OwnPartner           ErrorCode = "own_partner"
 	ParentageExists      ErrorCode = "parentage_exists"
 	ParentageKindUnknown ErrorCode = "parentage_kind_unknown"
 	SecondBirthFather    ErrorCode = "second_birth_father"
@@ -54,6 +55,7 @@ const (
 	ThirdBirthParent     ErrorCode = "third_birth_parent"
 	ThirdGeneticParent   ErrorCode = "third_genetic_parent"
 	TreeNameEmpty        ErrorCode = "tree_name_empty"
+	UnionKindMalformed   ErrorCode = "union_kind_malformed"
 )
 
 // Valid indicates whether the value is a known member of the ErrorCode enum.
@@ -85,6 +87,8 @@ func (e ErrorCode) Valid() bool {
 		return true
 	case OwnParent:
 		return true
+	case OwnPartner:
+		return true
 	case ParentageExists:
 		return true
 	case ParentageKindUnknown:
@@ -100,6 +104,8 @@ func (e ErrorCode) Valid() bool {
 	case ThirdGeneticParent:
 		return true
 	case TreeNameEmpty:
+		return true
+	case UnionKindMalformed:
 		return true
 	default:
 		return false
@@ -286,6 +292,45 @@ func (e UnhealthyStatus) Valid() bool {
 	}
 }
 
+// Defines values for UnionConflictCode.
+const (
+	UnionExists      UnionConflictCode = "union_exists"
+	UnionKindChanged UnionConflictCode = "union_kind_changed"
+)
+
+// Valid indicates whether the value is a known member of the UnionConflictCode enum.
+func (e UnionConflictCode) Valid() bool {
+	switch e {
+	case UnionExists:
+		return true
+	case UnionKindChanged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UnionKindValue.
+const (
+	CivilPartnership UnionKindValue = "civil_partnership"
+	LivingTogether   UnionKindValue = "living_together"
+	Marriage         UnionKindValue = "marriage"
+)
+
+// Valid indicates whether the value is a known member of the UnionKindValue enum.
+func (e UnionKindValue) Valid() bool {
+	switch e {
+	case CivilPartnership:
+		return true
+	case LivingTogether:
+		return true
+	case Marriage:
+		return true
+	default:
+		return false
+	}
+}
+
 // ClaimStatus What the user decided about a claim. A new claim is open (GEN-001).
 type ClaimStatus string
 
@@ -454,6 +499,13 @@ type NewTree struct {
 	SecondLanguage *Language `json:"secondLanguage,omitempty"`
 }
 
+// NewUnion defines model for NewUnion.
+type NewUnion struct {
+	// Kind Without it, the kind is not known.
+	Kind      *UnionKindValue `json:"kind,omitempty"`
+	PartnerId ID              `json:"partnerId"`
+}
+
 // Parentage defines model for Parentage.
 type Parentage struct {
 	ChildId ID `json:"childId"`
@@ -519,6 +571,14 @@ type Person struct {
 
 // SeenSex A sex that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough.
 type SeenSex struct {
+	Id ID `json:"id"`
+
+	// Version A number that grows with each change. A command to change something carries the version that the user saw.
+	Version Version `json:"version"`
+}
+
+// SeenUnionKind A kind that was cleared and set again has a new ID, and its version starts again. So the version alone is not enough.
+type SeenUnionKind struct {
 	Id ID `json:"id"`
 
 	// Version A number that grows with each change. A command to change something carries the version that the user saw.
@@ -620,6 +680,52 @@ type Unhealthy struct {
 // UnhealthyStatus defines model for Unhealthy.Status.
 type UnhealthyStatus string
 
+// Union defines model for Union.
+type Union struct {
+	Id ID `json:"id"`
+
+	// Kind It is left out when it is not known.
+	Kind *UnionKind `json:"kind,omitempty"`
+
+	// PartnerIds The two people. Their order has no meaning.
+	PartnerIds []ID `json:"partnerIds"`
+}
+
+// UnionConflict defines model for UnionConflict.
+type UnionConflict struct {
+	Code UnionConflictCode `json:"code"`
+
+	// Union The union as it is now.
+	Union Union `json:"union"`
+}
+
+// UnionConflictCode defines model for UnionConflict.Code.
+type UnionConflictCode string
+
+// UnionKind defines model for UnionKind.
+type UnionKind struct {
+	Id ID `json:"id"`
+
+	// Status What the user decided about a claim. A new claim is open (GEN-001).
+	Status ClaimStatus    `json:"status"`
+	Value  UnionKindValue `json:"value"`
+
+	// Version A number that grows with each change. A command to change something carries the version that the user saw.
+	Version Version `json:"version"`
+}
+
+// UnionKindChange defines model for UnionKindChange.
+type UnionKindChange struct {
+	// Seen The kind that the user saw. It is left out when the kind was not known.
+	Seen *SeenUnionKind `json:"seen,omitempty"`
+
+	// Value Without it, the kind becomes not known.
+	Value *UnionKindValue `json:"value,omitempty"`
+}
+
+// UnionKindValue defines model for UnionKindValue.
+type UnionKindValue string
+
 // Version A number that grows with each change. A command to change something carries the version that the user saw.
 type Version = int64
 
@@ -642,6 +748,15 @@ type DeleteNameParams struct {
 type DeleteParentageParams struct {
 	// Version The version of the link that the user saw.
 	Version Version `form:"version" json:"version"`
+}
+
+// DeleteUnionParams defines parameters for DeleteUnion.
+type DeleteUnionParams struct {
+	// KindId The ID of the kind that the user saw. It is left out when the kind was not known.
+	KindId *ID `form:"kindId,omitempty" json:"kindId,omitempty"`
+
+	// KindVersion The version of the kind that the user saw. It is left out when the kind was not known.
+	KindVersion *Version `form:"kindVersion,omitempty" json:"kindVersion,omitempty"`
 }
 
 // CreateTreeJSONRequestBody defines body for CreateTree for application/json ContentType.
@@ -670,6 +785,12 @@ type ChangeParentageJSONRequestBody = ParentageChange
 
 // ChangeSexJSONRequestBody defines body for ChangeSex for application/json ContentType.
 type ChangeSexJSONRequestBody = SexChange
+
+// AddUnionJSONRequestBody defines body for AddUnion for application/json ContentType.
+type AddUnionJSONRequestBody = NewUnion
+
+// ChangeUnionKindJSONRequestBody defines body for ChangeUnionKind for application/json ContentType.
+type ChangeUnionKindJSONRequestBody = UnionKindChange
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -721,6 +842,15 @@ type ServerInterface interface {
 	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
 	// (PUT /api/trees/{treeId}/people/{personId}/sex)
 	ChangeSex(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
+	// AddUnion Makes a couple of a person and a partner, who are both already in the tree (ONT-023).
+	// (POST /api/trees/{treeId}/people/{personId}/unions)
+	AddUnion(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
+	// DeleteUnion Deletes a union. The two people and their links to children stay (GEN-012).
+	// (DELETE /api/trees/{treeId}/unions/{unionId})
+	DeleteUnion(w http.ResponseWriter, r *http.Request, treeId ID, unionId ID, params DeleteUnionParams)
+	// ChangeUnionKind Sets, changes or clears the kind of a union.
+	// (PUT /api/trees/{treeId}/unions/{unionId}/kind)
+	ChangeUnionKind(w http.ResponseWriter, r *http.Request, treeId ID, unionId ID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1290,6 +1420,140 @@ func (siw *ServerInterfaceWrapper) ChangeSex(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// AddUnion operation middleware
+func (siw *ServerInterfaceWrapper) AddUnion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddUnion(w, r, treeId, personId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteUnion operation middleware
+func (siw *ServerInterfaceWrapper) DeleteUnion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "unionId" -------------
+	var unionId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "unionId", r.PathValue("unionId"), &unionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteUnionParams
+
+	// ------------- Optional query parameter "kindId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kindId", r.URL.Query(), &params.KindId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kindId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kindId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kindVersion" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kindVersion", r.URL.Query(), &params.KindVersion, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kindVersion"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kindVersion", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteUnion(w, r, treeId, unionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeUnionKind operation middleware
+func (siw *ServerInterfaceWrapper) ChangeUnionKind(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "unionId" -------------
+	var unionId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "unionId", r.PathValue("unionId"), &unionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeUnionKind(w, r, treeId, unionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1426,6 +1690,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages", wrapper.AddParentage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.DeleteParentage)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.ChangeParentage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/unions", wrapper.AddUnion)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/unions/{unionId}", wrapper.DeleteUnion)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/unions/{unionId}/kind", wrapper.ChangeUnionKind)
 
 	return m
 }
@@ -2492,6 +2759,235 @@ func (response ChangeSexdefaultJSONResponse) VisitChangeSexResponse(w http.Respo
 	return err
 }
 
+type AddUnionRequestObject struct {
+	TreeId   ID `json:"treeId"`
+	PersonId ID `json:"personId"`
+	Body     *AddUnionJSONRequestBody
+}
+
+type AddUnionResponseObject interface {
+	VisitAddUnionResponse(w http.ResponseWriter) error
+}
+
+type AddUnion201JSONResponse Union
+
+func (response AddUnion201JSONResponse) VisitAddUnionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUnion404JSONResponse Error
+
+func (response AddUnion404JSONResponse) VisitAddUnionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUnion409JSONResponse UnionConflict
+
+func (response AddUnion409JSONResponse) VisitAddUnionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUnion422JSONResponse Error
+
+func (response AddUnion422JSONResponse) VisitAddUnionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddUniondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AddUniondefaultJSONResponse) VisitAddUnionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUnionRequestObject struct {
+	TreeId  ID `json:"treeId"`
+	UnionId ID `json:"unionId"`
+	Params  DeleteUnionParams
+}
+
+type DeleteUnionResponseObject interface {
+	VisitDeleteUnionResponse(w http.ResponseWriter) error
+}
+
+type DeleteUnion204Response struct {
+}
+
+func (response DeleteUnion204Response) VisitDeleteUnionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteUnion404JSONResponse Error
+
+func (response DeleteUnion404JSONResponse) VisitDeleteUnionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUnion409JSONResponse UnionConflict
+
+func (response DeleteUnion409JSONResponse) VisitDeleteUnionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUniondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteUniondefaultJSONResponse) VisitDeleteUnionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeUnionKindRequestObject struct {
+	TreeId  ID `json:"treeId"`
+	UnionId ID `json:"unionId"`
+	Body    *ChangeUnionKindJSONRequestBody
+}
+
+type ChangeUnionKindResponseObject interface {
+	VisitChangeUnionKindResponse(w http.ResponseWriter) error
+}
+
+type ChangeUnionKind200JSONResponse Union
+
+func (response ChangeUnionKind200JSONResponse) VisitChangeUnionKindResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeUnionKind404JSONResponse Error
+
+func (response ChangeUnionKind404JSONResponse) VisitChangeUnionKindResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeUnionKind409JSONResponse UnionConflict
+
+func (response ChangeUnionKind409JSONResponse) VisitChangeUnionKindResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeUnionKind422JSONResponse Error
+
+func (response ChangeUnionKind422JSONResponse) VisitChangeUnionKindResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeUnionKinddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChangeUnionKinddefaultJSONResponse) VisitChangeUnionKindResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHealth Says if the server and its database work.
@@ -2542,6 +3038,15 @@ type StrictServerInterface interface {
 	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
 	// (PUT /api/trees/{treeId}/people/{personId}/sex)
 	ChangeSex(ctx context.Context, request ChangeSexRequestObject) (ChangeSexResponseObject, error)
+	// AddUnion Makes a couple of a person and a partner, who are both already in the tree (ONT-023).
+	// (POST /api/trees/{treeId}/people/{personId}/unions)
+	AddUnion(ctx context.Context, request AddUnionRequestObject) (AddUnionResponseObject, error)
+	// DeleteUnion Deletes a union. The two people and their links to children stay (GEN-012).
+	// (DELETE /api/trees/{treeId}/unions/{unionId})
+	DeleteUnion(ctx context.Context, request DeleteUnionRequestObject) (DeleteUnionResponseObject, error)
+	// ChangeUnionKind Sets, changes or clears the kind of a union.
+	// (PUT /api/trees/{treeId}/unions/{unionId}/kind)
+	ChangeUnionKind(ctx context.Context, request ChangeUnionKindRequestObject) (ChangeUnionKindResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -3068,6 +3573,102 @@ func (sh *strictHandler) ChangeSex(w http.ResponseWriter, r *http.Request, treeI
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeSexResponseObject); ok {
 		if err := validResponse.VisitChangeSexResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddUnion operation middleware
+func (sh *strictHandler) AddUnion(w http.ResponseWriter, r *http.Request, treeId ID, personId ID) {
+	var request AddUnionRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+
+	var body AddUnionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddUnion(ctx, request.(AddUnionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddUnion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddUnionResponseObject); ok {
+		if err := validResponse.VisitAddUnionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteUnion operation middleware
+func (sh *strictHandler) DeleteUnion(w http.ResponseWriter, r *http.Request, treeId ID, unionId ID, params DeleteUnionParams) {
+	var request DeleteUnionRequestObject
+
+	request.TreeId = treeId
+	request.UnionId = unionId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteUnion(ctx, request.(DeleteUnionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteUnion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteUnionResponseObject); ok {
+		if err := validResponse.VisitDeleteUnionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeUnionKind operation middleware
+func (sh *strictHandler) ChangeUnionKind(w http.ResponseWriter, r *http.Request, treeId ID, unionId ID) {
+	var request ChangeUnionKindRequestObject
+
+	request.TreeId = treeId
+	request.UnionId = unionId
+
+	var body ChangeUnionKindJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeUnionKind(ctx, request.(ChangeUnionKindRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeUnionKind")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeUnionKindResponseObject); ok {
+		if err := validResponse.VisitChangeUnionKindResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

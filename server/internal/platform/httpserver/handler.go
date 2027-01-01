@@ -39,6 +39,9 @@ type People interface {
 	AddParentage(ctx context.Context, request api.AddParentageRequestObject) (api.AddParentageResponseObject, error)
 	ChangeParentage(ctx context.Context, request api.ChangeParentageRequestObject) (api.ChangeParentageResponseObject, error)
 	DeleteParentage(ctx context.Context, request api.DeleteParentageRequestObject) (api.DeleteParentageResponseObject, error)
+	AddUnion(ctx context.Context, request api.AddUnionRequestObject) (api.AddUnionResponseObject, error)
+	ChangeUnionKind(ctx context.Context, request api.ChangeUnionKindRequestObject) (api.ChangeUnionKindResponseObject, error)
+	DeleteUnion(ctx context.Context, request api.DeleteUnionRequestObject) (api.DeleteUnionResponseObject, error)
 }
 
 // NewHandler returns all addresses that the server answers. Without a web client, it answers only the API.

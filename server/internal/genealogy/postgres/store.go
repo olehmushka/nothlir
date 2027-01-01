@@ -264,6 +264,23 @@ type (
 		Version int64  `json:"version"`
 		Kind    string `json:"kind"`
 	}
+	// deletedUnionBefore has no kind when it was not known.
+	deletedUnionBefore struct {
+		Partners []string           `json:"partners"`
+		Kind     *deletedKindBefore `json:"kind,omitempty"`
+	}
+	deletedKindBefore struct {
+		ID      string `json:"id"`
+		Status  string `json:"status"`
+		Version int64  `json:"version"`
+		Value   string `json:"value"`
+	}
+	unionKindBefore struct {
+		Union   string `json:"union"`
+		Status  string `json:"status"`
+		Version int64  `json:"version"`
+		Value   string `json:"value"`
+	}
 )
 
 func nameRecord(person shared.ID, name genealogy.Name) nameBefore {
@@ -300,10 +317,19 @@ func choiceRecord(person genealogy.Person) choiceBefore {
 	return before
 }
 
+func deletedUnionRecord(union genealogy.Union) deletedUnionBefore {
+	before := deletedUnionBefore{Partners: []string{union.Partners[0].String(), union.Partners[1].String()}}
+	if kind := union.Kind; kind != nil {
+		before.Kind = &deletedKindBefore{ID: kind.ID.String(), Status: string(kind.Status), Version: kind.Version, Value: string(kind.Value)}
+	}
+	return before
+}
+
 // Record saves the change in the table that all contexts share.
 func (s *Store) Record(ctx context.Context, change genealogy.Change) error {
 	row := platform.Change{Tree: change.Tree, User: change.User, Command: change.Command, Subject: change.Subject}
 	name, sex, person, parentage := change.NameBefore, change.SexBefore, change.PersonBefore, change.ParentageBefore
+	union := change.UnionBefore
 	switch {
 	case name != nil && person != nil:
 		row.Before = deletedNameRecord(*person, *name)
@@ -318,6 +344,12 @@ func (s *Store) Record(ctx context.Context, change genealogy.Change) error {
 			Child: parentage.Child.String(), Parent: parentage.Parent.String(), Status: string(parentage.Status),
 			Version: parentage.Version, Kind: string(parentage.Kind),
 		}
+	case union != nil && change.Subject == union.ID:
+		row.Before = deletedUnionRecord(*union)
+	// Without a kind before, the command created it.
+	case union != nil && union.Kind != nil:
+		kind := union.Kind
+		row.Before = unionKindBefore{Union: union.ID.String(), Status: string(kind.Status), Version: kind.Version, Value: string(kind.Value)}
 	}
 	return s.database.Record(ctx, row)
 }

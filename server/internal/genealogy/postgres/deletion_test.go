@@ -537,7 +537,7 @@ func TestMAP007LinksOfFewPeopleStayFastWithManyDeleted(t *testing.T) {
 	}{
 		"parentages": {postgres.SelectParentagesOf, []any{tree, ids}},
 		"unions":     {postgres.SelectUnionsOf, []any{tree, ids}},
-		"ancestors":  {postgres.SelectIsAncestor, []any{tree, ids[0], ids[1], genealogy.AncestorKinds}},
+		"ancestors":  {postgres.SelectIsAncestor, []any{tree, ids[0], ids[1], genealogy.AncestorKinds, nil}},
 	} {
 		rows, _ := f.database.Connection(t.Context()).Query(t.Context(), "EXPLAIN (COSTS OFF) "+ask.query, ask.arguments...)
 		lines, err := pgx.CollectRows(rows, pgx.RowTo[string])

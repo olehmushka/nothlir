@@ -3,6 +3,7 @@ package genealogy
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/olehmushka/nothlir/server/internal/shared"
 )
@@ -21,8 +22,8 @@ type Store interface {
 	Person(ctx context.Context, tree, id shared.ID) (Person, error)
 	// People returns those of these people who are in this tree, in no special order.
 	People(ctx context.Context, tree shared.ID, ids []shared.ID) ([]Person, error)
-	// LinksOf returns all links that have at least one of these people, each one once. The same links always come in the
-	// same order.
+	// LinksOf returns all links that have at least one of these people, each one once. Both the parentages and the unions are
+	// in the order in which they were added.
 	LinksOf(ctx context.Context, tree shared.ID, people []shared.ID) ([]Parentage, []Union, error)
 	// StartWith makes the person the first one if the tree has no first person yet.
 	StartWith(ctx context.Context, tree, person shared.ID) error
@@ -42,6 +43,12 @@ type Store interface {
 	// DeletePerson hides the person and all their links from every other method, and takes them out of the list. Nothing that
 	// is known about them is lost (D0012).
 	DeletePerson(ctx context.Context, tree, id shared.ID) error
+	// RestorePerson takes back DeletePerson, but leaves the person out of the list. It returns the time of the deletion, or
+	// ErrNotFound if no such person is deleted in this tree. It comes after LockLinks.
+	RestorePerson(ctx context.Context, tree, id shared.ID) (time.Time, error)
+	// DeletedPart returns at most this many deleted people who come after the place, or the first ones without a place. The
+	// newest deletion is the first one.
+	DeletedPart(ctx context.Context, tree shared.ID, after *DeletedPlace, count int) ([]DeletedEntry, error)
 	// PersonForChange is like Person, but other changes of this person wait until the transaction ends.
 	PersonForChange(ctx context.Context, tree, id shared.ID) (Person, error)
 	// AddName puts a new name after the other names of the person.
@@ -58,8 +65,8 @@ type Store interface {
 	LockLinks(ctx context.Context, tree shared.ID) error
 	// Parents returns all links of the child to their parents, in no special order.
 	Parents(ctx context.Context, tree, child shared.ID) ([]Parent, error)
-	// IsAncestor says if links of AncestorKinds lead up from the person to the ancestor.
-	IsAncestor(ctx context.Context, tree, ancestor, person shared.ID) (bool, error)
+	// IsAncestor says if links of AncestorKinds lead up from the person to the ancestor. It does not use the ignored links.
+	IsAncestor(ctx context.Context, tree, ancestor, person shared.ID, ignored []shared.ID) (bool, error)
 	// OtherBirthParents returns the birth links from the birth children of the parent to their other parents.
 	OtherBirthParents(ctx context.Context, tree, parent shared.ID) ([]Parent, error)
 	// AddParentage saves a new link between two people of this tree.
@@ -94,6 +101,7 @@ type Store interface {
 const (
 	commandAdd               = "add_person"
 	commandDeletePerson      = "delete_person"
+	commandRestorePerson     = "restore_person"
 	commandAddName           = "add_name"
 	commandChangeName        = "change_name"
 	commandDeleteName        = "delete_name"
@@ -133,6 +141,8 @@ type Change struct {
 	UnionBefore       *Union
 	FirstPersonBefore *FirstPerson
 	LinksBefore       *Links
+	// DeletedBefore is when a restored person was deleted.
+	DeletedBefore *time.Time
 }
 
 // Changes keeps the records of all changes. It adds the time.

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -277,6 +278,9 @@ type (
 		// FirstPersonVersion is left out when the tree did not open around this person.
 		FirstPersonVersion int64 `json:"firstPersonVersion,omitempty"`
 	}
+	restoredPersonBefore struct {
+		DeletedAt time.Time `json:"deletedAt"`
+	}
 	firstPersonBefore struct {
 		Version int64  `json:"version"`
 		Person  string `json:"person"`
@@ -376,6 +380,8 @@ func (s *Store) Record(ctx context.Context, change genealogy.Change) error {
 	name, sex, person, parentage := change.NameBefore, change.SexBefore, change.PersonBefore, change.ParentageBefore
 	union, first := change.UnionBefore, change.FirstPersonBefore
 	switch {
+	case change.DeletedBefore != nil:
+		row.Before = restoredPersonBefore{DeletedAt: change.DeletedBefore.UTC()}
 	case change.LinksBefore != nil:
 		row.Before = deletedPersonRecord(*person, *change.LinksBefore, first)
 	case name != nil && person != nil:

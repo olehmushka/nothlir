@@ -11,7 +11,7 @@ import (
 
 // namedPlaces are the only files that may read the tables with the deleted people in them, such as
 // "internal/genealogy/postgres/store.go". Only the list of deleted people and the restore need that (D0012).
-var namedPlaces = []string{}
+var namedPlaces = []string{"internal/genealogy/postgres/restoration.go"}
 
 var (
 	hiddenTable = regexp.MustCompile(`(?i)nothlir"?\."?(people|parentages|unions)\b`)

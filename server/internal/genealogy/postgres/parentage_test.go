@@ -199,7 +199,7 @@ func TestONT022OnlyTheAncestorsAreRead(t *testing.T) {
 	for _, prepare := range []string{"SELECT", "ANALYZE"} {
 		f.execute(t, prepare)
 		rows, _ := f.database.Connection(t.Context()).Query(t.Context(), "EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF) "+postgres.SelectIsAncestor,
-			tree, shared.NewID(), child, genealogy.AncestorKinds)
+			tree, shared.NewID(), child, genealogy.AncestorKinds, nil)
 		lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
 			t.Fatal(err)

@@ -20,6 +20,18 @@ var (
 	ErrSecondBirthFather    = errors.New("the child already has a birth father")
 )
 
+// breaksRule says if a link was refused because of the other links in the tree, and not because something failed.
+func breaksRule(err error) bool {
+	for _, rule := range []error{
+		ErrParentageExists, ErrOwnAncestor, ErrThirdBirthParent, ErrThirdGeneticParent, ErrSecondBirthMother, ErrSecondBirthFather,
+	} {
+		if errors.Is(err, rule) {
+			return true
+		}
+	}
+	return false
+}
+
 // ParentageKind says how a parent is linked to a child (ONT-020).
 type ParentageKind string
 
@@ -180,7 +192,7 @@ func (s *Service) linkParent(ctx context.Context, user, tree, child shared.ID, v
 	if err != nil {
 		return Parentage{}, err
 	}
-	if err := s.checkParent(ctx, tree, Parent{Parentage: parentage, Sex: parent.Sex}, others); err != nil {
+	if err := s.checkParent(ctx, tree, Parent{Parentage: parentage, Sex: parent.Sex}, others, nil); err != nil {
 		return Parentage{}, err
 	}
 	if err := s.store.AddParentage(ctx, tree, parentage); err != nil {
@@ -203,7 +215,7 @@ func (s *Service) ChangeParentage(ctx context.Context, user, tree, child, id sha
 		if err != nil || parentage.Version == before.Version {
 			return parentage, "", err
 		}
-		if err := s.checkParent(ctx, tree, Parent{Parentage: parentage, Sex: before.Sex}, all); err != nil {
+		if err := s.checkParent(ctx, tree, Parent{Parentage: parentage, Sex: before.Sex}, all, nil); err != nil {
 			return Parentage{}, "", err
 		}
 		return parentage, commandChangeParentage, s.store.SaveParentage(ctx, tree, parentage)
@@ -284,15 +296,16 @@ func (s *Service) checkSex(ctx context.Context, person Person) error {
 }
 
 // checkParent compares the parent with everything in the tree that it could disagree with. The others are all links of the
-// child. The links must be locked.
-func (s *Service) checkParent(ctx context.Context, tree shared.ID, parent Parent, others []Parent) error {
+// child. It acts as if the ignored links did not exist. The links must be locked.
+func (s *Service) checkParent(ctx context.Context, tree shared.ID, parent Parent, others []Parent, ignored []shared.ID) error {
+	others = slices.DeleteFunc(slices.Clone(others), func(other Parent) bool { return slices.Contains(ignored, other.ID) })
 	if err := parent.fits(others); err != nil {
 		return err
 	}
 	if !slices.Contains(AncestorKinds, parent.Kind) {
 		return nil
 	}
-	circle, err := s.store.IsAncestor(ctx, tree, parent.Child, parent.Parent)
+	circle, err := s.store.IsAncestor(ctx, tree, parent.Child, parent.Parent, ignored)
 	if err != nil {
 		return err
 	}

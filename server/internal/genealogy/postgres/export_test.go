@@ -8,4 +8,5 @@ const (
 	SelectParentagesOf = selectParentagesOf
 	SelectUnionsOf     = selectUnionsOf
 	SelectAddedFirst   = selectAddedFirst
+	SelectDeletedPart  = selectDeletedPart
 )

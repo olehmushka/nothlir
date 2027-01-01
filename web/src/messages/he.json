@@ -79,11 +79,15 @@
   "view.aroundFirst": "הצגת האילן סביב האדם הראשון",
   "view.children": "ילדים",
   "view.earlier": "{number, plural, one {דור אחד קודם} two {שני דורות קודם} other {# דורות קודם}}",
+  "view.everyone": "הצגת כולם",
   "view.grandchildren": "נכדים",
   "view.grandparents": "סבים וסבתות",
+  "view.larger": "הגדלה",
   "view.later": "{number, plural, one {דור אחד אחרי} two {שני דורות אחרי} other {# דורות אחרי}}",
   "view.notInTree": "האדם הזה אינו באילן.",
   "view.parents": "הורים",
   "view.sameGeneration": "אחים, אחיות ובני זוג",
+  "view.size": "גודל האילן",
+  "view.smaller": "הקטנה",
   "view.thisPerson": "האדם הזה"
 }

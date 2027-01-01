@@ -5,6 +5,7 @@
 }
 
 .tree-frame > main {
+  position: relative;
   min-block-size: 0;
   overflow: auto;
 }
@@ -44,29 +45,40 @@
   text-align: center;
 }
 
-/* The labels of the rows begin at the edge of the window. */
-.tree-frame > main:has(.tree-picture) {
-  padding: 0;
+.tree-picture {
+  position: absolute;
+  inset: 0;
+  text-align: start;
+  /* One finger moves the tree and two fingers zoom it. Without this, the browser moves and zooms the page. */
+  touch-action: none;
 }
 
-/* It is at least as wide as the window, and wider when the tree needs it. Then the page scrolls. */
-.tree-picture {
-  /* The space above a card is for its label and the lines. Below the last row it is the same, so the tree is in the middle. */
-  --row-space: calc(var(--row-distance) - var(--card-height) - 1.75rem);
+/* "clip" and not "hidden", because the browser can still scroll a hidden part, when a card in it gets the focus. */
+.tree-window {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  cursor: grab;
+}
 
-  position: relative;
-  align-self: start;
-  inline-size: max-content;
-  min-inline-size: 100%;
-  padding-block-end: var(--row-space);
-  text-align: start;
+.tree-window:active {
+  cursor: grabbing;
+}
+
+/* The script changes only the transform of this box (D0011). It is as large as the window, and the tree goes over its edges. */
+.tree-moving {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+
+/* Without its own layer, the browser leaves thin parts of old cards behind. With it all the time, a larger text is not sharp. */
+.tree-window[data-moving] > .tree-moving {
+  will-change: transform;
 }
 
 .tree-lines {
   position: absolute;
-  inset-block-start: var(--row-space);
-  inset-inline: 0;
-  margin-inline: auto;
   overflow: visible;
   fill: none;
 }
@@ -81,40 +93,45 @@
   stroke-width: 7;
 }
 
-.tree-row {
-  block-size: var(--row-distance);
-  padding-inline: var(--space-4);
+.tree-labels {
+  position: absolute;
+  inset: 0;
+  /* A finger on a label moves the tree too. */
+  pointer-events: none;
 }
 
-.tree-row:last-child {
-  block-size: calc(var(--row-space) + var(--card-height));
-}
-
-/* It stays in the window when the tree moves sideways. A line behind it must not make it hard to read. */
+/* A label moves only up and down. A line behind it must not make it hard to read. */
 .tree-row-label {
-  position: sticky;
+  position: absolute;
+  inset-block-start: 0;
   inset-inline-start: var(--space-2);
-  z-index: 1;
-  display: block;
-  inline-size: fit-content;
-  block-size: 1.25rem;
-  margin-block-end: calc(var(--row-space) - 1.25rem);
-  margin-inline-start: calc(var(--space-2) - var(--space-4));
   background: var(--color-page);
   color: var(--color-muted);
   font-size: var(--text-small);
   line-height: 1.25rem;
+  transform: translateY(calc(var(--view-y) + var(--row-top) * var(--view-k)));
 }
 
-.tree-row-cards {
-  position: relative;
-  inline-size: var(--tree-width);
-  margin-inline: auto;
+.tree-buttons {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: 1;
+  display: flex;
+  gap: var(--space-1);
+}
+
+.tree-button-sign {
+  display: block;
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
 }
 
 .person-card {
   position: absolute;
-  inset-block-start: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);

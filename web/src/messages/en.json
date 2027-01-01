@@ -79,11 +79,15 @@
   "view.aroundFirst": "Show the tree around the first person",
   "view.children": "Children",
   "view.earlier": "{number, plural, one {# generation earlier} other {# generations earlier}}",
+  "view.everyone": "Show everyone",
   "view.grandchildren": "Grandchildren",
   "view.grandparents": "Grandparents",
+  "view.larger": "Larger",
   "view.later": "{number, plural, one {# generation later} other {# generations later}}",
   "view.notInTree": "This person is not in the tree.",
   "view.parents": "Parents",
   "view.sameGeneration": "Brothers, sisters and partners",
+  "view.size": "Size of the tree",
+  "view.smaller": "Smaller",
   "view.thisPerson": "This person"
 }

@@ -109,10 +109,17 @@
 }
 
 .relatives > li + li {
-  margin-block-start: var(--space-1);
+  margin-block-start: var(--space-3);
 }
 
-.relatives .react-aria-Button {
+.relatives > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* The button with the name takes the whole line, and the ones that change a link are below it. */
+.relatives .relative-name {
   inline-size: 100%;
   overflow-wrap: anywhere;
   text-align: start;

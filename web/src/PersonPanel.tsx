@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import { type Ref, useCallback, useRef } from "react";
 import { Button } from "react-aria-components";
 import { FormattedMessage, useIntl } from "react-intl";
 
@@ -61,6 +61,28 @@ function ChosenPerson({
   onAdded,
 }: Omit<Props, "ref" | "onClose">) {
   const { data: person, error, refetch } = usePerson(tree.id, personId);
+  const addButton = useRef<HTMLButtonElement>(null);
+  // Two forms can be open at once, so closing one of them must not hide that the other one holds something.
+  const unsaved = useRef({ details: false, links: false });
+  const tellTyped = useCallback(
+    (part: "details" | "links", hasTyped: boolean) => {
+      unsaved.current[part] = hasTyped;
+      onTyped(unsaved.current.details || unsaved.current.links);
+    },
+    [onTyped],
+  );
+  const onDetailsTyped = useCallback(
+    (hasTyped: boolean) => {
+      tellTyped("details", hasTyped);
+    },
+    [tellTyped],
+  );
+  const onLinksTyped = useCallback(
+    (hasTyped: boolean) => {
+      tellTyped("links", hasTyped);
+    },
+    [tellTyped],
+  );
 
   if (person === undefined) {
     // An address with a part that is not an ID at all is a bad request.
@@ -117,8 +139,9 @@ function ChosenPerson({
         </div>
       )}
       <FirstPersonChoice tree={tree} personId={personId} onChosen={onFocus} />
-      <PersonDetails person={person} tree={tree} onTyped={onTyped} />
+      <PersonDetails person={person} tree={tree} onTyped={onDetailsTyped} />
       <Button
+        ref={addButton}
         className="react-aria-Button add-relative"
         onPress={() => {
           onOpenForm("any");
@@ -126,7 +149,13 @@ function ChosenPerson({
       >
         <FormattedMessage id="relative.add" />
       </Button>
-      <RelativeGroups treeId={tree.id} personId={personId} onChoose={onChoose} />
+      <RelativeGroups
+        treeId={tree.id}
+        personId={personId}
+        onChoose={onChoose}
+        onTyped={onLinksTyped}
+        afterDeletion={addButton}
+      />
     </>
   );
 }

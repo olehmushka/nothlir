@@ -2,7 +2,7 @@
 id: T0051
 title: Change and delete links on the page
 epic: E003
-status: todo
+status: done
 depends: [T0036, T0048]
 spec: [GEN-012, ONT-020, ONT-021, MAP-009, MAP-010]
 decisions: [D0007]
@@ -25,11 +25,11 @@ In the panel, the user changes the kind of a link or of a couple, and deletes a 
 
 ## Acceptance criteria
 
-- [ ] ONT-020: the user changes a birth link to an adoptive one, and sees it at once in the panel.
-- [ ] ONT-021: when a change is refused, the page says why and shows the old value.
-- [ ] GEN-012: the user changes a couple from "not known" to marriage, and deletes another couple. The children keep both parents.
-- [ ] MAP-009: a change of an old value shows the newer one, as for names.
-- [ ] MAP-010: all of this works by touch on a phone 360 pixels wide.
+- [x] ONT-020: the user changes a birth link to an adoptive one, and sees it at once in the panel.
+- [x] ONT-021: when a change is refused, the page says why and shows the old value.
+- [x] GEN-012: the user changes a couple from "not known" to marriage, and deletes another couple. The children keep both parents.
+- [x] MAP-009: a change of an old value shows the newer one, as for names.
+- [x] MAP-010: all of this works by touch on a phone 360 pixels wide.
 
 ## Verify
 

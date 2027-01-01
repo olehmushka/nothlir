@@ -42,6 +42,11 @@ export function section(page: Page, heading: string) {
   return page.getByRole("region", { name: heading, exact: true });
 }
 
+/** The buttons with the names of the relatives in one group of the panel. Other buttons there change a link. */
+export function relativesIn(page: Page, heading: string) {
+  return section(page, heading).locator(".relative-name");
+}
+
 /** The panel with the chosen person. Its name is in the language of the page. */
 export function personPanel(page: Page) {
   return page.getByRole("complementary");

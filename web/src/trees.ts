@@ -69,6 +69,8 @@ const newerFields: Partial<Record<string, string>> = {
   main_name_changed: "person",
   sex_changed: "sex",
   first_person_changed: "firstPerson",
+  parentage_changed: "parentage",
+  union_kind_changed: "union",
 };
 
 const listKey = ["trees"];

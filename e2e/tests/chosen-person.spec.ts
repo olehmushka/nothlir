@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { lowContrastTexts } from "./contrast";
 import { addFamily, family } from "./family";
 import { changeLanguage, english, expectWorkingPage, hebrew, type Language, ukrainian } from "./languages";
-import { addPerson, personHeading, personPanel, section } from "./people";
+import { addPerson, personHeading, personPanel, relativesIn, section } from "./people";
 import { createTree, newName } from "./trees";
 
 type Person = (typeof family)[keyof typeof family];
@@ -52,12 +52,12 @@ for (const language of [english, hebrew]) {
     await card(page, family.ann).click();
 
     await expect(personHeading(page)).toHaveText(nameOf(family.ann));
-    for (const [heading, people] of [
-      [texts["view.parents"], [family.alice, family.bob]],
-      [texts["relatives.partners"], [family.antony, family.david]],
-      [texts["relatives.siblings"], [family.chen]],
+    for (const [heading, people, mark] of [
+      [texts["view.parents"], [family.alice, family.bob], ""],
+      [texts["relatives.partners"], [family.antony, family.david], ` ${texts["union.notKnown"]}`],
+      [texts["relatives.siblings"], [family.chen], ""],
     ] as const) {
-      await expect(section(page, heading).getByRole("button")).toHaveText(people.map(nameOf));
+      await expect(relativesIn(page, heading)).toHaveText(people.map((person) => nameOf(person) + mark));
     }
     await expect(card(page, family.ann)).toBeInViewport({ ratio: 0.999 });
     await expect(page.locator(".person-card")).toHaveCount(9);

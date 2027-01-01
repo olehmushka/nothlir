@@ -102,7 +102,7 @@ function everyoneOnce({ pages }: InfiniteData<PeoplePart>): ListedPerson[] {
  * Gives a function that reads again everything that shows many people of a tree, because names and orders can be old.
  * What is on the page now stays until the answer comes, so the tree does not go away (KIN-027).
  */
-function useForgetViews(treeId: string) {
+export function useForgetViews(treeId: string) {
   const queries = useQueryClient();
   return () => {
     for (const key of [peopleListKey, firstPersonKey, treeViewKey, relativesKey]) {

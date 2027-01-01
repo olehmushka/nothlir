@@ -71,6 +71,12 @@ async function serve(request: Request): Promise<Response> {
   if (!pathname.startsWith(`/api${address}`)) {
     return refuse("not_found", 404);
   }
+  if (pathname.endsWith("/tree-view")) {
+    return Response.json({ people: [{ id: olena.id, generation: 0 }], parentages: [], unions: [] });
+  }
+  if (pathname.endsWith("/relatives")) {
+    return Response.json({ people: [], parents: [], partners: [], children: [], siblings: [] });
+  }
   if (request.method === "GET") {
     return Response.json(person);
   }
@@ -163,7 +169,7 @@ async function open() {
 
 const section = (name: string) => within(screen.getByRole("region", { name }));
 const button = (name: string) => screen.getByRole("button", { name });
-const headingText = () => screen.getByRole("heading", { level: 1 }).textContent;
+const headingText = () => screen.getByRole("heading", { level: 2 }).textContent;
 
 /** The fields of one form. Two forms can have the same language, so the place matters. */
 function field(language: string, label: string, place = 0) {
@@ -372,7 +378,7 @@ test("GEN-040: the last name can be deleted too", async () => {
   await user.click(section("Birth name").getByRole("button", { name: "Delete" }));
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
 
-  expect(await screen.findByRole("heading", { level: 1, name: "Name unknown" })).toBeDefined();
+  expect(await screen.findByRole("heading", { level: 2, name: "Name unknown" })).toBeDefined();
 });
 
 test("MAP-009: a name that another window changed is not deleted before the user has seen it", async () => {
@@ -434,7 +440,7 @@ test("MAP-009: when the page reads a newer name while the user types, the next s
   act(() => {
     window.dispatchEvent(new Event("visibilitychange"));
   });
-  await screen.findByRole("heading", { level: 1, name: "Olena Levi" });
+  await screen.findByRole("heading", { level: 2, name: "Olena Levi" });
   expect(field("English", "Given name").value).toBe("Mine");
   await user.click(button("Save"));
 

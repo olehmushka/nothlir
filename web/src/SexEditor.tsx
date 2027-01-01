@@ -11,10 +11,12 @@ import "./trees.css";
 interface Props {
   treeId: string;
   person: Person;
+  /** The form holds something now that is not saved. */
+  onTyped: () => void;
   onClose: () => void;
 }
 
-export function SexEditor({ treeId, person, onClose }: Props) {
+export function SexEditor({ treeId, person, onTyped, onClose }: Props) {
   const change = useChangeSex({ treeId, personId: person.id });
   // A newer sex from the server does not change the form or the version (MAP-009).
   const [seen, setSeen] = useState(person.sex);
@@ -43,7 +45,13 @@ export function SexEditor({ treeId, person, onClose }: Props) {
 
   return (
     <form className="tree-form" onSubmit={submit}>
-      <SexField value={value} onChange={setValue} />
+      <SexField
+        value={value}
+        onChange={(next) => {
+          setValue(next);
+          onTyped();
+        }}
+      />
       {problem === "changed" && (
         <NewerValue text={<FormattedMessage id="sex.changed" />} onTake={onClose}>
           <p>

@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { lowContrastTexts } from "./contrast";
 import { changeLanguage, english, expectWorkingPage, hebrew, ukrainian } from "./languages";
-import { addPersonWithParts } from "./people";
+import { addPersonWithParts, personHeading } from "./people";
 import { createTree, newName } from "./trees";
 
 const rows = (page: Page) => page.getByRole("listbox").getByRole("option");
@@ -32,9 +32,9 @@ test("GEN-050: a long list loads more people while the user moves down, and draw
   expect(await rows(page).count()).toBeLessThan(60);
   await expect(page.getByRole("searchbox")).toBeInViewport();
 
-  // The page of the person starts at its top, and "back" returns to the same place in the list.
+  // The tree with the person starts at its top, and "back" returns to the same place in the list.
   await last.click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Олена Коваль230");
+  await expect(personHeading(page)).toHaveText("Олена Коваль230");
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await page.goBack();
   await expect(last).toBeInViewport();
@@ -55,7 +55,7 @@ test("a person can be found and opened with the keyboard only", async ({ page, r
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Тарас Шевчук");
+  await expect(personHeading(page)).toHaveText("Тарас Шевчук");
 });
 
 test.describe("on a phone", () => {
@@ -92,7 +92,7 @@ test.describe("on a phone", () => {
       await page.getByRole("searchbox").fill("KOV");
       await expect(rows(page)).toHaveText(["Олена Коваль Olena Koval"]);
       await rows(page).first().tap();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Олена Коваль Olena Koval");
+      await expect(personHeading(page)).toHaveText("Олена Коваль Olena Koval");
 
       await page.goBack();
       await expect(page.getByRole("searchbox")).toHaveValue("KOV");

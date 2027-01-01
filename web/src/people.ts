@@ -2,13 +2,14 @@ import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryCli
 
 import { client } from "./api";
 import type { components } from "./api.gen";
-import { ask, firstPersonKey, peopleListKey, type Tree, type TreeError, treeViewKey } from "./trees";
+import { ask, firstPersonKey, peopleListKey, relativesKey, type Tree, type TreeError, treeViewKey } from "./trees";
 
 export type Person = components["schemas"]["Person"];
 export type ListedPerson = components["schemas"]["ListedPerson"];
 type PeoplePart = components["schemas"]["PeoplePart"];
 export type Name = components["schemas"]["Name"];
 export type NameForm = components["schemas"]["NameForm"];
+export type Relatives = components["schemas"]["Relatives"];
 export type SexValue = components["schemas"]["SexValue"];
 export type Sex = components["schemas"]["Sex"];
 type NewName = components["schemas"]["NewName"];
@@ -34,6 +35,20 @@ export function usePerson(treeId: string, personId: string) {
     queryFn: ({ signal }) =>
       ask(signal, (stop) =>
         client.GET("/api/trees/{treeId}/people/{personId}", { params: { path: { treeId, personId } }, signal: stop }),
+      ),
+  });
+}
+
+/** Reads the parents, partners, children, brothers and sisters of a person. */
+export function useRelatives(treeId: string, personId: string) {
+  return useQuery<Relatives, TreeError>({
+    queryKey: [...relativesKey(treeId), personId],
+    queryFn: ({ signal }) =>
+      ask(signal, (stop) =>
+        client.GET("/api/trees/{treeId}/people/{personId}/relatives", {
+          params: { path: { treeId, personId } },
+          signal: stop,
+        }),
       ),
   });
 }
@@ -66,12 +81,17 @@ function everyoneOnce({ pages }: InfiniteData<PeoplePart>): ListedPerson[] {
   return [...everyone.values()];
 }
 
-/** Gives a function that forgets everything that shows many people of a tree, because names and orders can be old. */
+/**
+ * Gives a function that reads again everything that shows many people of a tree, because names and orders can be old.
+ * What is on the page now stays until the answer comes, so the tree does not go away (KIN-027).
+ */
 function useForgetViews(treeId: string) {
   const queries = useQueryClient();
   return () => {
-    for (const queryKey of [peopleListKey(treeId), firstPersonKey(treeId), treeViewKey(treeId)]) {
-      void queries.resetQueries({ queryKey });
+    for (const key of [peopleListKey, firstPersonKey, treeViewKey, relativesKey]) {
+      const queryKey = key(treeId);
+      queries.removeQueries({ queryKey, type: "inactive" });
+      void queries.invalidateQueries({ queryKey });
     }
   };
 }

@@ -40,6 +40,12 @@ async function serve(request: Request): Promise<Response> {
     sent.push((await request.json()) as NewPerson);
     return instead?.() ?? Response.json(saved(), { status: 201 });
   }
+  if (path.endsWith("/tree-view")) {
+    return Response.json({ people: [{ id: personId, generation: 0 }], parentages: [], unions: [] });
+  }
+  if (path.endsWith("/relatives")) {
+    return Response.json({ people: [], parents: [], partners: [], children: [], siblings: [] });
+  }
   if (path === `/api${peoplePath}/${personId}`) {
     return Response.json(saved());
   }
@@ -86,7 +92,7 @@ const saveButton = () => screen.getByRole("button", { name: "Add a person" });
 
 async function save(user: UserEvent) {
   await user.click(saveButton());
-  await screen.findByRole("heading", { level: 1, name: "Name unknown" });
+  await screen.findByRole("heading", { level: 2, name: "Name unknown" });
 }
 
 async function addLanguage(user: UserEvent, language: string) {
@@ -286,15 +292,17 @@ test("ONT-041: nothing fills in a surname, also not after the sex and a surname 
   expect((await field("English", "Surname at birth")).value).toBe("");
 });
 
-test("after saving, the page of the person opens, and 'back' does not go to the form again", async () => {
+test("after saving, the tree opens around the person with the panel, and 'back' does not go to the form again", async () => {
   const user = userEvent.setup();
   open();
   await type(user, "English", "Given name", "Olena");
   const pages = window.history.length;
   await user.keyboard("{Enter}");
 
-  await screen.findByRole("heading", { level: 1, name: "Name unknown" });
-  expect(window.location.pathname).toBe(`${peoplePath}/${personId}`);
+  await screen.findByRole("heading", { level: 2, name: "Name unknown" });
+  expect(window.location.pathname + window.location.search).toBe(
+    `/trees/${koval.id}?around=${personId}&person=${personId}`,
+  );
   expect(window.history.length).toBe(pages);
 });
 
@@ -316,7 +324,7 @@ test("a second press while saving does not add the person twice", async () => {
   });
   answer?.(Response.json(saved(), { status: 201 }));
 
-  await screen.findByRole("heading", { level: 1, name: "Name unknown" });
+  await screen.findByRole("heading", { level: 2, name: "Name unknown" });
   expect(sent).toHaveLength(1);
 });
 

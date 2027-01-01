@@ -39,3 +39,13 @@ async function sendPerson(request: APIRequestContext, tree: string, forms: objec
 export function section(page: Page, heading: string) {
   return page.getByRole("region", { name: heading, exact: true });
 }
+
+/** The panel with the chosen person. Its name is in the language of the page. */
+export function personPanel(page: Page) {
+  return page.getByRole("complementary");
+}
+
+/** The name of the chosen person, at the top of the panel. */
+export function personHeading(page: Page) {
+  return personPanel(page).getByRole("heading", { level: 2 });
+}

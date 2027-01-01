@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { recordsOf, restartServer } from "./compose";
 import { english } from "./languages";
-import { section } from "./people";
+import { personHeading, section } from "./people";
 import { newName } from "./trees";
 
 const { texts } = english;
@@ -15,7 +15,7 @@ test("ONT-040, GEN-015, GEN-041, GEN-051, MAP-006: recorded people are still the
   test.setTimeout(120_000);
   const start = Date.now();
   const treeName = newName("Koval");
-  const heading = page.getByRole("heading", { level: 1 });
+  const heading = personHeading(page);
   const rows = page.getByRole("listbox").getByRole("option");
   const find = page.getByRole("searchbox", { name: texts["people.find"] });
   const save = page.getByRole("button", { name: texts["tree.save"] });
@@ -29,7 +29,7 @@ test("ONT-040, GEN-015, GEN-041, GEN-051, MAP-006: recorded people are still the
     await page.getByRole("link", { name: /^Create/ }).click();
     await page.getByRole("textbox", { name: texts["tree.name"] }).fill(treeName);
     await page.getByRole("button", { name: texts["trees.create"] }).click();
-    await expect(heading).toHaveText(treeName);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(treeName);
   });
   const tree = new URL(page.url()).pathname.split("/").at(-1) ?? "";
 
@@ -39,7 +39,7 @@ test("ONT-040, GEN-015, GEN-041, GEN-051, MAP-006: recorded people are still the
     await fillForm(page, "English", texts["name.surnameAtBirth"], "Olena", "Koval");
     await page.getByText(texts["sex.female"], { exact: true }).click();
     await page.getByRole("button", { name: texts["person.add"] }).click();
-    // KIN-026: the tree opens around her. Her card leads to her page.
+    // KIN-026: the tree opens around her. A press on her card opens the panel.
     await page.getByRole("main").getByRole("button", { name: "Олена Коваль Olena Koval" }).click();
     await expect(heading).toHaveText("Олена Коваль Olena Koval");
     await expect(birth.getByRole("definition")).toHaveText(["Олена Коваль", "Olena Koval"]);

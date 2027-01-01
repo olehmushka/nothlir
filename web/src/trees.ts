@@ -47,6 +47,7 @@ const newerFields: Partial<Record<string, string>> = {
   name_changed: "name",
   main_name_changed: "person",
   sex_changed: "sex",
+  first_person_changed: "firstPerson",
 };
 
 const listKey = ["trees"];
@@ -56,6 +57,8 @@ export const peopleListKey = (treeId: string) => ["peopleList", treeId];
 export const firstPersonKey = (treeId: string) => ["firstPerson", treeId];
 /** The start of the keys of all views of a tree, one view around each person. */
 export const treeViewKey = (treeId: string) => ["treeView", treeId];
+/** The start of the keys of the relatives of all people of a tree. */
+export const relativesKey = (treeId: string) => ["relatives", treeId];
 
 export function newQueryClient() {
   return new QueryClient({
@@ -133,6 +136,7 @@ function useKeepTree() {
     // The languages of the tree decide which names the list of people and the tree view show, and in which order.
     void queries.resetQueries({ queryKey: peopleListKey(tree.id) });
     void queries.resetQueries({ queryKey: treeViewKey(tree.id) });
+    void queries.resetQueries({ queryKey: relativesKey(tree.id) });
   };
 }
 

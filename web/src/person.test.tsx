@@ -48,6 +48,12 @@ function serve(request: Request): Promise<Response> {
   if (path === `/api/trees/${koval.id}`) {
     return Promise.resolve(Response.json(tree));
   }
+  if (path.endsWith("/tree-view")) {
+    return Promise.resolve(Response.json({ people: [{ id: olena.id, generation: 0 }], parentages: [], unions: [] }));
+  }
+  if (path.endsWith("/relatives")) {
+    return Promise.resolve(Response.json({ people: [], parents: [], partners: [], children: [], siblings: [] }));
+  }
   if (path === `/api${address}`) {
     return Promise.resolve(Response.json(person));
   }
@@ -79,11 +85,11 @@ function open(path = address) {
 
 /** The names in the heading, each with its language. */
 async function namesInHeading() {
-  const heading = await screen.findByRole("heading", { level: 1 });
+  const heading = await screen.findByRole("heading", { level: 2 });
   return [...heading.querySelectorAll("bdi")].map((name) => [name.lang, name.textContent]);
 }
 
-/** Everything under a heading of the second level: each language with its form. */
+/** Everything under the heading of a name: each language with its form. */
 function formsUnder(heading: HTMLElement) {
   const section = heading.closest("section");
   if (section === null) {
@@ -102,7 +108,7 @@ test("ONT-040: the heading shows the main name in the main and the second langua
     ["en", "Olena Koval"],
   ]);
   // A screen reader must not read the two names as one word.
-  expect(screen.getByRole("heading", { level: 1, name: "Олена Коваль Olena Koval" })).toBeDefined();
+  expect(screen.getByRole("heading", { level: 2, name: "Олена Коваль Olena Koval" })).toBeDefined();
 });
 
 test.each([
@@ -176,15 +182,15 @@ test("ONT-040: all names are shown with their types and all their forms", async 
   };
   open();
 
-  expect(formsUnder(await screen.findByRole("heading", { level: 2, name: "Birth name" }))).toEqual([
+  expect(formsUnder(await screen.findByRole("heading", { level: 3, name: "Birth name" }))).toEqual([
     ["Ukrainian (original)", "Олена Коваль"],
     ["English", "Olena Koval"],
     ["English", "Helena Koval"],
   ]);
-  expect(formsUnder(screen.getByRole("heading", { level: 2, name: "Married name" }))).toEqual([
+  expect(formsUnder(screen.getByRole("heading", { level: 3, name: "Married name" }))).toEqual([
     ["English (original)", "Olena Bondar"],
   ]);
-  expect(formsUnder(screen.getByRole("heading", { level: 2, name: "Religious name" }))).toEqual([
+  expect(formsUnder(screen.getByRole("heading", { level: 3, name: "Religious name" }))).toEqual([
     ["Hebrew (original)", "חנה"],
   ]);
   // MAP-012: the name keeps its own direction, and a screen reader knows its language.
@@ -201,7 +207,7 @@ test.each([
   person = { ...olena, sex: { id: "0199a000-0000-7000-8000-0000000000c1", status: "open", version: 1, value } };
   open();
 
-  const heading = await screen.findByRole("heading", { level: 2, name: "Sex" });
+  const heading = await screen.findByRole("heading", { level: 3, name: "Sex" });
   expect(heading.nextElementSibling?.textContent).toBe(text);
 });
 
@@ -214,18 +220,24 @@ test.each([
   person = { id: olena.id, version: 1, names: [] };
   open();
 
-  expect(await screen.findByRole("heading", { level: 1, name })).toBeDefined();
-  expect(screen.getByRole("heading", { level: 2, name: sex }).nextElementSibling?.textContent).toBe(unknown);
+  expect(await screen.findByRole("heading", { level: 2, name })).toBeDefined();
+  expect(screen.getByRole("heading", { level: 3, name: sex }).nextElementSibling?.textContent).toBe(unknown);
 });
 
 test.each([
-  ["an unknown person", `/trees/${koval.id}/people/0199a000-0000-7000-8000-00000000000f`, "not_found", 404],
-  ["an unknown tree", `/trees/0199a000-0000-7000-8000-00000000000f/people/${olena.id}`, "not_found", 404],
-  ["something that is not an ID", `/trees/${koval.id}/people/something`, "bad_request", 400],
-])("the address of %s shows that there is no such page", async (_case, path, code, status) => {
+  ["an unknown person", "0199a000-0000-7000-8000-00000000000f", "not_found", 404],
+  ["something that is not an ID", "something", "bad_request", 400],
+])("the address of %s says that the person is not in the tree", async (_case, id, code, status) => {
   instead = (asked) =>
     asked === `/api/trees/${koval.id}` ? undefined : Promise.resolve(Response.json({ code }, { status }));
-  open(path);
+  open(`/trees/${koval.id}/people/${id}`);
+
+  expect(await screen.findByText("This person is not in the tree.")).toBeDefined();
+  expect(screen.getByRole("link", { name: "Show the tree around the first person" })).toBeDefined();
+});
+
+test("the address of a person in an unknown tree shows that there is no such page", async () => {
+  open(`/trees/0199a000-0000-7000-8000-00000000000f/people/${olena.id}`);
 
   expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeDefined();
 });

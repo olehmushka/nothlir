@@ -2,10 +2,10 @@ import { expect, type Locator, test } from "@playwright/test";
 
 import { lowContrastTexts } from "./contrast";
 import { changeLanguage, english, expectWorkingPage, hebrew, ukrainian } from "./languages";
-import { addPerson } from "./people";
+import { addPerson, personHeading } from "./people";
 import { createTree, newName } from "./trees";
 
-test("ONT-040, MAP-012: in Hebrew, the page of a person goes from right to left, and the names keep their direction", async ({
+test("ONT-040, MAP-012: in Hebrew, the panel with a person goes from right to left, and the names keep their direction", async ({
   page,
   request,
 }) => {
@@ -15,7 +15,7 @@ test("ONT-040, MAP-012: in Hebrew, the page of a person goes from right to left,
   await changeLanguage(page, english, hebrew);
   await expectWorkingPage(page, hebrew, "sex.heading");
 
-  const heading = page.getByRole("heading", { level: 1 });
+  const heading = personHeading(page);
   const first = heading.getByText("Олена Коваль");
   const second = heading.getByText("Olena Koval");
   // The main name comes first, so in Hebrew it is on the right.
@@ -24,7 +24,8 @@ test("ONT-040, MAP-012: in Hebrew, the page of a person goes from right to left,
     const { first: start, last: end } = await letterEdges(name);
     expect(start).toBeLessThan(end);
   }
-  const middle = await page.evaluate(() => window.innerWidth / 2);
+  const { x = 0, width = 0 } = (await heading.boundingBox()) ?? {};
+  const middle = x + width / 2;
   expect((await letterEdges(first)).first).toBeGreaterThan(middle);
 });
 
@@ -64,7 +65,7 @@ test("TRE-009, GEN-040: a person with a name in two languages can be added with 
   await expect(page.getByRole("radio", { name: texts["sex.female"] })).toBeChecked();
   await page.keyboard.press("Enter");
 
-  const heading = page.getByRole("heading", { level: 1 });
+  const heading = personHeading(page);
   await expect(heading).toHaveText("Олена Коваль Olena Koval");
   await expect(page.getByText("אולנה")).toBeVisible();
   await expect(page.getByText(texts["sex.female"], { exact: true })).toBeVisible();
@@ -102,7 +103,7 @@ test.describe("on a phone", () => {
       expect(await page.evaluate(lowContrastTexts)).toEqual([]);
 
       await page.getByRole("button", { name: texts["person.add"] }).tap();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Олена ${long}`);
+      await expect(personHeading(page)).toHaveText(`Олена ${long}`);
     });
   }
 });

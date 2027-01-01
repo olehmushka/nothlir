@@ -6,7 +6,7 @@ import { useLanguage } from "./LanguageContext";
 import { nameOfLanguage } from "./nameLanguages";
 import { NameText } from "./NameText";
 import { NotFoundPage } from "./NotFoundPage";
-import { mainForms, type Name, type NameForm, type Person, usePerson } from "./people";
+import { mainForms, type Name, type NameForm, type Person, sexMessageIds, usePerson } from "./people";
 import { ReadingProblem } from "./ReadingProblem";
 import { useTree } from "./trees";
 import "./person.css";
@@ -15,12 +15,6 @@ const typeMessageIds = {
   birth: "name.birth",
   married: "name.married",
   religious: "name.religious",
-} as const;
-
-const sexMessageIds = {
-  female: "sex.female",
-  male: "sex.male",
-  other: "sex.other",
 } as const;
 
 // It also keeps two names apart for a screen reader.

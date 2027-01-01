@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { client } from "./api";
 import type { components } from "./api.gen";
@@ -7,14 +7,37 @@ import { ask, type Tree, type TreeError } from "./trees";
 export type Person = components["schemas"]["Person"];
 export type Name = components["schemas"]["Name"];
 export type NameForm = components["schemas"]["NameForm"];
+export type SexValue = components["schemas"]["SexValue"];
+type NewPerson = components["schemas"]["NewPerson"];
+
+export const sexMessageIds = {
+  female: "sex.female",
+  male: "sex.male",
+  other: "sex.other",
+} as const;
+
+const personKey = (treeId: string, personId: string) => ["people", treeId, personId];
 
 export function usePerson(treeId: string, personId: string) {
   return useQuery<Person, TreeError>({
-    queryKey: ["people", treeId, personId],
+    queryKey: personKey(treeId, personId),
     queryFn: ({ signal }) =>
       ask(signal, (stop) =>
         client.GET("/api/trees/{treeId}/people/{personId}", { params: { path: { treeId, personId } }, signal: stop }),
       ),
+  });
+}
+
+export function useAddPerson(treeId: string) {
+  const queries = useQueryClient();
+  return useMutation<Person, TreeError, NewPerson>({
+    mutationFn: (person) =>
+      ask(undefined, (stop) =>
+        client.POST("/api/trees/{treeId}/people", { params: { path: { treeId } }, body: person, signal: stop }),
+      ),
+    onSuccess: (person) => {
+      queries.setQueryData(personKey(treeId, person.id), person);
+    },
   });
 }
 

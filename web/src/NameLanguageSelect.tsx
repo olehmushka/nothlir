@@ -23,6 +23,8 @@ interface Props {
   onChange: (code: string | null) => void;
   /** The text of the choice without a language. If it is missing, the user must choose a language. */
   none?: string;
+  /** The text of the button while no language is chosen. */
+  placeholder?: string;
   isInvalid?: boolean;
 }
 
@@ -30,7 +32,7 @@ interface Props {
 const noneKey = "none";
 
 /** Lets the user choose the language of names from all languages, and find one by typing a part of it. */
-export function NameLanguageSelect({ label, value, onChange, none, isInvalid = false }: Props) {
+export function NameLanguageSelect({ label, value, onChange, none, placeholder, isInvalid = false }: Props) {
   const { language } = useLanguage();
   const intl = useIntl();
   const { contains } = useFilter({ sensitivity: "base" });
@@ -46,7 +48,8 @@ export function NameLanguageSelect({ label, value, onChange, none, isInvalid = f
   return (
     <Select
       className="react-aria-Select name-language"
-      value={value ?? noneKey}
+      value={value ?? (none === undefined ? null : noneKey)}
+      placeholder={placeholder}
       onChange={(key) => {
         onChange(key === noneKey ? null : String(key));
       }}

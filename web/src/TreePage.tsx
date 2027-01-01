@@ -1,5 +1,5 @@
 import { FormattedMessage } from "react-intl";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
 import { NameText } from "./NameText";
 import { NotFoundPage } from "./NotFoundPage";
@@ -17,6 +17,11 @@ export function TreePage() {
         <h1>
           <NameText>{tree.name}</NameText>
         </h1>
+        <p>
+          <Link to={`/trees/${tree.id}/people/new`}>
+            <FormattedMessage id="person.add" />
+          </Link>
+        </p>
         <TreeSettings key={tree.id} tree={tree} />
       </>
     );

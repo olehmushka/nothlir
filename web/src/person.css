@@ -17,3 +17,20 @@
   margin-block: 0 var(--space-2);
   margin-inline: 0;
 }
+
+/* The fields of a name in one language. */
+.name-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  inline-size: 100%;
+  /* Without this, a fieldset is at least as wide as its longest word (MAP-010). */
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+}
+
+.name-form legend {
+  padding-inline: var(--space-1);
+}

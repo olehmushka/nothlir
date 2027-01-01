@@ -200,6 +200,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees/{treeId}/people/{personId}/names-and-sex/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Removes all names and the sex of a person, who stays with all their links (GEN-025).
+         * @description It can be offered instead of a deletion. Everything is removed, or nothing.
+         */
+        post: operations["removeNamesAndSex"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trees/{treeId}/people/{personId}/parentages": {
         parameters: {
             query?: never;
@@ -236,6 +256,26 @@ export interface paths {
         post?: never;
         /** Deletes a link to a parent. Both people stay (ONT-020). */
         delete: operations["deleteParentage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trees/{treeId}/people/{personId}/paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Says if some people lose their path to each other when the person is deleted (GEN-025).
+         * @description It is a question of its own, because it can take longer than getLinks in a large tree.
+         */
+        get: operations["getPaths"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -580,6 +620,14 @@ export interface components {
             /** @description The links as they are now. */
             links: components["schemas"]["Links"];
         };
+        Paths: {
+            afterDeletion: components["schemas"]["PathsAfterDeletion"];
+        };
+        /**
+         * @description Every parentage and every union is a path. The value is lost when two relatives of the person can't reach each other any more without the person. It is not_known when the tree is too large to be sure, and then some people may lose their path (MAP-007).
+         * @enum {string}
+         */
+        PathsAfterDeletion: "kept" | "lost" | "not_known";
         TreeView: {
             /** @description Each person comes once (KIN-020). The one in the centre is the first. */
             people: components["schemas"]["ViewedPerson"][];
@@ -691,6 +739,22 @@ export interface components {
         SeenSex: {
             id: components["schemas"]["ID"];
             version: components["schemas"]["Version"];
+        };
+        SeenName: {
+            id: components["schemas"]["ID"];
+            version: components["schemas"]["Version"];
+        };
+        SeenNamesAndSex: {
+            /** @description All names that the user saw, in any order. */
+            names: components["schemas"]["SeenName"][];
+            /** @description The sex that the user saw. It is left out when the sex was unknown. */
+            sex?: components["schemas"]["SeenSex"];
+        };
+        PersonConflict: {
+            /** @enum {string} */
+            code: "person_changed";
+            /** @description The person as they are now. */
+            person: components["schemas"]["Person"];
         };
         SexConflict: {
             /** @enum {string} */
@@ -1420,6 +1484,52 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    removeNamesAndSex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenNamesAndSex"];
+            };
+        };
+        responses: {
+            /** @description The changed person, without a name and without a sex. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The person has other names or another sex than the user saw, so nothing was removed (MAP-009). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonConflict"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     addParentage: {
         parameters: {
             query?: never;
@@ -1564,6 +1674,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParentageConflict"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPaths: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What a deletion does to the paths between the others. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Paths"];
+                };
+            };
+            /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             default: components["responses"]["Error"];

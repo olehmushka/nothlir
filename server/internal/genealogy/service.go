@@ -248,17 +248,22 @@ func (s *Service) DeleteName(ctx context.Context, user, tree, id, nameID shared.
 		if name.Version != version {
 			return nil, ErrChanged
 		}
-		before := *person
-		*person = before.without(nameID)
-		// The choice is saved first, because the chosen name can't be deleted.
-		if person.Version != before.Version {
-			if err := s.store.SaveMainName(ctx, *person); err != nil {
-				return nil, err
-			}
-		}
-		change := Change{Command: commandDeleteName, Subject: nameID, NameBefore: &name, PersonBefore: &before}
-		return &change, s.store.DeleteName(ctx, tree, nameID)
+		return s.deleteName(ctx, person, name)
 	})
+}
+
+// deleteName deletes a name of a locked person.
+func (s *Service) deleteName(ctx context.Context, person *Person, name Name) (*Change, error) {
+	before := *person
+	*person = before.without(name.ID)
+	// The choice is saved first, because the chosen name can't be deleted.
+	if person.Version != before.Version {
+		if err := s.store.SaveMainName(ctx, *person); err != nil {
+			return nil, err
+		}
+	}
+	change := Change{Command: commandDeleteName, Subject: name.ID, NameBefore: &name, PersonBefore: &before}
+	return &change, s.store.DeleteName(ctx, person.Tree, name.ID)
 }
 
 // ChooseMainName makes a name of the person the main one, and returns the changed person. The version is the one of the
@@ -314,13 +319,27 @@ func (s *Service) ChangeSex(ctx context.Context, user, tree, id shared.ID, seen 
 // change runs the work on a locked person, and records the change that it returns. Without a change, nothing is recorded.
 // The work must not touch the person when it returns ErrChanged, because the caller then gets the current person.
 func (s *Service) change(ctx context.Context, user, tree, id shared.ID, work func(ctx context.Context, person *Person) (*Change, error)) (Person, error) {
-	noLock := func(context.Context, shared.ID) error { return nil }
 	return s.changeAfter(ctx, user, tree, id, noLock, work)
 }
+
+// noLock is for changes that break no rule about links.
+func noLock(context.Context, shared.ID) error { return nil }
 
 // changeAfter is like change, but takes a lock of the tree before the lock of the person.
 func (s *Service) changeAfter(ctx context.Context, user, tree, id shared.ID, lock func(ctx context.Context, tree shared.ID) error,
 	work func(ctx context.Context, person *Person) (*Change, error)) (Person, error) {
+	return s.changeAll(ctx, user, tree, id, lock, func(ctx context.Context, person *Person) ([]Change, error) {
+		change, err := work(ctx, person)
+		if err != nil || change == nil {
+			return nil, err
+		}
+		return []Change{*change}, nil
+	})
+}
+
+// changeAll is like changeAfter, but the work can make many changes. Each one has its own record, in the same order.
+func (s *Service) changeAll(ctx context.Context, user, tree, id shared.ID, lock func(ctx context.Context, tree shared.ID) error,
+	work func(ctx context.Context, person *Person) ([]Change, error)) (Person, error) {
 	if err := found(s.access.MayChange(ctx, user, tree)); err != nil {
 		return Person{}, err
 	}
@@ -333,15 +352,20 @@ func (s *Service) changeAfter(ctx context.Context, user, tree, id shared.ID, loc
 		if person, err = s.store.PersonForChange(ctx, tree, id); err != nil {
 			return err
 		}
-		change, err := work(ctx, &person)
-		if err != nil || change == nil {
+		changes, err := work(ctx, &person)
+		if err != nil || len(changes) == 0 {
 			return err
 		}
 		if err := s.store.SaveInList(ctx, person); err != nil {
 			return err
 		}
-		change.Tree, change.User, change.Person = tree, user, id
-		return s.changes.Record(ctx, *change)
+		for _, change := range changes {
+			change.Tree, change.User, change.Person = tree, user, id
+			if err := s.changes.Record(ctx, change); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil && !errors.Is(err, ErrChanged) {
 		return Person{}, err

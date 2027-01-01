@@ -2,7 +2,7 @@
 id: T0053
 title: Keep a person who joins two parts of a tree
 epic: E003
-status: todo
+status: done
 depends: [T0052]
 spec: [GEN-025, GEN-040, MAP-006, MAP-007]
 decisions: [D0009, D0010]
@@ -27,12 +27,12 @@ Before a deletion, the server says if people lose their path to each other, and 
 
 ## Acceptance criteria
 
-- [ ] GEN-025: for Chen between Bob and Maya, the answer says that people lose their path. After the names are removed, Bob is still the grandfather of Maya.
-- [ ] GEN-025: for a child without children, the answer says that nobody loses a path.
-- [ ] GEN-025: Chen and Nicole have a daughter. Without Nicole, her parents can still be reached through Antony and Ann, so nobody loses a path.
-- [ ] GEN-025, MAP-007: when the limit is reached, the answer says "not known", and it comes in under one second.
-- [ ] GEN-040: the person stays without a name and without a sex, and is in the list as a person without a name.
-- [ ] MAP-006: each removed value has its record.
+- [x] GEN-025: for Chen between Bob and Maya, the answer says that people lose their path. After the names are removed, Bob is still the grandfather of Maya.
+- [x] GEN-025: for a child without children, the answer says that nobody loses a path.
+- [x] GEN-025: Chen and Nicole have a daughter. Without Nicole, her parents can still be reached through Antony and Ann, so nobody loses a path.
+- [x] GEN-025, MAP-007: when the limit is reached, the answer says "not known", and it comes in under one second.
+- [x] GEN-040: the person stays without a name and without a sex, and is in the list as a person without a name.
+- [x] MAP-006: each removed value has its record.
 
 ## Verify
 

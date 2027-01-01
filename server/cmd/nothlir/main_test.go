@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -17,6 +18,7 @@ import (
 
 	"go.uber.org/fx"
 
+	"github.com/olehmushka/nothlir/server/internal/genealogy"
 	"github.com/olehmushka/nothlir/server/internal/platform/httpserver"
 	"github.com/olehmushka/nothlir/server/internal/platform/postgres/postgrestest"
 	"github.com/olehmushka/nothlir/server/internal/trees"
@@ -35,9 +37,12 @@ func (answeringDatabase) Ping(context.Context) error { return nil }
 
 // replaceDatabase lets the application start without PostgreSQL.
 func replaceDatabase() fx.Option {
-	return fx.Decorate(func() (httpserver.Database, trees.Store, trees.Changes, trees.Transactions) {
-		return answeringDatabase{}, nil, nil, nil
-	})
+	return fx.Decorate(
+		func() (httpserver.Database, trees.Store, trees.Changes, trees.Transactions) {
+			return answeringDatabase{}, nil, nil, nil
+		},
+		func() (genealogy.Store, genealogy.Changes, genealogy.Transactions) { return nil, nil, nil },
+	)
 }
 
 // The tests start this test program again as the real server, to see its exit code.
@@ -247,36 +252,64 @@ func TestHealthFollowsTheDatabase(t *testing.T) {
 	check(http.StatusServiceUnavailable, `{"status":"database unavailable"}`)
 }
 
+// whileRunning starts the server on the address, sends one request, and stops the server.
+func whileRunning(t *testing.T, address, method, path, body string) string {
+	t.Helper()
+	app := newApp()
+	if err := app.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	defer app.Stop(context.Background())
+	request, err := http.NewRequest(method, "http://"+address+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	answer, err := io.ReadAll(response.Body)
+	if err != nil || response.StatusCode >= 300 {
+		t.Fatalf("answer = %d %s, %v", response.StatusCode, answer, err)
+	}
+	return string(answer)
+}
+
 func TestTRE008TreeOfTheLocalUserIsThereAfterARestart(t *testing.T) {
 	address := freeAddress(t)
 	t.Setenv("NOTHLIR_ADDRESS", address)
 	t.Setenv("NOTHLIR_DATABASE_URL", postgrestest.Create(t))
-	// whileRunning starts the server, sends one request, and stops the server.
-	whileRunning := func(method, body string) string {
-		t.Helper()
-		app := newApp()
-		if err := app.Start(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-		defer app.Stop(context.Background())
-		request, err := http.NewRequest(method, "http://"+address+"/api/trees", strings.NewReader(body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		response, err := http.DefaultClient.Do(request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer response.Body.Close()
-		answer, err := io.ReadAll(response.Body)
-		if err != nil || response.StatusCode >= 300 {
-			t.Fatalf("answer = %d %s, %v", response.StatusCode, answer, err)
-		}
-		return string(answer)
-	}
-	created := whileRunning(http.MethodPost, `{"name":"Koval","mainLanguage":"uk","secondLanguage":"en"}`)
-	if got, want := whileRunning(http.MethodGet, ""), `{"trees":[`+created+`]}`; got != want {
+	created := whileRunning(t, address, http.MethodPost, "/api/trees", `{"name":"Koval","mainLanguage":"uk","secondLanguage":"en"}`)
+	if got, want := whileRunning(t, address, http.MethodGet, "/api/trees", ""), `{"trees":[`+created+`]}`; got != want {
 		t.Errorf("trees = %s, want %s", got, want)
+	}
+}
+
+// ONT-040
+func TestONT040PersonWithANameInTwoLanguagesIsTheSameAfterARestart(t *testing.T) {
+	address := freeAddress(t)
+	t.Setenv("NOTHLIR_ADDRESS", address)
+	t.Setenv("NOTHLIR_DATABASE_URL", postgrestest.Create(t))
+	idOf := func(answer string) string {
+		t.Helper()
+		var thing struct{ ID string }
+		if err := json.Unmarshal([]byte(answer), &thing); err != nil || thing.ID == "" {
+			t.Fatalf("no ID in %s: %v", answer, err)
+		}
+		return thing.ID
+	}
+	people := "/api/trees/" + idOf(whileRunning(t, address, http.MethodPost, "/api/trees", `{"name":"Koval","mainLanguage":"uk"}`)) + "/people"
+	created := whileRunning(t, address, http.MethodPost, people, `{"sex":"female","names":[{"type":"birth","forms":[
+		{"language":"uk","original":true,"givenName":"Олена","surname":"Коваль"},
+		{"language":"en","original":false,"givenName":"Olena","surname":"Koval"}]}]}`)
+	for _, want := range []string{`"fullName":"Олена Коваль"`, `"fullName":"Olena Koval"`, `"mainNameId":`, `"value":"female"`} {
+		if !strings.Contains(created, want) {
+			t.Errorf("%s is not in %s", want, created)
+		}
+	}
+	if got := whileRunning(t, address, http.MethodGet, people+"/"+idOf(created), ""); got != created {
+		t.Errorf("person = %s, want %s", got, created)
 	}
 }
 

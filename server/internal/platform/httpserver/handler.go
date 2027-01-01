@@ -26,9 +26,15 @@ type Trees interface {
 	ChangeTree(ctx context.Context, request api.ChangeTreeRequestObject) (api.ChangeTreeResponseObject, error)
 }
 
+// People answers the messages about people.
+type People interface {
+	AddPerson(ctx context.Context, request api.AddPersonRequestObject) (api.AddPersonResponseObject, error)
+	GetPerson(ctx context.Context, request api.GetPersonRequestObject) (api.GetPersonResponseObject, error)
+}
+
 // NewHandler returns all addresses that the server answers. Without a web client, it answers only the API.
-func NewHandler(database Database, trees Trees, client *WebClient) http.Handler {
-	messages := newAPIHandler(apiServer{Trees: trees, database: database})
+func NewHandler(database Database, trees Trees, people People, client *WebClient) http.Handler {
+	messages := newAPIHandler(apiServer{Trees: trees, People: people, database: database})
 	pages := http.NewServeMux()
 	if client != nil {
 		client.register(pages)
@@ -45,6 +51,7 @@ func NewHandler(database Database, trees Trees, client *WebClient) http.Handler 
 // apiServer answers the messages of api/openapi.yaml.
 type apiServer struct {
 	Trees
+	People
 	database Database
 }
 

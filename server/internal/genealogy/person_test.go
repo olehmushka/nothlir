@@ -1,0 +1,141 @@
+package genealogy_test
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/olehmushka/nothlir/server/internal/genealogy"
+	"github.com/olehmushka/nothlir/server/internal/shared"
+)
+
+// name returns the values of a name with one English form.
+func name(nameType, fullName string) genealogy.NewNameValues {
+	return genealogy.NewNameValues{Type: nameType, Forms: []genealogy.NewForm{{Language: "en", FullName: fullName, Original: true}}}
+}
+
+// GEN-015
+func TestGEN015MainNameWithoutAChoice(t *testing.T) {
+	tests := []struct {
+		name  string
+		names []genealogy.NewNameValues
+		want  string
+	}{
+		{"the birth name", []genealogy.NewNameValues{name("married", "Olena Bondar"), name("birth", "Olena Koval")}, "Olena Koval"},
+		{"the first birth name", []genealogy.NewNameValues{name("birth", "Olena Koval"), name("birth", "Olha Koval")}, "Olena Koval"},
+		{"the first name", []genealogy.NewNameValues{name("religious", "Helena"), name("married", "Olena Bondar")}, "Helena"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			person, err := genealogy.NewPerson(shared.NewID(), genealogy.NewPersonValues{Names: tt.names})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, ok := person.MainName(); !ok || got.In("en").FullName != tt.want {
+				t.Errorf("main name = %+v, %v, want %s", got, ok, tt.want)
+			}
+		})
+	}
+}
+
+// GEN-040
+func TestGEN040PersonWithoutAName(t *testing.T) {
+	person, err := genealogy.NewPerson(shared.NewID(), genealogy.NewPersonValues{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := person.MainName(); ok {
+		t.Errorf("main name = %+v, want none", got)
+	}
+}
+
+// GEN-019
+func TestGEN019SexIsAnOpenClaimOrLeftOut(t *testing.T) {
+	for _, value := range []string{"male", "female", "other"} {
+		person, err := genealogy.NewPerson(shared.NewID(), genealogy.NewPersonValues{Sex: &value})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sex := person.Sex
+		if sex == nil || sex.ID == (shared.ID{}) || sex.Status != genealogy.Open || sex.Version != 1 || string(sex.Value) != value {
+			t.Errorf("sex = %+v, want a new open claim with %s", sex, value)
+		}
+	}
+	// The name does not say the sex.
+	person, err := genealogy.NewPerson(shared.NewID(), genealogy.NewPersonValues{Names: []genealogy.NewNameValues{name("birth", "Olena Koval")}})
+	if err != nil || person.Sex != nil {
+		t.Errorf("sex = %+v, %v, want none", person.Sex, err)
+	}
+	for _, value := range []string{"", "unknown", "Male"} {
+		if _, err := genealogy.NewPerson(shared.NewID(), genealogy.NewPersonValues{Sex: &value}); !errors.Is(err, genealogy.ErrSexMalformed) {
+			t.Errorf("%q: error = %v, want %v", value, err, genealogy.ErrSexMalformed)
+		}
+	}
+}
+
+// ports are all ports of the service. They remember which ones were used.
+type ports struct {
+	mayRead, mayChange bool
+	accessError        error
+	used               []string
+}
+
+func (p *ports) MayRead(context.Context, shared.ID, shared.ID) (bool, error) {
+	return p.mayRead, p.accessError
+}
+
+func (p *ports) MayChange(context.Context, shared.ID, shared.ID) (bool, error) {
+	return p.mayChange, p.accessError
+}
+
+func (p *ports) Add(context.Context, genealogy.Person) error {
+	p.used = append(p.used, "add")
+	return nil
+}
+
+func (p *ports) Person(context.Context, shared.ID, shared.ID) (genealogy.Person, error) {
+	p.used = append(p.used, "person")
+	return genealogy.Person{}, nil
+}
+
+func (p *ports) Record(context.Context, genealogy.Change) error {
+	p.used = append(p.used, "record")
+	return nil
+}
+
+func (p *ports) InTransaction(ctx context.Context, work func(context.Context) error) error {
+	return work(ctx)
+}
+
+// MAP-003
+func TestMAP003AccessIsCheckedFirst(t *testing.T) {
+	failure, wrong := errors.New("failure"), "wrong"
+	tests := []struct {
+		name               string
+		mayRead, mayChange bool
+		accessError        error
+		wantAdd, wantGet   error
+		used               []string
+	}{
+		{"stranger", false, false, nil, genealogy.ErrNotFound, genealogy.ErrNotFound, nil},
+		{"reader", true, false, nil, genealogy.ErrNotFound, nil, []string{"person"}},
+		{"no answer", true, true, failure, failure, failure, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := &ports{mayRead: tt.mayRead, mayChange: tt.mayChange, accessError: tt.accessError}
+			service := genealogy.NewService(p, p, p, p)
+			// The values are wrong too, but only a member may learn that.
+			if _, err := service.Add(t.Context(), shared.NewID(), shared.NewID(), genealogy.NewPersonValues{Sex: &wrong}); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("add = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.Get(t.Context(), shared.NewID(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.wantGet) {
+				t.Errorf("get = %v, want %v", err, tt.wantGet)
+			}
+			if !reflect.DeepEqual(p.used, tt.used) {
+				t.Errorf("used = %v, want %v", p.used, tt.used)
+			}
+		})
+	}
+}

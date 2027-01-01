@@ -48,6 +48,7 @@ type People interface {
 // Kinship answers the messages about how people are related.
 type Kinship interface {
 	GetTreeView(ctx context.Context, request api.GetTreeViewRequestObject) (api.GetTreeViewResponseObject, error)
+	GetRelatives(ctx context.Context, request api.GetRelativesRequestObject) (api.GetRelativesResponseObject, error)
 }
 
 // NewHandler returns all addresses that the server answers. Without a web client, it answers only the API.

@@ -31,7 +31,7 @@ type NameForm struct {
 	GivenName, Patronymic, Surname, Prefix, Suffix string
 }
 
-// Person is what a tree view shows about someone.
+// Person is what a tree view or a list of relatives shows about someone.
 type Person struct {
 	ID shared.ID
 	// Name is the main name in the main language of the tree. It is nil when the person has no name.
@@ -45,7 +45,11 @@ type Person struct {
 
 // Parentage is a link from a child to a parent.
 type Parentage struct {
-	ID            shared.ID
+	ID shared.ID
+	// Status is what the user decided about this claim.
+	Status string
+	// Version grows with each change (MAP-009).
+	Version       int64
 	Kind          ParentageKind
 	Child, Parent shared.ID
 }
@@ -54,6 +58,18 @@ type Parentage struct {
 type Union struct {
 	ID       shared.ID
 	Partners [2]shared.ID
+	// Kind is nil when it is not known.
+	Kind *UnionKind
+}
+
+// UnionKind is a claim about the kind of a union.
+type UnionKind struct {
+	ID shared.ID
+	// Status is what the user decided about this claim.
+	Status string
+	// Version grows with each change (MAP-009).
+	Version int64
+	Value   string
 }
 
 // Family is the people near one person, and all links between them.
@@ -107,14 +123,7 @@ type View struct {
 // TreeView returns the tree around a person. It returns ErrNotFound if the person is not in the tree, and also if the user
 // may not read the tree.
 func (s *Service) TreeView(ctx context.Context, user, tree, person shared.ID) (View, error) {
-	allowed, err := s.access.MayRead(ctx, user, tree)
-	if err != nil {
-		return View{}, err
-	}
-	if !allowed {
-		return View{}, ErrNotFound
-	}
-	family, err := s.genealogy.Around(ctx, user, tree, person, viewLimit)
+	family, err := s.around(ctx, user, tree, person, viewLimit)
 	if err != nil {
 		return View{}, err
 	}
@@ -124,4 +133,16 @@ func (s *Service) TreeView(ctx context.Context, user, tree, person shared.ID) (V
 		view.People = append(view.People, ViewedPerson{Person: person, Generation: generations[i]})
 	}
 	return view, nil
+}
+
+// around checks the access first, and then asks for everyone who is at most this many links away from the person.
+func (s *Service) around(ctx context.Context, user, tree, person shared.ID, limit int) (Family, error) {
+	allowed, err := s.access.MayRead(ctx, user, tree)
+	if err != nil {
+		return Family{}, err
+	}
+	if !allowed {
+		return Family{}, ErrNotFound
+	}
+	return s.genealogy.Around(ctx, user, tree, person, limit)
 }

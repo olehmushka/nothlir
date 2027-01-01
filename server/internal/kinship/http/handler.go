@@ -67,6 +67,82 @@ func (h *Handler) GetTreeView(ctx context.Context, request api.GetTreeViewReques
 	return answer, nil
 }
 
+// GetRelatives gives the parents, partners, children, brothers and sisters of a person.
+func (h *Handler) GetRelatives(ctx context.Context, request api.GetRelativesRequestObject) (api.GetRelativesResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	relatives, err := h.service.Relatives(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId))
+	if errors.Is(err, kinship.ErrNotFound) {
+		return api.GetRelatives404JSONResponse{Code: api.NotFound}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	// The lists are never nil, because the client expects [] and not null.
+	answer := api.GetRelatives200JSONResponse{
+		People:   make([]api.RelatedPerson, 0, len(relatives.People)),
+		Parents:  parentMessages(relatives.Parents),
+		Partners: make([]api.RelatedPartner, 0, len(relatives.Partners)),
+		Children: make([]api.RelatedChild, 0, len(relatives.Children)),
+		Siblings: make([]api.RelatedSibling, 0, len(relatives.Siblings)),
+	}
+	for _, person := range relatives.People {
+		answer.People = append(answer.People, api.RelatedPerson{
+			Id:         api.ID(person.ID),
+			Name:       nameFormMessage(person.Name),
+			SecondName: nameFormMessage(person.SecondName),
+			Sex:        (*api.SexValue)(optional(person.Sex)),
+		})
+	}
+	for _, partner := range relatives.Partners {
+		answer.Partners = append(answer.Partners, api.RelatedPartner{PersonId: api.ID(partner.Person), Union: unionMessage(partner.Union)})
+	}
+	for _, child := range relatives.Children {
+		answer.Children = append(answer.Children, api.RelatedChild{
+			PersonId: api.ID(child.Person), Parentages: parentageMessages(child.Links), OtherParents: parentMessages(child.OtherParents),
+		})
+	}
+	for _, sibling := range relatives.Siblings {
+		message := api.RelatedSibling{PersonId: api.ID(sibling.Person), BirthParentMissing: sibling.BirthParentMissing}
+		for _, parent := range sibling.SharedParents {
+			message.SharedParents = append(message.SharedParents, api.SharedParent{PersonId: api.ID(parent.Person), Birth: parent.Birth})
+		}
+		answer.Siblings = append(answer.Siblings, message)
+	}
+	return answer, nil
+}
+
+func parentMessages(parents []kinship.Parent) []api.RelatedParent {
+	messages := make([]api.RelatedParent, 0, len(parents))
+	for _, parent := range parents {
+		messages = append(messages, api.RelatedParent{PersonId: api.ID(parent.Person), Parentages: parentageMessages(parent.Links)})
+	}
+	return messages
+}
+
+func parentageMessages(links []kinship.Parentage) []api.Parentage {
+	messages := make([]api.Parentage, 0, len(links))
+	for _, link := range links {
+		messages = append(messages, api.Parentage{
+			Id: api.ID(link.ID), Status: api.ClaimStatus(link.Status), Version: link.Version, Kind: api.ParentageKind(link.Kind),
+			ChildId: api.ID(link.Child), ParentId: api.ID(link.Parent),
+		})
+	}
+	return messages
+}
+
+func unionMessage(union kinship.Union) api.Union {
+	message := api.Union{Id: api.ID(union.ID), PartnerIds: []api.ID{api.ID(union.Partners[0]), api.ID(union.Partners[1])}}
+	if kind := union.Kind; kind != nil {
+		message.Kind = &api.UnionKind{
+			Id: api.ID(kind.ID), Status: api.ClaimStatus(kind.Status), Version: kind.Version, Value: api.UnionKindValue(kind.Value),
+		}
+	}
+	return message
+}
+
 // nameFormMessage returns nil for a form that is not shown.
 func nameFormMessage(form *kinship.NameForm) *api.NameForm {
 	if form == nil {

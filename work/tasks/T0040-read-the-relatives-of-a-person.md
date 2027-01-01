@@ -2,7 +2,7 @@
 id: T0040
 title: Read the relatives of a person
 epic: E003
-status: todo
+status: done
 depends: [T0039]
 spec: [KIN-004, KIN-027, ONT-020, MAP-003]
 decisions: [D0009]
@@ -27,10 +27,10 @@ The server answers with the parents, partners, children, brothers and sisters of
 
 ## Acceptance criteria
 
-- [ ] ONT-020: parents come with the kind of their link, also when one person is linked in two ways.
-- [ ] KIN-027: both unions of Ann come in the order in which they were added, and each child comes with the other parent.
-- [ ] KIN-004: both examples of the requirement hold.
-- [ ] MAP-003: a person that the user can't see gives the same answer as one that does not exist.
+- [x] ONT-020: parents come with the kind of their link, also when one person is linked in two ways.
+- [x] KIN-027: both unions of Ann come in the order in which they were added, and each child comes with the other parent.
+- [x] KIN-004: both examples of the requirement hold.
+- [x] MAP-003: a person that the user can't see gives the same answer as one that does not exist.
 
 ## Verify
 

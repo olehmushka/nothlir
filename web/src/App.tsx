@@ -7,6 +7,7 @@ import { Frame } from "./Frame";
 import { LanguageProvider } from "./LanguageProvider";
 import { NewTreePage } from "./NewTreePage";
 import { NotFoundPage } from "./NotFoundPage";
+import { PersonPage } from "./PersonPage";
 import { TreePage } from "./TreePage";
 import { newQueryClient } from "./trees";
 
@@ -22,6 +23,7 @@ export function App() {
               <Route index element={<FirstPage />} />
               <Route path="trees/new" element={<NewTreePage />} />
               <Route path="trees/:treeId" element={<TreePage />} />
+              <Route path="trees/:treeId/people/:personId" element={<PersonPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>

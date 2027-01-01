@@ -1,6 +1,6 @@
-import { Button } from "react-aria-components";
+import type { FocusEvent } from "react";
+import { Button, type PressEvent } from "react-aria-components";
 import { useIntl } from "react-intl";
-import { useNavigate } from "react-router";
 
 import type { components } from "./api.gen";
 import { initialsOf } from "./initials";
@@ -12,25 +12,26 @@ import type { Place, Sizes } from "./tree/places";
 const space = " ";
 
 interface Props {
-  treeId: string;
   person: components["schemas"]["ViewedPerson"];
   place: Place;
   sizes: Sizes;
+  onFocus: (event: FocusEvent) => void;
+  onPress: (event: PressEvent) => void;
 }
 
 /** One person in the picture of the tree. Every card has the same size, and a name that is too long is cut. */
-export function PersonCard({ treeId, person, place, sizes }: Props) {
+export function PersonCard({ person, place, sizes, onFocus, onPress }: Props) {
   const intl = useIntl();
-  const navigate = useNavigate();
-  const { id, name, secondName, sex } = person;
+  const { name, secondName, sex } = person;
   const initials = name && initialsOf(name.fullName);
 
   return (
     <Button
       className="person-card"
       // The places are mirrored already, so "left" is right in every language.
-      style={{ left: place.x, width: sizes.cardWidth, height: sizes.cardHeight }}
-      onPress={() => void navigate(`/trees/${treeId}/people/${id}`)}
+      style={{ left: place.x, top: place.y, width: sizes.cardWidth, height: sizes.cardHeight }}
+      onFocus={onFocus}
+      onPress={onPress}
     >
       <span className="person-names">
         <MainName forms={[name, secondName].filter((form) => form !== undefined)} />

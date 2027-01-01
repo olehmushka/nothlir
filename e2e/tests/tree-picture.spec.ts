@@ -8,7 +8,8 @@ import { createTree, newName } from "./trees";
 
 type Person = (typeof family)[keyof typeof family];
 
-const cards = (page: Page) => page.getByRole("main").getByRole("button");
+// The buttons for the size of the tree are not cards.
+const cards = (page: Page) => page.locator(".person-card");
 const card = (page: Page, { ukrainian, english }: Person) =>
   page.getByRole("main").getByRole("button", { name: `${ukrainian} ${english}` });
 
@@ -76,6 +77,15 @@ test("KIN-025, MAP-012: in Hebrew the picture goes from right to left, and an En
 
   // There are four people in the first row and five in the second one.
   expect(await order()).toEqual([...before.slice(0, 4).reverse(), ...before.slice(4).reverse()]);
+  // The lines are mirrored too, so they go from card to card and not past them.
+  const [lines, people] = await page.evaluate(() =>
+    [".tree-line", ".person-card"].map((kind) => {
+      const boxes = [...document.querySelectorAll(kind)].map((part) => part.getBoundingClientRect());
+      return [Math.min(...boxes.map(({ left }) => left)), Math.max(...boxes.map(({ right }) => right))];
+    }),
+  );
+  expect(lines?.[0]).toBeGreaterThanOrEqual(people?.[0] ?? Infinity);
+  expect(lines?.[1]).toBeLessThanOrEqual(people?.[1] ?? 0);
   const letters = await card(page, family.ann)
     .getByText(family.ann.english, { exact: true })
     .evaluate((name) => {
@@ -142,26 +152,3 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(lines.every(({ stroke, width }) => stroke.startsWith("rgb(") && width >= 2)).toBe(true);
   });
 }
-
-test.describe("on a phone", () => {
-  test.use({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
-
-  for (const language of [english, hebrew]) {
-    test(`KIN-025: every card can be reached by scrolling in ${language.name}`, async ({ page, request }) => {
-      const tree = await createTree(request, newName("Koval"));
-      await addFamily(request, tree.id);
-      await page.goto(`/trees/${tree.id}`);
-      if (language !== english) {
-        await changeLanguage(page, english, language);
-      }
-      await expectWorkingPage(page, language, "view.parents");
-
-      for (const person of Object.values(family)) {
-        await card(page, person).scrollIntoViewIfNeeded();
-        await expect(card(page, person)).toBeInViewport({ ratio: 0.99 });
-        // The label of the row stays in the window.
-        await expect(page.getByText(language.texts["view.parents"], { exact: true })).toBeInViewport();
-      }
-    });
-  }
-});

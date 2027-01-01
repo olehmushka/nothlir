@@ -37,10 +37,16 @@ func TestPrintsTimes(t *testing.T) {
 	if err := run(t.Context(), []string{"-people", "1000"}, databaseURL, time.Minute, &out); err != nil {
 		t.Fatal(err)
 	}
-	const duration = `[0-9.]+(µs|ms|s)`
+	const (
+		duration = `[0-9.]+(µs|ms|s)`
+		summary  = `middle ` + duration + `, 95% ` + duration + `, slowest ` + duration
+	)
 	for _, line := range []string{
 		`people: +1000`, `load: +` + duration, `reads: +200`,
 		`middle: +` + duration, `95%: +` + duration, `slowest: +` + duration,
+		`load people: +` + duration, `make list: +` + duration,
+		`one person: +` + summary, `first part: +` + summary, `middle part: +` + summary,
+		`one letter: +` + summary, `surname: +` + summary,
 	} {
 		if !regexp.MustCompile(`(?m)^` + line + `$`).Match(out.Bytes()) {
 			t.Errorf("no line %q in:\n%s", line, &out)
@@ -61,6 +67,20 @@ func TestFailsWhenReadsAreSlow(t *testing.T) {
 		t.Errorf("the times are not printed: %s", &out)
 	}
 	checkNoSchema(t, databaseURL)
+}
+
+// MAP-007: each kind of read has the limit, and a slow one does not hide the times of the others.
+func TestFailsWhenReadsOfPeopleAreSlow(t *testing.T) {
+	var out bytes.Buffer
+	err := measurePeople(t.Context(), postgrestest.Create(t), 1000, time.Nanosecond, &out)
+	if !errors.Is(err, measure.ErrTooSlow) {
+		t.Fatalf("error = %v, want %v", err, measure.ErrTooSlow)
+	}
+	for _, kind := range measure.Kinds {
+		if !strings.Contains(err.Error(), string(kind)) || !strings.Contains(out.String(), string(kind)+":") {
+			t.Errorf("%s is not in the error %q or not in the output:\n%s", kind, err, &out)
+		}
+	}
 }
 
 func TestRefusesWrongArguments(t *testing.T) {

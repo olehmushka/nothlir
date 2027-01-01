@@ -238,3 +238,21 @@ func TestMAP007FilterReadsOnlyThePeopleItFinds(t *testing.T) {
 		}
 	}
 }
+
+// MAP-007: the filter reads the rows of one start of a name. If they are spread over the whole table, it reads almost all
+// of it, until PostgreSQL cleans the table. The list is made in batches, so the order must also hold between them.
+func TestMAP007NamesOfANewListLieInTheirOrder(t *testing.T) {
+	f := open(t)
+	tree := f.tree(t)
+	f.addMany(t, tree, 6000)
+	f.parts(t, tree)
+	var names, outOfOrder int
+	if err := f.database.Connection(t.Context()).QueryRow(t.Context(),
+		`SELECT count(*), count(*) FILTER (WHERE name < before)
+		FROM (SELECT name, lag(name) OVER (ORDER BY ctid) AS before FROM nothlir.people_list_names)`).Scan(&names, &outOfOrder); err != nil {
+		t.Fatal(err)
+	}
+	if names != 5400 || outOfOrder != 0 {
+		t.Errorf("%d of %d names come after a later one, want 0 of 5400", outOfOrder, names)
+	}
+}

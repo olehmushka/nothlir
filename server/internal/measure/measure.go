@@ -1,5 +1,6 @@
-// Package measure finds out how fast PostgreSQL reads the people around one person in a large tree. The tables here are only
-// for this test. When E003 brings the real tables, this test should use them instead.
+// Package measure finds out how fast PostgreSQL reads a large tree. Single people and the list are read from the real
+// tables. The people around one person are read from tables that are only for this test. When E003 brings the real
+// parentages and unions, that test should use them instead.
 package measure
 
 import (

@@ -65,42 +65,77 @@ type NewParentageValues struct {
 
 // newParentage makes an open claim, or says why it can't.
 func newParentage(child shared.ID, values NewParentageValues) (Parentage, error) {
-	parentage := Parentage{ID: shared.NewID(), Status: Open, Version: 1, Kind: ParentageKind(values.Kind), Child: child, Parent: values.Parent}
-	switch parentage.Kind {
-	case BirthParent, GeneticParent, AdoptiveParent, FosterParent, StepParent, Guardian, OtherParent:
-	default:
-		return Parentage{}, ErrParentageKindUnknown
+	kind, err := newParentageKind(values.Kind)
+	if err != nil {
+		return Parentage{}, err
 	}
+	parentage := Parentage{ID: shared.NewID(), Status: Open, Version: 1, Kind: kind, Child: child, Parent: values.Parent}
 	if parentage.Child == parentage.Parent {
 		return Parentage{}, ErrOwnParent
 	}
 	return parentage, nil
 }
 
-// fits says why the child can't have this parent next to the other ones, or returns nil (ONT-021).
+func newParentageKind(value string) (ParentageKind, error) {
+	switch kind := ParentageKind(value); kind {
+	case BirthParent, GeneticParent, AdoptiveParent, FosterParent, StepParent, Guardian, OtherParent:
+		return kind, nil
+	}
+	return "", ErrParentageKindUnknown
+}
+
+// change returns the parentage with another kind and the next version. If the kind is the same, the version is too.
+func (p Parentage) change(value string) (Parentage, error) {
+	kind, err := newParentageKind(value)
+	if err != nil {
+		return Parentage{}, err
+	}
+	if kind != p.Kind {
+		p.Kind = kind
+		p.Version++
+	}
+	return p, nil
+}
+
+// secondBirthParent says why two birth parents of one child can't have these sexes, or returns nil (ONT-021). An unknown
+// or other sex is never a second mother or father.
+func secondBirthParent(one, other *Sex) error {
+	if one == nil || other == nil || one.Value != other.Value {
+		return nil
+	}
+	switch one.Value {
+	case Female:
+		return ErrSecondBirthMother
+	case Male:
+		return ErrSecondBirthFather
+	}
+	return nil
+}
+
+// fits says why the child can't have this parent next to the other ones, or returns nil (ONT-021). The others can hold
+// this parentage as it was before a change.
 func (p Parent) fits(others []Parent) error {
 	sameKind := 0
-	var sameSex bool
+	var sameSex error
 	for _, other := range others {
-		if other.Kind != p.Kind {
+		if other.ID == p.ID || other.Kind != p.Kind {
 			continue
 		}
 		if other.Parent == p.Parent {
 			return ErrParentageExists
 		}
 		sameKind++
-		sameSex = sameSex || p.Sex != nil && other.Sex != nil && p.Sex.Value == other.Sex.Value
+		if sameSex == nil {
+			sameSex = secondBirthParent(p.Sex, other.Sex)
+		}
 	}
 	switch {
 	case p.Kind == BirthParent && sameKind >= maxParents:
 		return ErrThirdBirthParent
 	case p.Kind == GeneticParent && sameKind >= maxParents:
 		return ErrThirdGeneticParent
-	// An unknown or other sex is never a second mother or father.
-	case p.Kind == BirthParent && sameSex && p.Sex.Value == Female:
-		return ErrSecondBirthMother
-	case p.Kind == BirthParent && sameSex && p.Sex.Value == Male:
-		return ErrSecondBirthFather
+	case p.Kind == BirthParent:
+		return sameSex
 	}
 	return nil
 }
@@ -127,7 +162,11 @@ func (s *Service) AddParentage(ctx context.Context, user, tree, child shared.ID,
 		if parentage, err = newParentage(child, values); err != nil {
 			return err
 		}
-		if err := s.checkParent(ctx, tree, Parent{Parentage: parentage, Sex: parent.Sex}); err != nil {
+		others, err := s.store.Parents(ctx, tree, child)
+		if err != nil {
+			return err
+		}
+		if err := s.checkParent(ctx, tree, Parent{Parentage: parentage, Sex: parent.Sex}, others); err != nil {
 			return err
 		}
 		if err := s.store.AddParentage(ctx, tree, parentage); err != nil {
@@ -141,12 +180,94 @@ func (s *Service) AddParentage(ctx context.Context, user, tree, child shared.ID,
 	return parentage, nil
 }
 
-// checkParent compares the parent with everything in the tree that it could disagree with. The links must be locked.
-func (s *Service) checkParent(ctx context.Context, tree shared.ID, parent Parent) error {
-	others, err := s.store.Parents(ctx, tree, parent.Child)
+// ChangeParentage changes the kind of a link, and returns the changed link. The version is the one that the user saw. If it
+// is not the current one, nothing is saved, and ChangeParentage returns the current link with ErrChanged. The same kind
+// again is not a change, so it is not recorded.
+func (s *Service) ChangeParentage(ctx context.Context, user, tree, child, id shared.ID, version int64, kind string) (Parentage, error) {
+	return s.changeLink(ctx, user, tree, child, id, version, func(ctx context.Context, before Parent, all []Parent) (Parentage, string, error) {
+		parentage, err := before.change(kind)
+		if err != nil || parentage.Version == before.Version {
+			return parentage, "", err
+		}
+		if err := s.checkParent(ctx, tree, Parent{Parentage: parentage, Sex: before.Sex}, all); err != nil {
+			return Parentage{}, "", err
+		}
+		return parentage, commandChangeParentage, s.store.SaveParentage(ctx, tree, parentage)
+	})
+}
+
+// DeleteParentage deletes a link, and returns it as it was. Both people stay. An older version gives the same result as in
+// ChangeParentage.
+func (s *Service) DeleteParentage(ctx context.Context, user, tree, child, id shared.ID, version int64) (Parentage, error) {
+	return s.changeLink(ctx, user, tree, child, id, version, func(ctx context.Context, before Parent, _ []Parent) (Parentage, string, error) {
+		return before.Parentage, commandDeleteParentage, s.store.DeleteParentage(ctx, tree, id)
+	})
+}
+
+// changeLink runs the work on a link that is locked and has this version. The work gets the link and all links of the
+// child. It returns the link for the caller and the command to record, or no command when nothing changed.
+func (s *Service) changeLink(ctx context.Context, user, tree, child, id shared.ID, version int64,
+	work func(ctx context.Context, before Parent, all []Parent) (Parentage, string, error)) (Parentage, error) {
+	if err := found(s.access.MayChange(ctx, user, tree)); err != nil {
+		return Parentage{}, err
+	}
+	var parentage Parentage
+	err := s.transactions.InTransaction(ctx, func(ctx context.Context) error {
+		// The order of the locks is the same as in AddParentage.
+		if err := s.store.LockLinks(ctx, tree); err != nil {
+			return err
+		}
+		if _, err := s.store.PersonForChange(ctx, tree, child); err != nil {
+			return err
+		}
+		all, err := s.store.Parents(ctx, tree, child)
+		if err != nil {
+			return err
+		}
+		index := slices.IndexFunc(all, func(parent Parent) bool { return parent.ID == id })
+		if index < 0 {
+			return ErrNotFound
+		}
+		before := all[index]
+		if before.Version != version {
+			parentage = before.Parentage
+			return ErrChanged
+		}
+		var command string
+		if parentage, command, err = work(ctx, before, all); err != nil || command == "" {
+			return err
+		}
+		return s.changes.Record(ctx, Change{
+			Tree: tree, User: user, Command: command, Subject: id, Person: child, ParentageBefore: &before.Parentage,
+		})
+	})
+	if err != nil && !errors.Is(err, ErrChanged) {
+		return Parentage{}, err
+	}
+	return parentage, err
+}
+
+// checkSex says why the person can't have their sex next to the other birth parents of their children, or returns nil
+// (ONT-021). The links must be locked.
+func (s *Service) checkSex(ctx context.Context, person Person) error {
+	if person.Sex == nil {
+		return nil
+	}
+	others, err := s.store.OtherBirthParents(ctx, person.Tree, person.ID)
 	if err != nil {
 		return err
 	}
+	for _, other := range others {
+		if err := secondBirthParent(person.Sex, other.Sex); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkParent compares the parent with everything in the tree that it could disagree with. The others are all links of the
+// child. The links must be locked.
+func (s *Service) checkParent(ctx context.Context, tree shared.ID, parent Parent, others []Parent) error {
 	if err := parent.fits(others); err != nil {
 		return err
 	}

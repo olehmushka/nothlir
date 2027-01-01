@@ -127,6 +127,39 @@ func (s *store) AddParentage(_ context.Context, _ shared.ID, parentage genealogy
 	return nil
 }
 
+func (s *store) OtherBirthParents(ctx context.Context, tree, parent shared.ID) ([]genealogy.Parent, error) {
+	var others []genealogy.Parent
+	for _, own := range s.parentages {
+		if own.Parent != parent || own.Kind != genealogy.BirthParent {
+			continue
+		}
+		parents, err := s.Parents(ctx, tree, own.Child)
+		if err != nil {
+			return nil, err
+		}
+		for _, other := range parents {
+			if other.Parent != parent && other.Kind == genealogy.BirthParent {
+				others = append(others, other)
+			}
+		}
+	}
+	return others, nil
+}
+
+func (s *store) SaveParentage(_ context.Context, _ shared.ID, changed genealogy.Parentage) error {
+	for i := range s.parentages {
+		if s.parentages[i].ID == changed.ID {
+			s.parentages[i] = changed
+		}
+	}
+	return nil
+}
+
+func (s *store) DeleteParentage(_ context.Context, _, id shared.ID) error {
+	s.parentages = slices.DeleteFunc(s.parentages, func(parentage genealogy.Parentage) bool { return parentage.ID == id })
+	return nil
+}
+
 func (s *store) PrepareList(context.Context, shared.ID, genealogy.Language) error { return nil }
 
 func (s *store) SaveInList(context.Context, genealogy.Person) error { return nil }

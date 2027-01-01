@@ -170,7 +170,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Links a person to one of their parents, who is already in the tree (ONT-020). */
+        /**
+         * Links a person to one of their parents, who is already in the tree (ONT-020).
+         * @description A second birth parent also makes a union of the two parents, with a kind that is not known. This does not happen when they have a union, or when the user deleted it (GEN-012).
+         */
         post: operations["addParentage"];
         delete?: never;
         options?: never;
@@ -186,7 +189,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Changes the kind of a link to a parent (ONT-020). */
+        /**
+         * Changes the kind of a link to a parent (ONT-020).
+         * @description A link that becomes the second birth link also makes a union of the two parents, as a new link does (GEN-012).
+         */
         put: operations["changeParentage"];
         post?: never;
         /** Deletes a link to a parent. Both people stay (ONT-020). */

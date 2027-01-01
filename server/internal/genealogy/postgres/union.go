@@ -102,3 +102,15 @@ func (s *Store) DeleteUnion(ctx context.Context, tree shared.ID, union genealogy
 	}
 	return nil
 }
+
+// IsUnionDeleted says if the user deleted the union of these two people, and did not add it again.
+func (s *Store) IsUnionDeleted(ctx context.Context, tree shared.ID, partners genealogy.Partners) (bool, error) {
+	var deleted bool
+	err := s.database.Connection(ctx).QueryRow(ctx,
+		"SELECT EXISTS (SELECT FROM nothlir.deleted_unions WHERE tree = $1 AND first_partner = $2 AND second_partner = $3)",
+		tree, partners[0], partners[1]).Scan(&deleted)
+	if err != nil {
+		return false, fmt.Errorf("cannot look for the deleted union: %w", err)
+	}
+	return deleted, nil
+}

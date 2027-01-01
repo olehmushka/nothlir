@@ -243,14 +243,18 @@ func TestGEN012DeletedUnionLeavesThePeopleAndTheirChildren(t *testing.T) {
 	alice, bob, ann := f.someone(t, tree, "female"), f.someone(t, tree, "male"), f.someone(t, tree, "female")
 	mother, father := f.linked(t, tree, ann, alice, "birth"), f.linked(t, tree, ann, bob, "birth")
 	people := []genealogy.Person{f.person(t, tree, alice), f.person(t, tree, bob), f.person(t, tree, ann)}
-	for _, kind := range []string{"marriage", ""} {
-		union := f.united(t, tree, alice, bob, kind)
+	// The first union came with the second birth parent. The user adds the other ones.
+	union := f.unionOf(t, tree, alice, bob)
+	for _, next := range []string{"marriage", "", "end"} {
 		if got, err := f.separate(t.Context(), tree, union); err != nil || !reflect.DeepEqual(got, union) {
 			t.Fatalf("deleted = %+v, %v, want %+v", got, err, union)
 		}
 		f.hasUnions(t, tree, alice)
 		if _, err := f.separate(t.Context(), tree, union); err != genealogy.ErrNotFound {
 			t.Errorf("deleting again: %v, want %v", err, genealogy.ErrNotFound)
+		}
+		if next != "end" {
+			union = f.united(t, tree, alice, bob, next)
 		}
 	}
 	f.hasLinks(t, tree, ann, mother, father)

@@ -56,6 +56,8 @@ type Store interface {
 	// DeleteUnion removes a union with its kind, and no person. It remembers that the user deleted the union of these two
 	// people, so that it is not created again by itself (GEN-012).
 	DeleteUnion(ctx context.Context, tree shared.ID, union Union) error
+	// IsUnionDeleted says if the user deleted the union of these two people, and did not add it again.
+	IsUnionDeleted(ctx context.Context, tree shared.ID, partners Partners) (bool, error)
 	// PrepareList makes the list of the tree again if it was made for another main language, or never.
 	PrepareList(ctx context.Context, tree shared.ID, language Language) error
 	// SaveInList puts a new or changed person in their place, in the language that the list was made for.

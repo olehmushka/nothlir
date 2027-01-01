@@ -141,7 +141,8 @@ func (p Parent) fits(others []Parent) error {
 }
 
 // AddParentage links two people of the tree as child and parent. It returns ErrNotFound if one of them is not in the tree,
-// or if the user may not change it, also when the values are wrong.
+// or if the user may not change it, also when the values are wrong. A second birth parent also makes a union of the two
+// parents (GEN-012).
 func (s *Service) AddParentage(ctx context.Context, user, tree, child shared.ID, values NewParentageValues) (Parentage, error) {
 	if err := found(s.access.MayChange(ctx, user, tree)); err != nil {
 		return Parentage{}, err
@@ -172,7 +173,11 @@ func (s *Service) AddParentage(ctx context.Context, user, tree, child shared.ID,
 		if err := s.store.AddParentage(ctx, tree, parentage); err != nil {
 			return err
 		}
-		return s.changes.Record(ctx, Change{Tree: tree, User: user, Command: commandAddParentage, Subject: parentage.ID, Person: child})
+		err = s.changes.Record(ctx, Change{Tree: tree, User: user, Command: commandAddParentage, Subject: parentage.ID, Person: child})
+		if err != nil {
+			return err
+		}
+		return s.uniteBirthParents(ctx, user, tree, parentage, others)
 	})
 	if err != nil {
 		return Parentage{}, err
@@ -182,7 +187,8 @@ func (s *Service) AddParentage(ctx context.Context, user, tree, child shared.ID,
 
 // ChangeParentage changes the kind of a link, and returns the changed link. The version is the one that the user saw. If it
 // is not the current one, nothing is saved, and ChangeParentage returns the current link with ErrChanged. The same kind
-// again is not a change, so it is not recorded.
+// again is not a change, so it is not recorded. A link that becomes the second birth link also makes a union of the two
+// parents (GEN-012).
 func (s *Service) ChangeParentage(ctx context.Context, user, tree, child, id shared.ID, version int64, kind string) (Parentage, error) {
 	return s.changeLink(ctx, user, tree, child, id, version, func(ctx context.Context, before Parent, all []Parent) (Parentage, string, error) {
 		parentage, err := before.change(kind)
@@ -237,9 +243,13 @@ func (s *Service) changeLink(ctx context.Context, user, tree, child, id shared.I
 		if parentage, command, err = work(ctx, before, all); err != nil || command == "" {
 			return err
 		}
-		return s.changes.Record(ctx, Change{
+		err = s.changes.Record(ctx, Change{
 			Tree: tree, User: user, Command: command, Subject: id, Person: child, ParentageBefore: &before.Parentage,
 		})
+		if err != nil || command != commandChangeParentage {
+			return err
+		}
+		return s.uniteBirthParents(ctx, user, tree, parentage, all)
 	})
 	if err != nil && !errors.Is(err, ErrChanged) {
 		return Parentage{}, err

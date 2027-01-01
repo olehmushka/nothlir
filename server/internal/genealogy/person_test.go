@@ -169,6 +169,11 @@ func (p *ports) Union(context.Context, shared.ID, shared.ID) (genealogy.Union, e
 	return genealogy.Union{}, nil
 }
 
+func (p *ports) IsUnionDeleted(context.Context, shared.ID, genealogy.Partners) (bool, error) {
+	p.used = append(p.used, "is union deleted")
+	return false, nil
+}
+
 func (p *ports) UnionOf(context.Context, shared.ID, genealogy.Partners) (genealogy.Union, error) {
 	p.used = append(p.used, "union of")
 	return genealogy.Union{}, nil

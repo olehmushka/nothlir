@@ -196,6 +196,11 @@ func (s *store) DeleteUnion(_ context.Context, _ shared.ID, deleted genealogy.Un
 	return nil
 }
 
+// IsUnionDeleted remembers nothing, because the database has its own tests for this.
+func (s *store) IsUnionDeleted(context.Context, shared.ID, genealogy.Partners) (bool, error) {
+	return false, nil
+}
+
 func (s *store) PrepareList(context.Context, shared.ID, genealogy.Language) error { return nil }
 
 func (s *store) SaveInList(context.Context, genealogy.Person) error { return nil }

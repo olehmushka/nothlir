@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/olehmushka/nothlir/server/internal/shared"
 )
@@ -149,15 +150,45 @@ func (s *Service) AddUnion(ctx context.Context, user, tree, person shared.ID, va
 			return err
 		}
 		union = added
-		if err := s.store.AddUnion(ctx, tree, union); err != nil {
-			return err
-		}
-		return s.changes.Record(ctx, Change{Tree: tree, User: user, Command: commandAddUnion, Subject: union.ID})
+		return s.saveNewUnion(ctx, user, tree, union)
 	})
 	if err != nil && !errors.Is(err, ErrUnionExists) {
 		return Union{}, err
 	}
 	return union, err
+}
+
+func (s *Service) saveNewUnion(ctx context.Context, user, tree shared.ID, union Union) error {
+	if err := s.store.AddUnion(ctx, tree, union); err != nil {
+		return err
+	}
+	return s.changes.Record(ctx, Change{Tree: tree, User: user, Command: commandAddUnion, Subject: union.ID})
+}
+
+// uniteBirthParents makes a union when the link gives the child a second birth parent. It does nothing if the two parents
+// have a union, or had one that the user deleted (GEN-012). The others are all links of the child, and can hold this link
+// as it was before a change. The links must be locked. Only commands of the user call this, because an import creates only
+// the unions that are in the file.
+func (s *Service) uniteBirthParents(ctx context.Context, user, tree shared.ID, link Parentage, others []Parent) error {
+	if link.Kind != BirthParent {
+		return nil
+	}
+	index := slices.IndexFunc(others, func(other Parent) bool { return other.ID != link.ID && other.Kind == BirthParent })
+	if index < 0 {
+		return nil
+	}
+	union, err := newUnion(link.Parent, NewUnionValues{Partner: others[index].Parent})
+	if err != nil {
+		return err
+	}
+	if _, err := s.store.UnionOf(ctx, tree, union.Partners); !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	deleted, err := s.store.IsUnionDeleted(ctx, tree, union.Partners)
+	if err != nil || deleted {
+		return err
+	}
+	return s.saveNewUnion(ctx, user, tree, union)
 }
 
 // ChangeUnionKind sets or changes the kind of a union, or clears it when there is no value. It returns the changed union.

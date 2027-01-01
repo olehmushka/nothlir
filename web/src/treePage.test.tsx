@@ -82,7 +82,7 @@ function open(path = treePath) {
 }
 
 const main = () => within(screen.getByRole("main"));
-const inMiddle = (name: string) => main().findByRole("link", { name });
+const inMiddle = (name: string) => main().findByRole("button", { name });
 
 test("KIN-026: a tree opens around its first person, and its name and three tabs are at the top", async () => {
   open();
@@ -198,5 +198,13 @@ test("a person without a name can be in the middle too", async () => {
   people = [{ id: olena.id, generation: 0 }];
   open();
 
-  expect((await inMiddle("Name unknown")).getAttribute("href")).toBe(`${treePath}/people/${olena.id}`);
+  expect(await inMiddle("Name unknown")).toBeDefined();
+});
+
+test("a press on a card opens the page of the person", async () => {
+  const user = userEvent.setup();
+  open();
+  await user.click(await inMiddle("Олена Коваль Olena Koval"));
+
+  expect(window.location.pathname).toBe(`${treePath}/people/${olena.id}`);
 });

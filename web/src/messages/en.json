@@ -77,5 +77,13 @@
   "trees.heading": "Your trees",
   "trees.none": "You have no trees yet.",
   "view.aroundFirst": "Show the tree around the first person",
-  "view.notInTree": "This person is not in the tree."
+  "view.children": "Children",
+  "view.earlier": "{number, plural, one {# generation earlier} other {# generations earlier}}",
+  "view.grandchildren": "Grandchildren",
+  "view.grandparents": "Grandparents",
+  "view.later": "{number, plural, one {# generation later} other {# generations later}}",
+  "view.notInTree": "This person is not in the tree.",
+  "view.parents": "Parents",
+  "view.sameGeneration": "Brothers, sisters and partners",
+  "view.thisPerson": "This person"
 }

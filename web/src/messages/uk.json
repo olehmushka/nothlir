@@ -77,5 +77,13 @@
   "trees.heading": "Ваші дерева",
   "trees.none": "У вас ще немає дерев.",
   "view.aroundFirst": "Показати дерево навколо першої людини",
-  "view.notInTree": "Цієї людини немає в дереві."
+  "view.children": "Діти",
+  "view.earlier": "{number, plural, one {На # покоління раніше} few {На # покоління раніше} many {На # поколінь раніше} other {На # покоління раніше}}",
+  "view.grandchildren": "Онуки",
+  "view.grandparents": "Бабусі й дідусі",
+  "view.later": "{number, plural, one {На # покоління пізніше} few {На # покоління пізніше} many {На # поколінь пізніше} other {На # покоління пізніше}}",
+  "view.notInTree": "Цієї людини немає в дереві.",
+  "view.parents": "Батьки",
+  "view.sameGeneration": "Брати, сестри й партнери",
+  "view.thisPerson": "Ця людина"
 }

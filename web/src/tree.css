@@ -44,22 +44,147 @@
   text-align: center;
 }
 
+/* The labels of the rows begin at the edge of the window. */
+.tree-frame > main:has(.tree-picture) {
+  padding: 0;
+}
+
+/* It is at least as wide as the window, and wider when the tree needs it. Then the page scrolls. */
+.tree-picture {
+  /* The space above a card is for its label and the lines. Below the last row it is the same, so the tree is in the middle. */
+  --row-space: calc(var(--row-distance) - var(--card-height) - 1.75rem);
+
+  position: relative;
+  align-self: start;
+  inline-size: max-content;
+  min-inline-size: 100%;
+  padding-block-end: var(--row-space);
+  text-align: start;
+}
+
+.tree-lines {
+  position: absolute;
+  inset-block-start: var(--row-space);
+  inset-inline: 0;
+  margin-inline: auto;
+  overflow: visible;
+  fill: none;
+}
+
+.tree-line {
+  stroke-width: 2.5;
+}
+
+/* Where two lines cross, the lower one has a gap. So nobody takes the crossing for a link. */
+.tree-line-edge {
+  stroke: var(--color-page);
+  stroke-width: 7;
+}
+
+.tree-row {
+  block-size: var(--row-distance);
+  padding-inline: var(--space-4);
+}
+
+.tree-row:last-child {
+  block-size: calc(var(--row-space) + var(--card-height));
+}
+
+/* It stays in the window when the tree moves sideways. A line behind it must not make it hard to read. */
+.tree-row-label {
+  position: sticky;
+  inset-inline-start: var(--space-2);
+  z-index: 1;
+  display: block;
+  inline-size: fit-content;
+  block-size: 1.25rem;
+  margin-block-end: calc(var(--row-space) - 1.25rem);
+  margin-inline-start: calc(var(--space-2) - var(--space-4));
+  background: var(--color-page);
+  color: var(--color-muted);
+  font-size: var(--text-small);
+  line-height: 1.25rem;
+}
+
+.tree-row-cards {
+  position: relative;
+  inline-size: var(--tree-width);
+  margin-inline: auto;
+}
+
 .person-card {
-  max-inline-size: min(100%, 20rem);
-  padding: var(--space-3) var(--space-4);
+  position: absolute;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
   border: 1px solid var(--color-control-line);
   border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-text);
-  text-decoration: none;
-  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.2;
+  text-align: start;
+  cursor: pointer;
 }
 
-.person-card:hover {
+.person-card[data-hovered] {
   background: var(--color-hover);
 }
 
-/* The name in the second language has its own line. */
-.person-card bdi {
+.person-names {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* The name has two lines, and the one in the second language has one. The rest is cut, but a screen reader gets all. */
+.person-card .main-forms > bdi {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  /* A name keeps its own direction, but it begins next to the sign of the person. */
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.person-card .main-forms > bdi + bdi {
   display: block;
+  font-size: var(--text-small);
+  font-weight: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A man has a square, a woman a circle and "other" a leaf. When the sex is not known, the sign is an arch. */
+.person-sign {
+  display: grid;
+  flex: none;
+  order: -1;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 50% 50% var(--radius) var(--radius);
+  background: var(--color-hover);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.person-sign.male {
+  border-radius: var(--radius);
+  background: var(--color-male);
+  color: var(--color-on-male);
+}
+
+.person-sign.female {
+  border-radius: 50%;
+  background: var(--color-female);
+  color: var(--color-on-female);
+}
+
+.person-sign.other {
+  border-radius: 50% 0;
 }

@@ -2,10 +2,10 @@ import { FormattedMessage } from "react-intl";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import { AddFirstPerson } from "./AddFirstPerson";
-import { MainName } from "./MainName";
 import { NotFoundPage } from "./NotFoundPage";
 import { ReadingProblem } from "./ReadingProblem";
 import { centreName } from "./treeAddress";
+import { TreePicture } from "./TreePicture";
 import { useTree } from "./trees";
 import { useFirstPerson, useTreeView } from "./treeView";
 import "./tree.css";
@@ -54,7 +54,7 @@ function AroundFirst({ treeId }: { treeId: string }) {
   return <Around treeId={treeId} personId={start.firstPerson.personId} />;
 }
 
-/** Shows the person in the middle. Everyone else comes in T0046. */
+/** Shows the tree around a person. */
 function Around({ treeId, personId }: { treeId: string; personId: string }) {
   const { data: view, error, refetch } = useTreeView(treeId, personId);
 
@@ -71,16 +71,10 @@ function Around({ treeId, personId }: { treeId: string; personId: string }) {
       </>
     );
   }
-  // The person in the middle is always the first one in the answer.
-  const centre = view?.people[0];
-  if (centre === undefined) {
+  if (view === undefined) {
     return error === null ? <Waiting /> : <ReadingProblem onTryAgain={() => void refetch()} />;
   }
-  return (
-    <Link className="person-card" to={`/trees/${treeId}/people/${centre.id}`}>
-      <MainName forms={[centre.name, centre.secondName].filter((form) => form !== undefined)} />
-    </Link>
-  );
+  return <TreePicture treeId={treeId} view={view} />;
 }
 
 function Waiting() {

@@ -1,7 +1,7 @@
 import { type SubmitEvent, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { FormattedMessage, useIntl } from "react-intl";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 
 import { NameFields } from "./NameFields";
 import { emptyForm, formsToSend, type NameValues } from "./nameValues";
@@ -9,6 +9,7 @@ import { NotFoundPage } from "./NotFoundPage";
 import { type SexValue, useAddPerson } from "./people";
 import { ReadingProblem } from "./ReadingProblem";
 import { SexField } from "./SexField";
+import { centreName, isForFirstPerson } from "./treeAddress";
 import { TreeProblemText } from "./TreeProblemText";
 import { type Tree, useTree } from "./trees";
 import "./trees.css";
@@ -45,6 +46,7 @@ export function NewPersonPage() {
 function NewPersonForm({ tree }: { tree: Tree }) {
   const intl = useIntl();
   const navigate = useNavigate();
+  const location = useLocation();
   const add = useAddPerson(tree.id);
   // A newer tree from the server does not change the form while the user types.
   const [name, setName] = useState<NameValues>(() => ({
@@ -68,7 +70,11 @@ function NewPersonForm({ tree }: { tree: Tree }) {
       { names: forms.length === 0 ? [] : [{ type: "birth", forms }], ...(sex !== null && { sex }) },
       {
         // "replace" means that the button "back" of the browser does not go to this form again.
-        onSuccess: ({ id }) => void navigate(`/trees/${tree.id}/people/${id}`, { replace: true }),
+        onSuccess: ({ id }) =>
+          void navigate(
+            isForFirstPerson(location.state) ? `/trees/${tree.id}?${centreName}=${id}` : `/trees/${tree.id}/people/${id}`,
+            { replace: true },
+          ),
         onError: () => {
           isSent.current = false;
         },

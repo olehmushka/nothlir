@@ -88,6 +88,8 @@ function open(path: string) {
 
 const nameField = () => screen.findByRole<HTMLInputElement>("textbox", { name: "Name of the tree" });
 const languageButton = (label: string) => screen.getByRole("button", { name: new RegExp(`${label} for names`) });
+/** The line at the top of the window has the name of the tree on all its pages. */
+const nameAtTop = (name: string) => within(screen.getByRole("banner")).findByText(name);
 const save = () => screen.getByRole("button", { name: "Save" });
 
 async function chooseLanguage(user: UserEvent, label: string, language: string) {
@@ -173,7 +175,7 @@ test("TRE-009: the user finds another language by its name, and chooses no secon
   await chooseLanguage(user, "Second language", "No second language");
   await user.click(screen.getByRole("button", { name: "Create a tree" }));
 
-  await screen.findByRole("heading", { level: 1, name: "Nowak" });
+  await user.click(await screen.findByRole("link", { name: "Settings" }));
   expect(sent.map(({ body }) => body)).toEqual([{ name: "Nowak", mainLanguage: "pl" }]);
   expect(languageButton("Main language").textContent).toBe("Polish");
   expect(languageButton("Second language").textContent).toBe("No second language");
@@ -190,7 +192,7 @@ test("MAP-011: the names of languages are in the language of the interface", asy
 test("a language that is not in ISO 639-1 is shown and kept", async () => {
   const user = userEvent.setup();
   trees = [{ ...koval, mainLanguage: "rue" }];
-  open(`/trees/${koval.id}`);
+  open(`/trees/${koval.id}/settings`);
 
   await type(user, "Dukhnovych");
   expect(languageButton("Main language").textContent).toBe("Rusyn");
@@ -203,13 +205,13 @@ test("a language that is not in ISO 639-1 is shown and kept", async () => {
 test("the user changes the name and the languages of a tree", async () => {
   const user = userEvent.setup();
   trees = [koval];
-  open(`/trees/${koval.id}`);
+  open(`/trees/${koval.id}/settings`);
 
   await type(user, "Koval and Levi");
   await chooseLanguage(user, "Second language", "Hebrew");
   await user.click(save());
 
-  expect(await screen.findByRole("heading", { level: 1, name: "Koval and Levi" })).toBeDefined();
+  expect(await nameAtTop("Koval and Levi")).toBeDefined();
   expect(screen.getByText("Saved")).toBeDefined();
   expect(trees).toEqual([{ ...koval, version: 2, name: "Koval and Levi", secondLanguage: "he" }]);
 
@@ -222,7 +224,7 @@ test("the user changes the name and the languages of a tree", async () => {
 test("MAP-009: after a newer change, the page shows the newer values and keeps what the user typed", async () => {
   const user = userEvent.setup();
   trees = [koval];
-  open(`/trees/${koval.id}`);
+  open(`/trees/${koval.id}/settings`);
   await type(user, "My name");
   const newer = replaceTree({ ...koval, version: 2, name: "Newer name", mainLanguage: "pl" });
 
@@ -246,7 +248,7 @@ test("MAP-009: after a newer change, the page shows the newer values and keeps w
 test("MAP-009: the user can take the newer values", async () => {
   const user = userEvent.setup();
   trees = [koval];
-  open(`/trees/${koval.id}`);
+  open(`/trees/${koval.id}/settings`);
   await type(user, "My name");
   replaceTree({ ...koval, version: 2, name: "Newer name" });
   await user.click(save());
@@ -260,14 +262,14 @@ test("MAP-009: the user can take the newer values", async () => {
 test("MAP-009: when the page reads a newer tree while the user types, the next save is still refused", async () => {
   const user = userEvent.setup();
   trees = [koval];
-  open(`/trees/${koval.id}`);
+  open(`/trees/${koval.id}/settings`);
   await type(user, "My name");
   replaceTree({ ...koval, version: 2, name: "Newer name" });
 
   act(() => {
     window.dispatchEvent(new Event("visibilitychange"));
   });
-  await screen.findByRole("heading", { level: 1, name: "Newer name" });
+  await nameAtTop("Newer name");
   expect((await nameField()).value).toBe("My name");
   await user.click(save());
 
@@ -277,7 +279,7 @@ test("MAP-009: when the page reads a newer tree while the user types, the next s
 
 test.each([
   ["/trees/new", "Create a tree"],
-  [`/trees/${koval.id}`, "Save"],
+  [`/trees/${koval.id}/settings`, "Save"],
 ])("when the server can't be reached, %s says so and keeps what the user typed", async (path, button) => {
   const user = userEvent.setup();
   trees = [koval];
@@ -297,7 +299,7 @@ test.each([
   instead = undefined;
   await user.click(screen.getByRole("button", { name: button }));
 
-  expect(await screen.findByRole("heading", { level: 1, name: "My name" })).toBeDefined();
+  expect(await nameAtTop("My name")).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -321,6 +323,7 @@ const serverFails = () => Promise.resolve(Response.json({ code: "internal_error"
 test.each([
   ["/", "has no connection", noConnection],
   [`/trees/${koval.id}`, "has no connection", noConnection],
+  [`/trees/${koval.id}/settings`, "has no connection", noConnection],
   ["/", "fails", serverFails],
   [`/trees/${koval.id}`, "fails", serverFails],
 ])(
@@ -390,7 +393,7 @@ test("what the user types while the server saves is not lost", async () => {
   const user = userEvent.setup();
   trees = [koval];
   let answer: (response: Response) => void = () => undefined;
-  open(`/trees/${koval.id}`);
+  open(`/trees/${koval.id}/settings`);
   await type(user, "First");
   instead = (request) =>
     request.method === "PUT" ? new Promise((resolve) => (answer = resolve)) : undefined;
@@ -401,9 +404,9 @@ test("what the user types while the server saves is not lost", async () => {
   instead = undefined;
   answer(Response.json(saved));
 
-  await screen.findByRole("heading", { level: 1, name: "First" });
+  await nameAtTop("First");
   expect((await nameField()).value).toBe("Second");
   await user.click(save());
-  await screen.findByRole("heading", { level: 1, name: "Second" });
+  await nameAtTop("Second");
   expect(trees[0]).toMatchObject({ version: 3, name: "Second" });
 });

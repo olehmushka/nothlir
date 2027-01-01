@@ -33,6 +33,9 @@ async function serve(request: Request): Promise<Response> {
   if (path === `/api/trees/${koval.id}`) {
     return Response.json(tree);
   }
+  if (path === `/api/trees/${koval.id}/first-person`) {
+    return Response.json({});
+  }
   if (path === `/api${peoplePath}` && request.method === "POST") {
     sent.push((await request.json()) as NewPerson);
     return instead?.() ?? Response.json(saved(), { status: 201 });
@@ -91,11 +94,11 @@ async function addLanguage(user: UserEvent, language: string) {
   await user.click(screen.getByRole("option", { name: language }));
 }
 
-test("the page of a tree leads to the form", async () => {
+test("the page of an empty tree leads to the form", async () => {
   const user = userEvent.setup();
   window.history.replaceState(null, "", `/trees/${koval.id}`);
   render(<App />);
-  await user.click(await screen.findByRole("link", { name: "Add a person" }));
+  await user.click(await screen.findByRole("link", { name: "Add the first person" }));
 
   expect(window.location.pathname).toBe(`${peoplePath}/new`);
   expect(await screen.findByRole("heading", { level: 1, name: "Add a person" })).toBeDefined();

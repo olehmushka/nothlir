@@ -28,6 +28,75 @@
   text-decoration: none;
 }
 
+/* On a page of a tree, its name and tabs are in the same line. A long name gets shorter, and the tabs never do. */
+.frame > header:has(.tree-tabs) {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) 1fr auto;
+}
+
+.tree-title {
+  margin: 0;
+  font-size: var(--text-normal);
+  font-weight: 600;
+}
+
+/* The name itself is cut, because it knows its own direction. So it loses its end, also when the page goes the other way. */
+.tree-title > bdi {
+  display: block;
+  overflow: hidden;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-tabs {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.tree-tabs > a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  padding-inline: var(--space-2);
+  border-block-end: 2px solid transparent;
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.tree-tabs > a:hover {
+  background: var(--color-hover);
+}
+
+/* The line shows the current tab, so colour is not the only difference. */
+.tree-tabs > a[aria-current] {
+  border-block-end-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* On a phone, the tabs have the second line. */
+@media (width < 40rem) {
+  .frame > header:has(.tree-tabs) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-block-end: 0;
+  }
+
+  .tree-tabs {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  /* The name of the tree needs the space. A screen reader still finds the label. */
+  .frame > header:has(.tree-tabs) .react-aria-Label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .frame > main {
   padding: var(--space-4);
 }

@@ -62,9 +62,6 @@ export function TreeSettings({ tree }: { tree: Tree }) {
 
   return (
     <form className="tree-form" onSubmit={submit}>
-      <h2>
-        <FormattedMessage id="tree.settings" />
-      </h2>
       <TreeFields values={values} onChange={edit} problem={problem} />
       {newer !== undefined && <NewerValues tree={newer} onTake={takeNewer} />}
       {problem !== undefined && problem !== "changed" && <TreeProblemText problem={problem} />}

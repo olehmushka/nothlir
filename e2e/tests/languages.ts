@@ -27,4 +27,5 @@ export async function expectWorkingPage(page: Page, language: Language, text: ke
   await expect(languageButton(page, language)).toContainText(name);
   await expect(page.getByText(texts[text], { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("status")).toHaveText(texts["server.works"]);
+  await expect(page.getByText(texts["reading.waiting"])).toHaveCount(0);
 }

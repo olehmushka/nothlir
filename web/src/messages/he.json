@@ -55,6 +55,7 @@
   "sex.other": "אחר",
   "sex.unknown": "לא ידוע",
   "tree.changed": "האילן השתנה אחרי שפתחתם אותו. אלה הערכים החדשים יותר. מה שהקלדתם נשאר בטופס.",
+  "tree.family": "משפחה",
   "tree.findLanguage": "חיפוש שפה",
   "tree.languagesEqual": "בחרו שתי שפות שונות, או ללא שפה שנייה.",
   "tree.mainLanguage": "השפה הראשית לשמות",
@@ -69,9 +70,12 @@
   "tree.saved": "נשמר",
   "tree.secondLanguage": "השפה השנייה לשמות",
   "tree.settings": "הגדרות",
+  "tree.tabs": "דפי האילן",
   "tree.useNewer": "להשתמש בערכים החדשים",
   "trees.create": "יצירת אילן יוחסין",
   "trees.createFirst": "יצירת אילן היוחסין הראשון",
   "trees.heading": "אילנות היוחסין שלכם",
-  "trees.none": "עדיין אין לכם אילנות יוחסין."
+  "trees.none": "עדיין אין לכם אילנות יוחסין.",
+  "view.aroundFirst": "הצגת האילן סביב האדם הראשון",
+  "view.notInTree": "האדם הזה אינו באילן."
 }

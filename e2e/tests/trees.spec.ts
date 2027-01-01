@@ -22,6 +22,7 @@ test("TRE-009: a created tree is still in the list after the page is loaded agai
   await page.getByRole("link", { name }).click();
 
   await expect(page.getByRole("heading", { name })).toBeVisible();
+  await page.getByRole("link", { name: texts["tree.settings"] }).click();
   await expect(page.getByRole("button", { name: texts["tree.mainLanguage"] })).toContainText("Ukrainian");
   await expect(page.getByRole("button", { name: texts["tree.secondLanguage"] })).toContainText("Hebrew");
 });
@@ -35,8 +36,8 @@ test("MAP-009: of two windows that change one tree, the second sees the newer na
   const other = await context.newPage();
   const field = page.getByRole("textbox", { name: texts["tree.name"] });
   const otherField = other.getByRole("textbox", { name: texts["tree.name"] });
-  await page.goto(`/trees/${id}`);
-  await other.goto(`/trees/${id}`);
+  await page.goto(`/trees/${id}/settings`);
+  await other.goto(`/trees/${id}/settings`);
   await field.fill("Mine");
 
   await otherField.fill("Newer");

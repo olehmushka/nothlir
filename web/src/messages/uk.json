@@ -55,6 +55,7 @@
   "sex.other": "Інша",
   "sex.unknown": "Невідома",
   "tree.changed": "Дерево змінили після того, як ви його відкрили. Ось новіші значення. Те, що ви ввели, залишилося у формі.",
+  "tree.family": "Родина",
   "tree.findLanguage": "Знайти мову",
   "tree.languagesEqual": "Виберіть дві різні мови або не вибирайте другої.",
   "tree.mainLanguage": "Основна мова імен",
@@ -69,9 +70,12 @@
   "tree.saved": "Збережено",
   "tree.secondLanguage": "Друга мова імен",
   "tree.settings": "Налаштування",
+  "tree.tabs": "Сторінки дерева",
   "tree.useNewer": "Узяти новіші значення",
   "trees.create": "Створити дерево",
   "trees.createFirst": "Створити перше дерево",
   "trees.heading": "Ваші дерева",
-  "trees.none": "У вас ще немає дерев."
+  "trees.none": "У вас ще немає дерев.",
+  "view.aroundFirst": "Показати дерево навколо першої людини",
+  "view.notInTree": "Цієї людини немає в дереві."
 }

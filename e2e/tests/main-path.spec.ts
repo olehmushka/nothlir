@@ -34,11 +34,13 @@ test("ONT-040, GEN-015, GEN-041, GEN-051, MAP-006: recorded people are still the
   const tree = new URL(page.url()).pathname.split("/").at(-1) ?? "";
 
   await test.step("add Olena with her birth name in two languages and her sex", async () => {
-    await page.getByRole("link", { name: texts["person.add"] }).click();
+    await page.getByRole("link", { name: texts["people.addFirst"] }).click();
     await fillForm(page, "Ukrainian", texts["name.surnameAtBirth"], "Олена", "Коваль");
     await fillForm(page, "English", texts["name.surnameAtBirth"], "Olena", "Koval");
     await page.getByText(texts["sex.female"], { exact: true }).click();
     await page.getByRole("button", { name: texts["person.add"] }).click();
+    // KIN-026: the tree opens around her. Her card leads to her page.
+    await page.getByRole("main").getByRole("link", { name: "Олена Коваль Olena Koval" }).click();
     await expect(heading).toHaveText("Олена Коваль Olena Koval");
     await expect(birth.getByRole("definition")).toHaveText(["Олена Коваль", "Olena Koval"]);
     await expect(sex.getByText(texts["sex.female"], { exact: true })).toBeVisible();

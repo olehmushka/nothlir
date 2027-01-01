@@ -2,7 +2,7 @@
 id: T0022
 title: Describe a name and its forms in the domain
 epic: E002
-status: todo
+status: done
 depends: [T0018]
 spec: [ONT-040, ONT-045, GEN-040, GEN-042]
 decisions: [D0005, D0010]
@@ -27,12 +27,12 @@ The Genealogy context has a type for a name with its forms, and it follows the r
 
 ## Acceptance criteria
 
-- [ ] ONT-040: a name has one or more forms, and exactly one is the original. Without a form in the asked language, the original is given.
-- [ ] GEN-040: a form with only a given name, only a surname or only a full name is accepted. A form with no text is refused.
-- [ ] GEN-040: "Olena" and "Koval" give "Olena Koval", and a corrected full name stays as it is. A patronymic, prefix and suffix are kept.
-- [ ] GEN-042: with two forms in one language, the first one that was added is given.
-- [ ] ONT-045: Ukrainian, Hebrew and Polish names keep every letter and mark, and get the right script.
-- [ ] Spaces at both ends are removed. The types are birth, married and religious, and another type is refused.
+- [x] ONT-040: a name has one or more forms, and exactly one is the original. Without a form in the asked language, the original is given.
+- [x] GEN-040: a form with only a given name, only a surname or only a full name is accepted. A form with no text is refused.
+- [x] GEN-040: "Olena" and "Koval" give "Olena Koval", and a corrected full name stays as it is. A patronymic, prefix and suffix are kept.
+- [x] GEN-042: with two forms in one language, the first one that was added is given.
+- [x] ONT-045: Ukrainian, Hebrew and Polish names keep every letter and mark, and get the right script.
+- [x] Spaces at both ends are removed. The types are birth, married and religious, and another type is refused.
 
 ## Verify
 

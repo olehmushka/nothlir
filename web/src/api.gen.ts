@@ -57,6 +57,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees/{treeId}/first-person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Says around which person the tree opens (KIN-026). */
+        get: operations["getFirstPerson"];
+        /** Chooses the person around whom the tree opens (KIN-026). */
+        put: operations["chooseFirstPerson"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trees/{treeId}/people": {
         parameters: {
             query?: never;
@@ -343,6 +361,21 @@ export interface components {
         };
         TreeList: {
             trees: components["schemas"]["Tree"][];
+        };
+        TreeStart: {
+            /** @description It is left out when the tree is empty. */
+            firstPerson?: components["schemas"]["FirstPerson"];
+        };
+        /** @description The person who is shown first. Until the user chooses one, it is the person who was added first. */
+        FirstPerson: {
+            /** @description The version of the choice, and not of the person. */
+            version: components["schemas"]["Version"];
+            personId: components["schemas"]["ID"];
+        };
+        FirstPersonConflict: {
+            /** @enum {string} */
+            code: "first_person_changed";
+            firstPerson: components["schemas"]["FirstPerson"];
         };
         /** @enum {string} */
         NameType: "birth" | "married" | "religious";
@@ -821,6 +854,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getFirstPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person who is shown first. An empty tree has none, and this is not an error. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeStart"];
+                };
+            };
+            /** @description The tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    chooseFirstPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstPerson"];
+            };
+        };
+        responses: {
+            /** @description The chosen person, with the new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstPerson"];
+                };
+            };
+            /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The version is not the current one, so nothing was saved (MAP-009). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FirstPersonConflict"];
                 };
             };
             default: components["responses"]["Error"];

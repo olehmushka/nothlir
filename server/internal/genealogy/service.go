@@ -24,6 +24,14 @@ type Store interface {
 	// LinksOf returns all links that have at least one of these people, each one once. The same links always come in the
 	// same order.
 	LinksOf(ctx context.Context, tree shared.ID, people []shared.ID) ([]Parentage, []Union, error)
+	// StartWith makes the person the first one if the tree has no first person yet.
+	StartWith(ctx context.Context, tree, person shared.ID) error
+	// FirstPerson returns nil if the tree is empty.
+	FirstPerson(ctx context.Context, tree shared.ID) (*FirstPerson, error)
+	// FirstPersonForChange is like FirstPerson, but other choices in this tree wait until the transaction ends.
+	FirstPersonForChange(ctx context.Context, tree shared.ID) (*FirstPerson, error)
+	// SaveFirstPerson replaces the first person of a tree that has one.
+	SaveFirstPerson(ctx context.Context, tree shared.ID, first FirstPerson) error
 	// PersonForChange is like Person, but other changes of this person wait until the transaction ends.
 	PersonForChange(ctx context.Context, tree, id shared.ID) (Person, error)
 	// AddName puts a new name after the other names of the person.
@@ -74,22 +82,23 @@ type Store interface {
 
 // The names of the commands are in the records of users, so they must never change.
 const (
-	commandAdd             = "add_person"
-	commandAddName         = "add_name"
-	commandChangeName      = "change_name"
-	commandDeleteName      = "delete_name"
-	commandChooseMainName  = "choose_main_name"
-	commandSetSex          = "set_sex"
-	commandChangeSex       = "change_sex"
-	commandClearSex        = "clear_sex"
-	commandAddParentage    = "add_parentage"
-	commandChangeParentage = "change_parentage"
-	commandDeleteParentage = "delete_parentage"
-	commandAddUnion        = "add_union"
-	commandSetUnionKind    = "set_union_kind"
-	commandChangeUnionKind = "change_union_kind"
-	commandClearUnionKind  = "clear_union_kind"
-	commandDeleteUnion     = "delete_union"
+	commandAdd               = "add_person"
+	commandAddName           = "add_name"
+	commandChangeName        = "change_name"
+	commandDeleteName        = "delete_name"
+	commandChooseMainName    = "choose_main_name"
+	commandSetSex            = "set_sex"
+	commandChangeSex         = "change_sex"
+	commandClearSex          = "clear_sex"
+	commandAddParentage      = "add_parentage"
+	commandChangeParentage   = "change_parentage"
+	commandDeleteParentage   = "delete_parentage"
+	commandAddUnion          = "add_union"
+	commandSetUnionKind      = "set_union_kind"
+	commandChangeUnionKind   = "change_union_kind"
+	commandClearUnionKind    = "clear_union_kind"
+	commandDeleteUnion       = "delete_union"
+	commandChooseFirstPerson = "choose_first_person"
 )
 
 // Change says who changed something in a tree, with which command, and what it was before (MAP-006).
@@ -97,10 +106,10 @@ type Change struct {
 	Tree    shared.ID
 	User    shared.ID
 	Command string
-	// Subject is the thing that changed: a person, a union or a claim.
+	// Subject is the thing that changed: a person, a union or a claim. For the choice of the first person, it is the tree.
 	Subject shared.ID
 	// Person is the person whose claim changed, or the new person. The claim of a parentage belongs to
-	// the child. A union belongs to two people, so its changes have no person here.
+	// the child. A union belongs to two people, and the first person to the tree, so their changes have no person here.
 	Person shared.ID
 	// These are nil when the command created the subject. Only a deleted name has both the name and the person, because
 	// the person says which place the name had, and if it was the chosen one.
@@ -109,7 +118,8 @@ type Change struct {
 	PersonBefore    *Person
 	ParentageBefore *Parentage
 	// UnionBefore is the whole union, also when only its kind changed. Then the subject is the kind.
-	UnionBefore *Union
+	UnionBefore       *Union
+	FirstPersonBefore *FirstPerson
 }
 
 // Changes keeps the records of all changes. It adds the time.
@@ -162,9 +172,13 @@ func (s *Service) Add(ctx context.Context, user, tree shared.ID, values NewPerso
 	return person, nil
 }
 
-// savePerson saves a new person, their place in the list and the record. It must run in a transaction.
+// savePerson saves a new person, their place in the list and the record. In an empty tree, they become the first person. It
+// must run in a transaction.
 func (s *Service) savePerson(ctx context.Context, user shared.ID, person Person) error {
 	if err := s.store.Add(ctx, person); err != nil {
+		return err
+	}
+	if err := s.store.StartWith(ctx, person.Tree, person.ID); err != nil {
 		return err
 	}
 	if err := s.store.SaveInList(ctx, person); err != nil {

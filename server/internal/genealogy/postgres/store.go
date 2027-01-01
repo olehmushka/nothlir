@@ -260,6 +260,10 @@ type (
 		Version  int64  `json:"version"`
 		MainName string `json:"mainName,omitempty"`
 	}
+	firstPersonBefore struct {
+		Version int64  `json:"version"`
+		Person  string `json:"person"`
+	}
 	sexBefore struct {
 		Person  string `json:"person"`
 		Status  string `json:"status"`
@@ -338,7 +342,7 @@ func deletedUnionRecord(union genealogy.Union) deletedUnionBefore {
 func (s *Store) Record(ctx context.Context, change genealogy.Change) error {
 	row := platform.Change{Tree: change.Tree, User: change.User, Command: change.Command, Subject: change.Subject}
 	name, sex, person, parentage := change.NameBefore, change.SexBefore, change.PersonBefore, change.ParentageBefore
-	union := change.UnionBefore
+	union, first := change.UnionBefore, change.FirstPersonBefore
 	switch {
 	case name != nil && person != nil:
 		row.Before = deletedNameRecord(*person, *name)
@@ -353,6 +357,8 @@ func (s *Store) Record(ctx context.Context, change genealogy.Change) error {
 			Child: parentage.Child.String(), Parent: parentage.Parent.String(), Status: string(parentage.Status),
 			Version: parentage.Version, Kind: string(parentage.Kind),
 		}
+	case first != nil:
+		row.Before = firstPersonBefore{Version: first.Version, Person: first.Person.String()}
 	case union != nil && change.Subject == union.ID:
 		row.Before = deletedUnionRecord(*union)
 	// Without a kind before, the command created it.

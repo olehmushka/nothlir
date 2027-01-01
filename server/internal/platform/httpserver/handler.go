@@ -30,6 +30,8 @@ type Trees interface {
 type People interface {
 	ListPeople(ctx context.Context, request api.ListPeopleRequestObject) (api.ListPeopleResponseObject, error)
 	AddPerson(ctx context.Context, request api.AddPersonRequestObject) (api.AddPersonResponseObject, error)
+	GetFirstPerson(ctx context.Context, request api.GetFirstPersonRequestObject) (api.GetFirstPersonResponseObject, error)
+	ChooseFirstPerson(ctx context.Context, request api.ChooseFirstPersonRequestObject) (api.ChooseFirstPersonResponseObject, error)
 	GetPerson(ctx context.Context, request api.GetPersonRequestObject) (api.GetPersonResponseObject, error)
 	AddName(ctx context.Context, request api.AddNameRequestObject) (api.AddNameResponseObject, error)
 	ChangeName(ctx context.Context, request api.ChangeNameRequestObject) (api.ChangeNameResponseObject, error)

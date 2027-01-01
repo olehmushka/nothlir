@@ -130,6 +130,67 @@ paths:
                 $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/first-person:
+    get:
+      operationId: getFirstPerson
+      summary: Says around which person the tree opens (KIN-026).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      responses:
+        "200":
+          description: The person who is shown first. An empty tree has none, and this is not an error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TreeStart"
+        "404":
+          description: The tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: chooseFirstPerson
+      summary: Chooses the person around whom the tree opens (KIN-026).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FirstPerson"
+      responses:
+        "200":
+          description: The chosen person, with the new version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirstPerson"
+        "404":
+          description: The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The version is not the current one, so nothing was saved (MAP-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirstPersonConflict"
+        default:
+          $ref: "#/components/responses/Error"
   /api/trees/{treeId}/people:
     get:
       operationId: listPeople
@@ -984,6 +1045,31 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Tree"
+    TreeStart:
+      type: object
+      properties:
+        firstPerson:
+          description: It is left out when the tree is empty.
+          $ref: "#/components/schemas/FirstPerson"
+    FirstPerson:
+      type: object
+      description: The person who is shown first. Until the user chooses one, it is the person who was added first.
+      required: [version, personId]
+      properties:
+        version:
+          description: The version of the choice, and not of the person.
+          $ref: "#/components/schemas/Version"
+        personId:
+          $ref: "#/components/schemas/ID"
+    FirstPersonConflict:
+      type: object
+      required: [code, firstPerson]
+      properties:
+        code:
+          type: string
+          enum: [first_person_changed]
+        firstPerson:
+          $ref: "#/components/schemas/FirstPerson"
     NameType:
       type: string
       enum: [birth, married, religious]

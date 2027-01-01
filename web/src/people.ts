@@ -8,7 +8,15 @@ export type Person = components["schemas"]["Person"];
 export type Name = components["schemas"]["Name"];
 export type NameForm = components["schemas"]["NameForm"];
 export type SexValue = components["schemas"]["SexValue"];
+export type Sex = components["schemas"]["Sex"];
+type NewName = components["schemas"]["NewName"];
 type NewPerson = components["schemas"]["NewPerson"];
+
+export const typeMessageIds = {
+  birth: "name.birth",
+  married: "name.married",
+  religious: "name.religious",
+} as const;
 
 export const sexMessageIds = {
   female: "sex.female",
@@ -41,6 +49,104 @@ export function useAddPerson(treeId: string) {
   });
 }
 
+interface PersonPath {
+  treeId: string;
+  personId: string;
+}
+
+/** Adds a name, or changes the one that the user saw. If that is not the current one, the error has the newer name (MAP-009). */
+export function useSaveName(path: PersonPath) {
+  return useChangePerson<{ seen: Name | null; values: NewName }, Name>(
+    path,
+    ({ seen, values }, signal) =>
+      seen === null
+        ? client.POST("/api/trees/{treeId}/people/{personId}/names", { params: { path }, body: values, signal })
+        : client.PUT("/api/trees/{treeId}/people/{personId}/names/{nameId}", {
+            params: { path: { ...path, nameId: seen.id } },
+            body: { ...values, version: seen.version },
+            signal,
+          }),
+    withName,
+  );
+}
+
+/** Deletes the name that the user saw. If it is not the current one, the error has the newer name (MAP-009). */
+export function useDeleteName(path: PersonPath) {
+  return useChangePerson<Name, Name>(
+    path,
+    ({ id, version }, signal) =>
+      client.DELETE("/api/trees/{treeId}/people/{personId}/names/{nameId}", {
+        params: { path: { ...path, nameId: id }, query: { version } },
+        signal,
+      }),
+    withName,
+  );
+}
+
+/** Makes a name the main one (GEN-015). If the choice that the user saw is old, the error has the newer person (MAP-009). */
+export function useChooseMainName(path: PersonPath) {
+  return useChangePerson<{ seen: Person; nameId: string }, Person>(
+    path,
+    ({ seen, nameId }, signal) =>
+      client.PUT("/api/trees/{treeId}/people/{personId}/main-name", {
+        params: { path },
+        body: { version: seen.version, nameId },
+        signal,
+      }),
+    (person, newer) => newer ?? person,
+  );
+}
+
+/** Changes the sex that the user saw, or clears it. If it is not the current one, the error has the newer one (MAP-009). */
+export function useChangeSex(path: PersonPath) {
+  return useChangePerson<{ seen: Sex | undefined; value: SexValue | null }, Sex>(
+    path,
+    ({ seen, value }, signal) =>
+      client.PUT("/api/trees/{treeId}/people/{personId}/sex", {
+        params: { path },
+        body: {
+          ...(seen !== undefined && { seen: { id: seen.id, version: seen.version } }),
+          ...(value !== null && { value }),
+        },
+        signal,
+      }),
+    (person, newer) => ({ ...person, sex: newer }),
+  );
+}
+
+/** Sends one change of a person, and puts the answer on the page. The last function puts a newer value into the person. */
+function useChangePerson<Change, Newer>(
+  { treeId, personId }: PersonPath,
+  send: (change: Change, signal: AbortSignal) => Promise<{ data?: Person; error?: unknown }>,
+  withNewer: (person: Person, newer: Newer | undefined) => Person,
+) {
+  const queries = useQueryClient();
+  const queryKey = personKey(treeId, personId);
+  return useMutation<Person, TreeError<Newer>, Change>({
+    // Changes of one person go one after another, so an older answer can't replace a newer one.
+    scope: { id: queryKey.join("/") },
+    mutationFn: (change) => ask(undefined, (stop) => send(change, stop)),
+    onSuccess: async (person) => {
+      // A question that started earlier could bring an older person.
+      await queries.cancelQueries({ queryKey });
+      queries.setQueryData(queryKey, person);
+    },
+    onError: async ({ problem, newer }) => {
+      if (problem === "changed") {
+        await queries.cancelQueries({ queryKey });
+        queries.setQueryData<Person>(queryKey, (person) => person && withNewer(person, newer));
+      } else if (problem === "notFound") {
+        // Another window deleted something, so the page reads what is still there.
+        void queries.invalidateQueries({ queryKey });
+      }
+    },
+  });
+}
+
+function withName(person: Person, newer: Name | undefined): Person {
+  return { ...person, names: person.names.map((name) => (name.id === newer?.id ? newer : name)) };
+}
+
 /**
  * Gives the forms of the main name to show together: in the main language of the tree, and then in the second one.
  * There is only one when both would be the same form, and none when the person has no name.
@@ -52,6 +158,11 @@ export function mainForms({ names, mainNameId }: Person, { mainLanguage, secondL
   }
   const shown = [mainLanguage, secondLanguage].map((language) => language && formIn(name, language));
   return [...new Set(shown)].filter((form) => typeof form === "object");
+}
+
+/** Gives the form that stands for the whole name where there is place for only one. */
+export function shownForm(name: Name, { mainLanguage }: Tree): NameForm | undefined {
+  return formIn(name, mainLanguage);
 }
 
 /** Gives the first form that was added in the language (GEN-042), or the original if there is none (ONT-040). */

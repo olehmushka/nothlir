@@ -1,5 +1,7 @@
 import type { components } from "./api.gen";
 
+type Name = components["schemas"]["Name"];
+type NameForm = components["schemas"]["NameForm"];
 type NewNameForm = components["schemas"]["NewNameForm"];
 
 /** What the user typed for one form of a name. */
@@ -9,6 +11,8 @@ export interface FormValues {
   surname: string;
   /** What the user wrote by hand. Until then it is null, and the full name follows the parts (GEN-040). */
   fullName: string | null;
+  /** The parts that the form does not ask for, such as a patronymic from an import. They are kept (GEN-040). */
+  otherParts: Pick<NameForm, "prefix" | "patronymic" | "suffix">;
 }
 
 /** What the user typed for one name. */
@@ -19,16 +23,37 @@ export interface NameValues {
 }
 
 export function emptyForm(language: string): FormValues {
-  return { language, givenName: "", surname: "", fullName: null };
+  return { language, givenName: "", surname: "", fullName: null, otherParts: {} };
+}
+
+/** Gives the values of a name from the server, so that the user can change them. */
+export function valuesOfName({ forms }: Name): NameValues {
+  return {
+    forms: forms.map(({ language, fullName, givenName = "", surname = "", prefix, patronymic, suffix }) => {
+      const parts = { language, givenName, surname, fullName: null, otherParts: { prefix, patronymic, suffix } };
+      // A full name that the parts do not give was written by hand, so it must stay (GEN-040).
+      return { ...parts, fullName: fullNameOf(parts) === fullName ? null : fullName };
+    }),
+    chosenOriginal: forms.findIndex(({ original }) => original),
+  };
+}
+
+/** Takes away one form. The chosen original stays the same form, if it is still there. */
+export function withoutForm({ forms, chosenOriginal }: NameValues, index: number): NameValues {
+  const chosen = chosenOriginal === null || chosenOriginal === index ? undefined : forms[chosenOriginal];
+  const left = forms.filter((_, place) => place !== index);
+  return { forms: left, chosenOriginal: chosen === undefined ? null : left.indexOf(chosen) };
 }
 
 /** Gives the full name to show. The server makes it from the parts in the same way. */
-export function fullNameOf({ givenName, surname, fullName }: FormValues): string {
-  return fullName ?? [givenName.trim(), surname.trim()].filter((part) => part !== "").join(" ");
+export function fullNameOf({ givenName, surname, fullName, otherParts }: FormValues): string {
+  const { prefix, patronymic, suffix } = otherParts;
+  const parts = [prefix, givenName.trim(), patronymic, surname.trim(), suffix];
+  return fullName ?? parts.filter((part) => part !== undefined && part !== "").join(" ");
 }
 
-export function hasText({ givenName, surname, fullName }: FormValues): boolean {
-  return [givenName, surname, fullName ?? ""].some((text) => text.trim() !== "");
+export function hasText(form: FormValues): boolean {
+  return [form.givenName, form.surname, fullNameOf(form)].some((text) => text.trim() !== "");
 }
 
 /** Gives the place of the original: the form that the user chose, or the first one with text. It is -1 when no form has text. */
@@ -44,10 +69,15 @@ export function formsToSend(values: NameValues): NewNameForm[] {
     if (!hasText(form)) {
       return [];
     }
-    const texts = { givenName: form.givenName, surname: form.surname, fullName: form.fullName ?? "" };
+    const texts: Record<string, string | undefined> = {
+      ...form.otherParts,
+      givenName: form.givenName,
+      surname: form.surname,
+      fullName: form.fullName ?? "",
+    };
     const typed = Object.entries(texts)
-      .map(([part, text]) => [part, text.trim()] as const)
-      .filter(([, text]) => text !== "");
+      .map(([part, text]) => [part, text?.trim()] as const)
+      .filter(([, text]) => text !== undefined && text !== "");
     return [{ language: form.language, original: index === original, ...Object.fromEntries(typed) }];
   });
 }

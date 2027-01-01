@@ -2,7 +2,7 @@
 id: T0030
 title: Change a person on the page
 epic: E002
-status: todo
+status: done
 depends: [T0025, T0029]
 spec: [ONT-040, GEN-015, GEN-041, GEN-042, MAP-009, MAP-010]
 decisions: [D0007, D0009, D0010]
@@ -24,13 +24,13 @@ On the page of a person, the user adds, changes and deletes names, chooses the m
 
 ## Acceptance criteria
 
-- [ ] GEN-041: the user adds a married name and a religious name, each with its forms.
-- [ ] ONT-040, GEN-042: the user adds a second form in the same language, removes a form, and chooses the original.
-- [ ] GEN-015: the user chooses the main name, and the heading changes at once.
-- [ ] Before a name is deleted, the page asks. The question names it.
-- [ ] MAP-009: in a browser test, two windows change the same name. The second save is refused, and the page shows the newer value next to what the
+- [x] GEN-041: the user adds a married name and a religious name, each with its forms.
+- [x] ONT-040, GEN-042: the user adds a second form in the same language, removes a form, and chooses the original.
+- [x] GEN-015: the user chooses the main name, and the heading changes at once.
+- [x] Before a name is deleted, the page asks. The question names it.
+- [x] MAP-009: in a browser test, two windows change the same name. The second save is refused, and the page shows the newer value next to what the
   user typed.
-- [ ] MAP-010: every action works at phone width by touch.
+- [x] MAP-010: every action works at phone width by touch.
 
 ## Verify
 

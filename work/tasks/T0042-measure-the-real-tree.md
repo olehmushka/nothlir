@@ -2,7 +2,7 @@
 id: T0042
 title: Measure the tree view with a million people
 epic: E003
-status: todo
+status: done
 depends: [T0039, T0040]
 spec: [MAP-007, KIN-020, KIN-022]
 decisions: [D0006]
@@ -26,11 +26,11 @@ The repeatable test reads the tree view and the relatives from the real tables, 
 
 ## Acceptance criteria
 
-- [ ] MAP-007: with one million people, the slowest of 200 reads takes under one second, for each of these: the tree view, the relatives of a person, and four
+- [x] MAP-007: with one million people, the slowest of 200 reads takes under one second, for each of these: the tree view, the relatives of a person, and four
   generations. The command fails if not.
-- [ ] KIN-020, KIN-022: a test with a small tree proves that these reads return the right people.
-- [ ] The command prints the middle, 95% and slowest time of each read, and the size of the largest view.
-- [ ] The separate tables of T0012 are gone, and CI still runs the command with one million people.
+- [x] KIN-020, KIN-022: a test with a small tree proves that these reads return the right people.
+- [x] The command prints the middle, 95% and slowest time of each read, and the size of the largest view.
+- [x] The separate tables of T0012 are gone, and CI still runs the command with one million people.
 
 ## Verify
 

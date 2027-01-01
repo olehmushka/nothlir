@@ -1,6 +1,5 @@
 // Command measure loads an invented tree into PostgreSQL, and prints how long the reads take. It fails if one is too slow.
-// First it reads four generations around random people, in its own schema. Then it reads people and the list, in its own
-// database. It deletes both at the end.
+// It works in its own database, and deletes it at the end.
 package main
 
 import (
@@ -13,8 +12,6 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/olehmushka/nothlir/server/internal/invent"
 	"github.com/olehmushka/nothlir/server/internal/measure"
@@ -31,7 +28,7 @@ const (
 )
 
 func main() {
-	// Ctrl+C cancels the context, so the schema and the database are still deleted.
+	// Ctrl+C cancels the context, so the database is still deleted.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], settings.FromEnvironment().DatabaseURL, limit, os.Stdout)
 	stop()
@@ -60,38 +57,14 @@ func run(ctx context.Context, args []string, databaseURL string, limit time.Dura
 		return fmt.Errorf("%s is not set", settings.DatabaseURLVariable)
 	}
 
-	err := measureGenerations(ctx, databaseURL, *people, limit, out)
-	if err == nil {
-		err = measurePeople(ctx, databaseURL, *people, limit, out)
-	}
+	err := measurePeople(ctx, databaseURL, *people, limit, out)
 	if errors.Is(err, measure.ErrAddress) {
 		return fmt.Errorf("%s: %w", settings.DatabaseURLVariable, err)
 	}
 	return err
 }
 
-// measureGenerations reads four generations around random people, from tables that are only for this test.
-func measureGenerations(ctx context.Context, databaseURL string, people int, limit time.Duration, out io.Writer) error {
-	return measure.InSchema(ctx, databaseURL, func(ctx context.Context, connection *pgx.Conn) error {
-		start := time.Now()
-		loaded, err := measure.Load(ctx, connection, invent.Tree(people, seed))
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(out, "people:  %d\nload:    %v\n", loaded, time.Since(start).Round(time.Millisecond))
-
-		times, err := measure.TimeReads(ctx, connection, loaded, reads, seed)
-		if err != nil {
-			return err
-		}
-		summary := measure.Summarize(times)
-		fmt.Fprintf(out, "reads:   %d\nmiddle:  %v\n95%%:     %v\nslowest: %v\n", len(times),
-			summary.Middle.Round(time.Microsecond), summary.P95.Round(time.Microsecond), summary.Slowest.Round(time.Microsecond))
-		return summary.Check(limit)
-	})
-}
-
-// measurePeople reads people and the list from the real tables, with the code of the application.
+// measurePeople reads people, the list and the people around a person, with the code of the application.
 func measurePeople(ctx context.Context, databaseURL string, count int, limit time.Duration, out io.Writer) error {
 	return measure.InDatabase(ctx, databaseURL, func(ctx context.Context, address string) error {
 		start := time.Now()
@@ -100,24 +73,28 @@ func measurePeople(ctx context.Context, databaseURL string, count int, limit tim
 			return err
 		}
 		defer people.Close()
-		fmt.Fprintf(out, "\nload people: %v\n", time.Since(start).Round(time.Millisecond))
+		fmt.Fprintf(out, "people:    %d\nload:      %v\n", people.Count, time.Since(start).Round(time.Millisecond))
 
 		start = time.Now()
 		if err := people.MakeList(ctx); err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "make list:   %v\n", time.Since(start).Round(time.Millisecond))
+		fmt.Fprintf(out, "make list: %v\nreads:     %d of each kind\n\n", time.Since(start).Round(time.Millisecond), reads)
 
 		// All kinds are measured, also after one that is too slow.
 		var slow error
 		for _, kind := range measure.Kinds {
-			times, err := people.TimeReads(ctx, kind, reads, seed)
+			times, largest, err := people.TimeReads(ctx, kind, reads, seed)
 			if err != nil {
 				return errors.Join(slow, err)
 			}
 			summary := measure.Summarize(times)
-			fmt.Fprintf(out, "%-12s middle %v, 95%% %v, slowest %v\n", string(kind)+":", summary.Middle.Round(time.Microsecond),
+			fmt.Fprintf(out, "%-17s middle %v, 95%% %v, slowest %v", string(kind)+":", summary.Middle.Round(time.Microsecond),
 				summary.P95.Round(time.Microsecond), summary.Slowest.Round(time.Microsecond))
+			if kind.IsAround() {
+				fmt.Fprintf(out, ", largest %d people", largest)
+			}
+			fmt.Fprintln(out)
 			if err := summary.Check(limit); err != nil {
 				slow = errors.Join(slow, fmt.Errorf("%s: %w", kind, err))
 			}

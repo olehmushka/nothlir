@@ -32,8 +32,8 @@ jobs:
       - run: go -C server test -race ./...
         env:
           NOTHLIR_TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/postgres?sslmode=disable
-      # MAP-007: this fails if reading four generations, a person or the list takes one second or more in a tree with a
-      # million people.
+      # MAP-007: this fails if reading a person, the list, the tree view, the relatives or four generations takes one second
+      # or more in a tree with a million people.
       - run: go -C server run ./cmd/measure -people 1000000
         env:
           NOTHLIR_DATABASE_URL: postgres://postgres:test@127.0.0.1:5432/postgres?sslmode=disable

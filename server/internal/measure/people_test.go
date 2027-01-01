@@ -3,6 +3,7 @@ package measure_test
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"net/url"
 	"reflect"
 	"slices"
@@ -123,6 +124,59 @@ func TestLoadedPersonIsLikeAnAddedOne(t *testing.T) {
 	})
 }
 
+// This proves the same for the links.
+func TestLoadedLinksAreLikeAddedOnes(t *testing.T) {
+	const mother, father, loadedChild, addedChild, partner = 1, 2, 3, 4, 5
+	var objects []invent.Object
+	for number := mother; number <= partner; number++ {
+		objects = append(objects, villager(number, "Яна", "Коваль", "Yana", "Koval"))
+	}
+	objects = append(objects, parentages(loadedChild, mother)...)
+	objects = append(objects, invent.Union{Partners: [2]int{mother, father}})
+	withPeople(t, objects, func(ctx context.Context, people *measure.People) {
+		addedParentage, err := people.Service.AddParentage(ctx, people.User, people.Tree, measure.UUID(addedChild),
+			genealogy.NewParentageValues{Parent: measure.UUID(mother), Kind: "birth"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		marriage := "marriage"
+		addedUnion, err := people.Service.AddUnion(ctx, people.User, people.Tree, measure.UUID(mother),
+			genealogy.NewUnionValues{Partner: measure.UUID(partner), Kind: &marriage})
+		if err != nil {
+			t.Fatal(err)
+		}
+		around, err := people.Service.Around(ctx, people.User, people.Tree, measure.UUID(mother), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(around.Parentages) != 2 || len(around.Unions) != 2 {
+			t.Fatalf("got the parentages %+v and the unions %+v, want two of each", around.Parentages, around.Unions)
+		}
+		for _, link := range around.Parentages {
+			want := addedParentage
+			if link.ID != want.ID {
+				want.ID, want.Child = link.ID, measure.UUID(loadedChild)
+			}
+			if link != want {
+				t.Errorf("got the parentage %+v, want %+v", link, want)
+			}
+		}
+		for _, union := range around.Unions {
+			want := addedUnion
+			if union.ID != want.ID && union.Kind != nil {
+				kind := *want.Kind
+				kind.ID = union.Kind.ID
+				want = genealogy.Union{
+					ID: union.ID, Partners: genealogy.Partners{measure.UUID(mother), measure.UUID(father)}, Kind: &kind,
+				}
+			}
+			if !reflect.DeepEqual(union, want) {
+				t.Errorf("got the union %+v, want %+v", union, want)
+			}
+		}
+	})
+}
+
 func databaseExists(t *testing.T, server, name string) bool {
 	t.Helper()
 	connection, err := pgx.Connect(t.Context(), server)
@@ -228,18 +282,32 @@ func TestWorkGetsAnotherDatabase(t *testing.T) {
 func TestTimePeopleReads(t *testing.T) {
 	withPeople(t, slices.Collect(invent.Tree(1000, 1)), func(ctx context.Context, people *measure.People) {
 		for _, kind := range measure.Kinds {
-			times, err := people.TimeReads(ctx, kind, 20, 1)
+			times, largest, err := people.TimeReads(ctx, kind, 20, 1)
 			if err != nil {
 				t.Errorf("%s: %v", kind, err)
 			}
 			if len(times) != 20 || slices.Min(times) <= 0 || slices.Max(times) > time.Minute {
 				t.Errorf("%s: the times are %v", kind, times)
 			}
+			// The same seed asks about the same people again.
+			random, want := rand.New(rand.NewPCG(1, 0)), 0
+			for range 20 {
+				found, _, err := people.Read(ctx, kind, random.IntN(people.Count)+1)
+				if err != nil {
+					t.Errorf("%s: %v", kind, err)
+				}
+				want = max(want, len(found))
+			}
+			if largest != want {
+				t.Errorf("%s: the largest answer has %d people, want %d", kind, largest, want)
+			}
 		}
 		// Finding nothing is fast, so it must be an error.
 		people.Count = 1_000_000
-		if _, err := people.TimeReads(ctx, measure.OnePerson, 20, 1); err == nil {
-			t.Error("reading people who do not exist gives no error")
+		for _, kind := range []measure.Kind{measure.OnePerson, measure.TreeView, measure.Relatives, measure.FourGenerations} {
+			if _, _, err := people.TimeReads(ctx, kind, 20, 1); err == nil {
+				t.Errorf("%s: reading people who do not exist gives no error", kind)
+			}
 		}
 	})
 }

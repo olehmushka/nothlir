@@ -4,22 +4,14 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/olehmushka/nothlir/server/internal/invent"
 	"github.com/olehmushka/nothlir/server/internal/measure"
-	"github.com/olehmushka/nothlir/server/internal/platform/postgres/postgrestest"
+	"github.com/olehmushka/nothlir/server/internal/shared"
 )
-
-func person(id int, name string) invent.Person {
-	return invent.Person{ID: id, Sex: invent.Female, NameForms: []invent.NameForm{
-		{Language: "en", GivenName: name, Surname: "Example"},
-		{Language: "uk", GivenName: name + "-uk", Surname: "Example-uk"},
-	}}
-}
 
 func parentages(child int, parents ...int) []invent.Object {
 	var objects []invent.Object
@@ -29,41 +21,44 @@ func parentages(child int, parents ...int) []invent.Object {
 	return objects
 }
 
-// read loads the objects and returns the English given names around each centre person, in the order of the alphabet.
-func read(t *testing.T, objects []invent.Object, centres ...int) [][]string {
+// checkReads loads people with the numbers from 1 to the number of names, and the links between them. Then it compares the
+// people in each answer with the wanted ones. Each list is in the order of the alphabet.
+func checkReads(t *testing.T, names []string, links []invent.Object, tests []wantedRead) {
 	t.Helper()
-	var result [][]string
-	err := measure.InSchema(t.Context(), postgrestest.Create(t), func(ctx context.Context, connection *pgx.Conn) error {
-		if _, err := measure.Load(ctx, connection, slices.Values(objects)); err != nil {
-			return err
-		}
-		for _, centre := range centres {
-			people, err := measure.Read(ctx, connection, measure.UUID(centre))
-			if err != nil {
-				return err
-			}
-			var names []string
-			for _, p := range people {
-				if len(p.NameForms) != 2 || p.NameForms[1].GivenName != p.NameForms[0].GivenName+"-uk" {
-					t.Errorf("person %x has the name forms %v, want one in English and one in Ukrainian", p.ID, p.NameForms)
-					continue
-				}
-				names = append(names, p.NameForms[0].GivenName)
-			}
-			slices.Sort(names)
-			result = append(result, names)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+	var objects []invent.Object
+	nameOf := map[shared.ID]string{}
+	for i, name := range names {
+		objects = append(objects, villager(i+1, name+"-uk", "Example-uk", name, "Example"))
+		nameOf[measure.UUID(i+1)] = name
 	}
-	return result
+	withPeople(t, append(objects, links...), func(ctx context.Context, people *measure.People) {
+		for _, tt := range tests {
+			found, _, err := people.Read(ctx, tt.kind, tt.centre)
+			if err != nil {
+				t.Errorf("%s, %s: %v", tt.kind, names[tt.centre-1], err)
+				continue
+			}
+			var got []string
+			for _, id := range found {
+				got = append(got, nameOf[id])
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("%s, %s: got %v, want %v", tt.kind, names[tt.centre-1], got, tt.want)
+			}
+		}
+	})
 }
 
-// ONT-027: the two families are joined twice. Fay and Gil share all four grandparents, and Hal is their child, so every
-// great-grandparent of Hal is reached by two paths.
-func TestReadGivesEachPersonOnce(t *testing.T) {
+type wantedRead struct {
+	kind   measure.Kind
+	centre int
+	want   []string
+}
+
+// KIN-020, KIN-022, ONT-027: the two families are joined twice. Fay and Gil share all four grandparents, and Hal is their
+// child, so there is more than one path to most people. Ann has a child with each of her two partners.
+func TestKIN020KIN022ReadsGiveTheRightPeopleOnce(t *testing.T) {
 	const (
 		alice = iota + 1
 		bob
@@ -77,116 +72,51 @@ func TestReadGivesEachPersonOnce(t *testing.T) {
 		fay
 		gil
 		hal
+		ida
 	)
-	objects := []invent.Object{
-		person(alice, "Alice"), person(bob, "Bob"), person(kevin, "Kevin"), person(elizabeth, "Elizabeth"),
-		person(chen, "Chen"), person(ann, "Ann"), person(antony, "Antony"), person(nicole, "Nicole"), person(david, "David"),
-		person(fay, "Fay"), person(gil, "Gil"), person(hal, "Hal"),
-		invent.Union{Partners: [2]int{alice, bob}}, invent.Union{Partners: [2]int{kevin, elizabeth}},
-		invent.Union{Partners: [2]int{chen, nicole}}, invent.Union{Partners: [2]int{ann, antony}},
-		invent.Union{Partners: [2]int{ann, david}},
+	names := []string{
+		"Alice", "Bob", "Kevin", "Elizabeth", "Chen", "Ann", "Antony", "Nicole", "David", "Fay", "Gil", "Hal", "Ida",
 	}
-	for _, links := range [][]invent.Object{
+	links := []invent.Object{
+		invent.Union{Partners: [2]int{alice, bob}}, invent.Union{Partners: [2]int{kevin, elizabeth}},
+		invent.Union{Partners: [2]int{chen, nicole}}, invent.Union{Partners: [2]int{ann, david}},
+		// The larger number is first here, but the table wants the smaller ID first.
+		invent.Union{Partners: [2]int{antony, ann}},
+	}
+	for _, more := range [][]invent.Object{
 		parentages(chen, alice, bob), parentages(ann, alice, bob),
 		parentages(antony, kevin, elizabeth), parentages(nicole, kevin, elizabeth),
-		parentages(fay, chen, nicole), parentages(gil, ann, antony), parentages(hal, fay, gil),
+		parentages(fay, chen, nicole), parentages(gil, ann, antony), parentages(hal, fay, gil), parentages(ida, ann, david),
 	} {
-		objects = append(objects, links...)
+		links = append(links, more...)
 	}
-
-	tests := []struct {
-		centre int
-		want   []string
-	}{
-		{alice, []string{"Alice", "Ann", "Antony", "Bob", "Chen", "David", "Fay", "Gil", "Hal", "Nicole"}},
-		// Chen is only a brother, so he and his wife Nicole are not here.
-		{ann, []string{"Alice", "Ann", "Antony", "Bob", "David", "Gil", "Hal"}},
-		// The union is stored as Ann and David. It must also be found from David.
-		{david, []string{"Ann", "David"}},
-		{hal, []string{"Alice", "Ann", "Antony", "Bob", "Chen", "David", "Elizabeth", "Fay", "Gil", "Hal", "Kevin", "Nicole"}},
-	}
-	var centres []int
-	for _, tt := range tests {
-		centres = append(centres, tt.centre)
-	}
-	for i, got := range read(t, objects, centres...) {
-		if !slices.Equal(got, tests[i].want) {
-			t.Errorf("around person %d: got %v, want %v", tests[i].centre, got, tests[i].want)
-		}
-	}
+	everybody := slices.Sorted(slices.Values(names))
+	checkReads(t, names, links, []wantedRead{
+		{measure.TreeView, ann, everybody},
+		// Nicole and Fay are four links away from David.
+		{measure.TreeView, david, []string{
+			"Alice", "Ann", "Antony", "Bob", "Chen", "David", "Elizabeth", "Gil", "Hal", "Ida", "Kevin",
+		}},
+		{measure.FourGenerations, david, everybody},
+		{measure.Relatives, ann, []string{"Alice", "Ann", "Antony", "Bob", "Chen", "David", "Gil", "Ida"}},
+		{measure.Relatives, david, []string{"Ann", "David", "Ida"}},
+		{measure.Relatives, hal, []string{"Fay", "Gil", "Hal"}},
+	})
 }
 
-func TestReadStopsAfterFourGenerations(t *testing.T) {
+// MAP-007: four generations are measured, also when the page shows fewer.
+func TestMAP007FourGenerationsStopAfterFour(t *testing.T) {
 	// A is the parent of B, B is the parent of C, and so on.
-	var objects []invent.Object
-	for i := range 11 {
-		objects = append(objects, person(i+1, string(rune('A'+i))))
-		if i > 0 {
-			objects = append(objects, parentages(i+1, i)...)
-		}
+	names := strings.Split("ABCDEFGHIJK", "")
+	var links []invent.Object
+	for i := 2; i <= len(names); i++ {
+		links = append(links, parentages(i, i-1)...)
 	}
-	want := []string{"B", "C", "D", "E", "F", "G", "H", "I", "J"}
-	if got := read(t, objects, 6)[0]; !slices.Equal(got, want) {
-		t.Errorf("around F: got %v, want %v", got, want)
-	}
-}
-
-func schemas(t *testing.T, databaseURL string) []string {
-	t.Helper()
-	connection, err := pgx.Connect(t.Context(), databaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer connection.Close(t.Context())
-	rows, err := connection.Query(t.Context(), "SELECT nspname::text FROM pg_namespace WHERE nspname LIKE 'measure%'")
-	if err != nil {
-		t.Fatal(err)
-	}
-	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		t.Fatal(err)
-	}
-	return names
-}
-
-func TestSchemaIsDeletedAfterFailure(t *testing.T) {
-	tests := map[string]func(context.Context, context.CancelFunc, *pgx.Conn) error{
-		"a read fails": func(ctx context.Context, _ context.CancelFunc, connection *pgx.Conn) error {
-			if _, err := connection.Exec(ctx, "DROP TABLE unions"); err != nil {
-				t.Error(err)
-			}
-			_, err := measure.Read(ctx, connection, measure.UUID(1))
-			return err
-		},
-		// pgx closes the connection when the user presses Ctrl+C during a query.
-		"the user stops the command": func(ctx context.Context, cancel context.CancelFunc, connection *pgx.Conn) error {
-			time.AfterFunc(100*time.Millisecond, cancel)
-			_, err := connection.Exec(ctx, "SELECT pg_sleep(60)")
-			return err
-		},
-	}
-	for name, work := range tests {
-		t.Run(name, func(t *testing.T) {
-			databaseURL := postgrestest.Create(t)
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			err := measure.InSchema(ctx, databaseURL, func(ctx context.Context, connection *pgx.Conn) error {
-				if _, err := measure.Load(ctx, connection, invent.Tree(100, 1)); err != nil {
-					t.Error(err)
-				}
-				if len(schemas(t, databaseURL)) != 1 {
-					t.Error("the schema is not in the database during the work, so this test proves nothing")
-				}
-				return work(ctx, cancel, connection)
-			})
-			if err == nil {
-				t.Error("the failure is not reported")
-			}
-			if left := schemas(t, databaseURL); len(left) > 0 {
-				t.Errorf("these schemas are left: %v", left)
-			}
-		})
-	}
+	checkReads(t, names, links, []wantedRead{
+		{measure.FourGenerations, 6, strings.Split("BCDEFGHIJ", "")},
+		{measure.TreeView, 6, strings.Split("CDEFGHI", "")},
+		{measure.Relatives, 6, strings.Split("EFG", "")},
+	})
 }
 
 func TestSummarize(t *testing.T) {

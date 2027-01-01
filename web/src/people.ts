@@ -3,7 +3,7 @@ import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryCli
 import { client } from "./api";
 import type { components } from "./api.gen";
 import { formsToSend, type NameValues } from "./nameValues";
-import { ask, firstPersonKey, peopleListKey, relativesKey, type Tree, type TreeError, treeViewKey } from "./trees";
+import { ask, deletedPeopleKey, firstPersonKey, peopleListKey, relativesKey, type Tree, type TreeError, treeViewKey } from "./trees";
 
 export type Person = components["schemas"]["Person"];
 export type ListedPerson = components["schemas"]["ListedPerson"];
@@ -41,7 +41,7 @@ export const kindMessageIds = {
   other: "relatives.other",
 } as const satisfies Record<ParentageKind, string>;
 
-const personKey = (treeId: string, personId: string) => ["people", treeId, personId];
+export const personKey = (treeId: string, personId: string) => ["people", treeId, personId];
 
 export function usePerson(treeId: string, personId: string) {
   return useQuery<Person, TreeError>({
@@ -105,7 +105,7 @@ function everyoneOnce({ pages }: InfiniteData<PeoplePart>): ListedPerson[] {
 export function useForgetViews(treeId: string) {
   const queries = useQueryClient();
   return () => {
-    for (const key of [peopleListKey, firstPersonKey, treeViewKey, relativesKey]) {
+    for (const key of [peopleListKey, deletedPeopleKey, firstPersonKey, treeViewKey, relativesKey]) {
       const queryKey = key(treeId);
       queries.removeQueries({ queryKey, type: "inactive" });
       void queries.invalidateQueries({ queryKey });

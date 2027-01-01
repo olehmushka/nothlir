@@ -43,6 +43,14 @@
   display: flex;
 }
 
+.tree-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
 .tree-place {
   position: relative;
   display: flex;
@@ -114,6 +122,43 @@
 
 .deletion-offer {
   margin-block-end: var(--space-4);
+}
+
+/* A message has its own line below the tree, so it never lies on a card. A long one moves inside its box. */
+.tree-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  max-block-size: 22dvh;
+  padding: var(--space-2) var(--space-4);
+  border-block-start: 1px solid var(--color-control-line);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: var(--color-surface);
+}
+
+.tree-notice > p {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.tree-notice > [role="alert"] {
+  flex-basis: 100%;
+  order: 1;
+}
+
+.tree-notice > ul {
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree-notice li + li {
+  margin-block-start: var(--space-2);
 }
 
 /* The top of the panel always covers a part of it, so the heading must stop below that. */

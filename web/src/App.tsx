@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 
+import { DeletedPeoplePage } from "./DeletedPeoplePage";
 import { FirstPage } from "./FirstPage";
 import { Frame } from "./Frame";
 import { LanguageProvider } from "./LanguageProvider";
@@ -29,6 +30,7 @@ export function App() {
               <Route path="trees/:treeId/settings" element={<TreeSettingsPage />} />
               <Route path="trees/:treeId/people" element={<PeoplePage />} />
               <Route path="trees/:treeId/people/new" element={<NewPersonPage />} />
+              <Route path="trees/:treeId/people/deleted" element={<DeletedPeoplePage />} />
               <Route path="trees/:treeId/people/:personId" element={<PersonAddress />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

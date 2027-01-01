@@ -2,7 +2,7 @@
 id: T0056
 title: Restore a person on the page
 epic: E003
-status: todo
+status: done
 depends: [T0054, T0055]
 spec: [GEN-026, MAP-010, MAP-011]
 decisions: [D0007, D0012]
@@ -24,11 +24,11 @@ The user takes back a deletion at once, or later from a list.
 
 ## Acceptance criteria
 
-- [ ] GEN-026: after Antony is deleted, one press brings him back with his union and his parents.
-- [ ] GEN-026: the list shows all deleted people, and restoring from it opens the tree around the person.
-- [ ] GEN-026: when a link does not come back, the page names the other person and the reason, in all three languages (MAP-011).
-- [ ] The list says so when nobody is deleted.
-- [ ] MAP-010: the message and the list work by touch on a phone 360 pixels wide.
+- [x] GEN-026: after Antony is deleted, one press brings him back with his union and his parents.
+- [x] GEN-026: the list shows all deleted people, and restoring from it opens the tree around the person.
+- [x] GEN-026: when a link does not come back, the page names the other person and the reason, in all three languages (MAP-011).
+- [x] The list says so when nobody is deleted.
+- [x] MAP-010: the message and the list work by touch on a phone 360 pixels wide.
 
 ## Verify
 

@@ -79,6 +79,7 @@ const listKey = ["trees"];
 const treeKey = (id: string) => ["trees", id];
 /** The start of the keys of all lists of people of a tree, one list for each filter. */
 export const peopleListKey = (treeId: string) => ["peopleList", treeId];
+export const deletedPeopleKey = (treeId: string) => ["deletedPeople", treeId];
 export const firstPersonKey = (treeId: string) => ["firstPerson", treeId];
 /** The start of the keys of all views of a tree, one view around each person. */
 export const treeViewKey = (treeId: string) => ["treeView", treeId];
@@ -160,6 +161,7 @@ function useKeepTree() {
     queries.removeQueries({ queryKey: listKey, exact: true });
     // The languages of the tree decide which names the list of people and the tree view show, and in which order.
     void queries.resetQueries({ queryKey: peopleListKey(tree.id) });
+    void queries.resetQueries({ queryKey: deletedPeopleKey(tree.id) });
     void queries.resetQueries({ queryKey: treeViewKey(tree.id) });
     void queries.resetQueries({ queryKey: relativesKey(tree.id) });
   };

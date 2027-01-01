@@ -58,3 +58,53 @@
   padding-block: var(--space-3);
   color: var(--color-accent);
 }
+
+.deleted-people {
+  max-inline-size: 40rem;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.deleted-people > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--color-line);
+}
+
+/* A long name goes to the next line, and the button keeps its size (MAP-010). */
+.deleted-people > li > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.deleted-people .react-aria-Button {
+  flex: none;
+}
+
+.deletion-day {
+  display: block;
+  color: var(--color-muted);
+  font-size: var(--text-small);
+}
+
+.restoration-problem {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding-block: var(--space-2);
+  background: var(--color-page);
+}
+
+.restoration-problem > p {
+  margin: 0;
+}
+
+.people-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}

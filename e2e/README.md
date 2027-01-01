@@ -12,6 +12,10 @@ npm --prefix e2e test
 docker compose down
 ```
 
+The test of the main path, `main-path.spec.ts`, restarts the server and reads the table of changes with `docker compose`.
+So it runs alone, after all other tests have passed. To run only this test, run
+`npm --prefix e2e test -- --project=main-path --no-deps`.
+
 The first test run downloads Chromium. If Chromium does not start on a new Linux computer, install the system packages
 that it needs with `npm --prefix e2e exec -- playwright install-deps chromium`.
 

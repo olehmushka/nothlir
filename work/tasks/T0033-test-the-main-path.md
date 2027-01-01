@@ -2,7 +2,7 @@
 id: T0033
 title: Test recording people from start to end
 epic: E002
-status: todo
+status: done
 depends: [T0030, T0031, T0032]
 spec: [GEN-015, GEN-041, GEN-051, ONT-040, MAP-006]
 decisions: []
@@ -24,12 +24,12 @@ One browser test follows a user through everything in E002, so that later epics 
 
 ## Acceptance criteria
 
-- [ ] ONT-040: the test creates a tree, and adds Olena with the Ukrainian and the English form of her birth name.
-- [ ] GEN-041, GEN-015: it adds her married name, makes it the main one, and sees it in the list.
-- [ ] GEN-051: it finds her by the start of her birth name.
-- [ ] After a restart of the server, everything is still there.
-- [ ] MAP-006: after the test, the table of changes has a record for each step.
-- [ ] Every line under "Done when" in E002 is proved by a named test, and E002 has `status: done`.
+- [x] ONT-040: the test creates a tree, and adds Olena with the Ukrainian and the English form of her birth name.
+- [x] GEN-041, GEN-015: it adds her married name, makes it the main one, and sees it in the list.
+- [x] GEN-051: it finds her by the start of her birth name.
+- [x] After a restart of the server, everything is still there.
+- [x] MAP-006: after the test, the table of changes has a record for each step.
+- [x] Every line under "Done when" in E002 is proved by a named test, and E002 has `status: done`.
 
 ## Verify
 

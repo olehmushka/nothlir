@@ -2,7 +2,7 @@
 id: E002
 title: Record people with names in several languages
 milestone: M01
-status: todo
+status: done
 ---
 
 ## Goal
@@ -11,12 +11,12 @@ The user can create a tree and keep a list of people in it. A person is the cent
 
 ## Done when
 
-- [ ] The user creates a tree, adds people, and finds them again after a restart.
-- [ ] A name has a Ukrainian and an English form. A person has birth, married and religious names, and the user chooses the main one.
-- [ ] The sex of a person is entered, or left out.
-- [ ] In an invented tree of one million people, a person and the first part of the list each open in under one second.
-- [ ] When two windows change the same name, the second save is refused and shows the newer value.
-- [ ] Each change is recorded with its user, its time and the value before.
+- [x] The user creates a tree, adds people, and finds them again after a restart.
+- [x] A name has a Ukrainian and an English form. A person has birth, married and religious names, and the user chooses the main one.
+- [x] The sex of a person is entered, or left out.
+- [x] In an invented tree of one million people, a person and the first part of the list each open in under one second.
+- [x] When two windows change the same name, the second save is refused and shows the newer value.
+- [x] Each change is recorded with its user, its time and the value before.
 
 ## Requirements
 

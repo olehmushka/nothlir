@@ -47,21 +47,25 @@ function People({ tree }: { tree: Tree }) {
       <h1>
         <FormattedMessage id="people.heading" />
       </h1>
+      <p className="people-links">
+        {!isEmptyTree && (
+          <Link to={`/trees/${tree.id}/people/new`}>
+            <FormattedMessage id="person.add" />
+          </Link>
+        )}
+        {/* An empty tree can have deleted people too. */}
+        <Link to={`/trees/${tree.id}/people/deleted`}>
+          <FormattedMessage id="restoration.heading" />
+        </Link>
+      </p>
       {!isEmptyTree && (
-        <>
-          <p>
-            <Link to={`/trees/${tree.id}/people/new`}>
-              <FormattedMessage id="person.add" />
-            </Link>
-          </p>
-          <SearchField className="react-aria-SearchField people-filter" value={typed} onChange={setTyped}>
-            <Label>
-              <FormattedMessage id="people.find" />
-            </Label>
-            {/* The name can be in another language than the page. An empty field follows the page (MAP-012). */}
-            <Input dir={typed === "" ? undefined : "auto"} autoComplete="off" />
-          </SearchField>
-        </>
+        <SearchField className="react-aria-SearchField people-filter" value={typed} onChange={setTyped}>
+          <Label>
+            <FormattedMessage id="people.find" />
+          </Label>
+          {/* The name can be in another language than the page. An empty field follows the page (MAP-012). */}
+          <Input dir={typed === "" ? undefined : "auto"} autoComplete="off" />
+        </SearchField>
       )}
       {/* A screen reader reads each change in this element aloud, so the element itself always stays on the page. */}
       <p aria-live="polite" className="people-state">

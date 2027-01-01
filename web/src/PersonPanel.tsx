@@ -5,7 +5,7 @@ import { FormattedMessage, useIntl } from "react-intl";
 import { DeletePersonDialog } from "./DeletePersonDialog";
 import { FirstPersonChoice } from "./FirstPersonChoice";
 import { MainName } from "./MainName";
-import { mainForms, usePerson } from "./people";
+import { mainForms, type NameForm, usePerson } from "./people";
 import { PersonDetails } from "./PersonDetails";
 import { ReadingProblem } from "./ReadingProblem";
 import { RelativeGroups } from "./RelativeGroups";
@@ -29,8 +29,8 @@ interface Props {
   onCloseForm: () => void;
   /** Prepares the page for the new person, and gives the function that shows them. */
   onAdded: (personId: string) => Promise<() => void>;
-  /** Shows the tree without this person. It gets the IDs of the people who had a link to them. */
-  onDeleted: (relativeIds: string[]) => Promise<void>;
+  /** Shows the tree without this person. It gets their main name, and the IDs of the people who had a link to them. */
+  onDeleted: (forms: NameForm[], relativeIds: string[]) => Promise<void>;
   onClose: () => void;
 }
 
@@ -173,7 +173,7 @@ function ChosenPerson({
         <DeletePersonDialog
           tree={tree}
           person={person}
-          onDeleted={onDeleted}
+          onDeleted={(relativeIds) => onDeleted(mainForms(person, tree), relativeIds)}
           onClose={() => {
             setIsDeleting(false);
           }}

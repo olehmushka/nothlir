@@ -36,6 +36,9 @@ export const personButtonTexts = {
   notFound: "person.notFound",
 } as const;
 
+/** The texts for a button that restores a deleted person. */
+export const restoreTexts = { ...personButtonTexts, notFound: "restoration.notInList" } as const;
+
 interface Props {
   problem: Problem;
   /** The texts that are different from the ones for a tree. */

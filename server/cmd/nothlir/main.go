@@ -14,6 +14,9 @@ import (
 	"go.uber.org/dig"
 	"go.uber.org/fx"
 
+	"github.com/olehmushka/nothlir/server/internal/genealogy"
+	genealogyhttp "github.com/olehmushka/nothlir/server/internal/genealogy/http"
+	genealogypostgres "github.com/olehmushka/nothlir/server/internal/genealogy/postgres"
 	"github.com/olehmushka/nothlir/server/internal/platform/httpserver"
 	"github.com/olehmushka/nothlir/server/internal/platform/postgres"
 	"github.com/olehmushka/nothlir/server/internal/platform/settings"
@@ -93,6 +96,15 @@ func newApp(options ...fx.Option) *fx.App {
 			trees.NewService,
 			func(service *trees.Service, users trees.Users) httpserver.Trees {
 				return treeshttp.NewHandler(service, users)
+			},
+			func(database *postgres.Database) (genealogy.Store, genealogy.Changes, genealogy.Transactions) {
+				store := genealogypostgres.NewStore(database)
+				return store, store, database
+			},
+			func(service *trees.Service) genealogy.Access { return service },
+			genealogy.NewService,
+			func(service *genealogy.Service, users trees.Users) httpserver.People {
+				return genealogyhttp.NewHandler(service, users)
 			},
 		),
 		fx.Invoke(func(*httpserver.Server) {}),

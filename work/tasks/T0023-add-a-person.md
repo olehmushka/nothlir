@@ -2,7 +2,7 @@
 id: T0023
 title: Add a person and read them again
 epic: E002
-status: todo
+status: done
 depends: [T0019, T0022]
 spec: [ONT-030, GEN-015, GEN-019, GEN-040, MAP-003, MAP-006]
 decisions: [D0006, D0008, D0009, D0010]
@@ -26,13 +26,13 @@ The server saves a new person with their names and sex, and gives one person wit
 
 ## Acceptance criteria
 
-- [ ] A person with a birth name in Ukrainian and English is saved, and is the same after the server starts again.
-- [ ] GEN-040: a person without any name is saved.
-- [ ] GEN-019: a person is saved with the sex male, female or other, or without it.
-- [ ] GEN-015: without a choice, the main name is the birth name, or the first name if there is no birth name.
-- [ ] ONT-030: the database refuses a name that points to a person in another tree.
-- [ ] MAP-003: a person in a tree that the user can't see gives the same answer as a person who does not exist.
-- [ ] MAP-006: one record of the change is saved together with the person.
+- [x] A person with a birth name in Ukrainian and English is saved, and is the same after the server starts again.
+- [x] GEN-040: a person without any name is saved.
+- [x] GEN-019: a person is saved with the sex male, female or other, or without it.
+- [x] GEN-015: without a choice, the main name is the birth name, or the first name if there is no birth name.
+- [x] ONT-030: the database refuses a name that points to a person in another tree.
+- [x] MAP-003: a person in a tree that the user can't see gives the same answer as a person who does not exist.
+- [x] MAP-006: one record of the change is saved together with the person.
 
 ## Verify
 

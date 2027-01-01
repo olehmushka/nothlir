@@ -57,6 +57,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees/{treeId}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds a person to a tree, with their names and sex. */
+        post: operations["addPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trees/{treeId}/people/{personId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gives one person with everything known about them. */
+        get: operations["getPerson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -110,12 +144,83 @@ export interface components {
         TreeList: {
             trees: components["schemas"]["Tree"][];
         };
+        /** @enum {string} */
+        NameType: "birth" | "married" | "religious";
+        /** @enum {string} */
+        SexValue: "male" | "female" | "other";
+        /**
+         * @description What the user decided about a claim. A new claim is open (GEN-001).
+         * @enum {string}
+         */
+        ClaimStatus: "open";
+        /** @description Everything can be left out (GEN-040). */
+        NewPerson: {
+            /** @description The order is kept. Without a birth name, the first name is the main one (GEN-015). */
+            names?: components["schemas"]["NewName"][];
+            sex?: components["schemas"]["SexValue"];
+        };
+        NewName: {
+            type: components["schemas"]["NameType"];
+            /** @description At least one form. Exactly one is the original (ONT-040). */
+            forms: components["schemas"]["NewNameForm"][];
+        };
+        /** @description At least one part or the full name has a text. Spaces at both ends are removed. */
+        NewNameForm: {
+            language: components["schemas"]["Language"];
+            original: boolean;
+            /** @description Without it, the server makes it from the parts (GEN-040). */
+            fullName?: string;
+            givenName?: string;
+            patronymic?: string;
+            surname?: string;
+            prefix?: string;
+            suffix?: string;
+        };
+        Person: {
+            id: components["schemas"]["ID"];
+            /** @description In the order in which they were added. */
+            names: components["schemas"]["Name"][];
+            /** @description The ID of the main name (GEN-015). It is left out when the person has no name. */
+            mainNameId?: components["schemas"]["ID"];
+            /** @description It is left out when the sex is unknown (GEN-019). */
+            sex?: components["schemas"]["Sex"];
+        };
+        Name: {
+            id: components["schemas"]["ID"];
+            status: components["schemas"]["ClaimStatus"];
+            version: components["schemas"]["Version"];
+            type: components["schemas"]["NameType"];
+            /** @description In the order in which they were added. */
+            forms: components["schemas"]["NameForm"][];
+        };
+        /** @description A part without a text is left out. */
+        NameForm: {
+            language: components["schemas"]["Language"];
+            /**
+             * @description A code from ISO 15924, such as Cyrl.
+             * @example Cyrl
+             */
+            script: string;
+            original: boolean;
+            fullName: string;
+            givenName?: string;
+            patronymic?: string;
+            surname?: string;
+            prefix?: string;
+            suffix?: string;
+        };
+        Sex: {
+            id: components["schemas"]["ID"];
+            status: components["schemas"]["ClaimStatus"];
+            version: components["schemas"]["Version"];
+            value: components["schemas"]["SexValue"];
+        };
         /** @description It never holds a text for users. The client chooses the text by the code (MAP-011). */
         Error: {
             code: components["schemas"]["ErrorCode"];
         };
         /** @enum {string} */
-        ErrorCode: "bad_request" | "cross_origin" | "internal_error" | "language_malformed" | "languages_equal" | "method_not_allowed" | "not_found" | "tree_name_empty";
+        ErrorCode: "bad_request" | "cross_origin" | "internal_error" | "language_malformed" | "languages_equal" | "method_not_allowed" | "name_form_empty" | "name_not_one_original" | "name_type_unknown" | "name_without_form" | "not_found" | "sex_malformed" | "tree_name_empty";
     };
     responses: {
         /** @description The server did not do what the request asks. */
@@ -296,6 +401,84 @@ export interface operations {
             };
             /** @description The code is tree_name_empty, language_malformed or languages_equal. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPerson"];
+            };
+        };
+        responses: {
+            /** @description The new person. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description The tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The code is name_type_unknown, name_without_form, name_not_one_original, name_form_empty, language_malformed or sex_malformed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                personId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            /** @description The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,0 +1,198 @@
+package http_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/olehmushka/nothlir/server/internal/genealogy"
+	genealogyhttp "github.com/olehmushka/nothlir/server/internal/genealogy/http"
+	"github.com/olehmushka/nothlir/server/internal/platform/httpserver"
+	"github.com/olehmushka/nothlir/server/internal/shared"
+)
+
+// store keeps people in memory. Only the owner may see its one tree.
+type store struct {
+	owner, tree shared.ID
+	people      []genealogy.Person
+}
+
+func newStore() *store { return &store{owner: shared.NewID(), tree: shared.NewID()} }
+
+func (s *store) Add(_ context.Context, person genealogy.Person) error {
+	s.people = append(s.people, person)
+	return nil
+}
+
+func (s *store) Person(_ context.Context, tree, id shared.ID) (genealogy.Person, error) {
+	for _, person := range s.people {
+		if person.Tree == tree && person.ID == id {
+			return person, nil
+		}
+	}
+	return genealogy.Person{}, genealogy.ErrNotFound
+}
+
+func (s *store) Record(context.Context, genealogy.Change) error { return nil }
+
+func (s *store) InTransaction(ctx context.Context, work func(context.Context) error) error {
+	return work(ctx)
+}
+
+func (s *store) MayRead(_ context.Context, user, tree shared.ID) (bool, error) {
+	return user == s.owner && tree == s.tree, nil
+}
+
+func (s *store) MayChange(ctx context.Context, user, tree shared.ID) (bool, error) {
+	return s.MayRead(ctx, user, tree)
+}
+
+type signedIn shared.ID
+
+func (u signedIn) CurrentUser(context.Context) (shared.ID, error) { return shared.ID(u), nil }
+
+func handlerFor(s *store, user shared.ID) http.Handler {
+	return httpserver.NewHandler(nil, nil, genealogyhttp.NewHandler(genealogy.NewService(s, s, s, s), signedIn(user)), nil)
+}
+
+func ask(handler http.Handler, method, target, body string) (int, string) {
+	answer := httptest.NewRecorder()
+	handler.ServeHTTP(answer, httptest.NewRequest(method, target, strings.NewReader(body)))
+	return answer.Code, answer.Body.String()
+}
+
+func (s *store) address() string { return "/api/trees/" + s.tree.String() + "/people" }
+
+func TestAddedPersonIsGiven(t *testing.T) {
+	tests := []struct {
+		name, body string
+		// want has the signs PERSON, NAME0, NAME1 and SEX in place of the IDs.
+		want string
+	}{
+		{"GEN-040: without anything", `{}`, `{"id":"PERSON","names":[]}`},
+		{"GEN-019: only the sex", `{"names":[],"sex":"other"}`,
+			`{"id":"PERSON","names":[],"sex":{"id":"SEX","status":"open","value":"other","version":1}}`},
+		{"GEN-015: the birth name is the main one",
+			`{"names":[
+				{"type":"married","forms":[{"language":"en","original":true,"surname":" Bondar "}]},
+				{"type":"birth","forms":[
+					{"language":"uk","original":true,"givenName":"Олена","patronymic":"Іванівна","surname":"Коваль","prefix":"пані","suffix":"молодша"},
+					{"language":"en","original":false,"givenName":"Olena","surname":"Koval","fullName":"Koval Olena"}]}]}`,
+			`{"id":"PERSON","mainNameId":"NAME1","names":[` +
+				`{"forms":[{"fullName":"Bondar","language":"en","original":true,"script":"Latn","surname":"Bondar"}],` +
+				`"id":"NAME0","status":"open","type":"married","version":1},` +
+				`{"forms":[{"fullName":"пані Олена Іванівна Коваль молодша","givenName":"Олена","language":"uk","original":true,` +
+				`"patronymic":"Іванівна","prefix":"пані","script":"Cyrl","suffix":"молодша","surname":"Коваль"},` +
+				`{"fullName":"Koval Olena","givenName":"Olena","language":"en","original":false,"script":"Latn","surname":"Koval"}],` +
+				`"id":"NAME1","status":"open","type":"birth","version":1}]}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newStore()
+			handler := handlerFor(s, s.owner)
+			status, created := ask(handler, http.MethodPost, s.address(), tt.body)
+			if status != http.StatusCreated || len(s.people) != 1 {
+				t.Fatalf("answer = %d %s", status, created)
+			}
+			person := s.people[0]
+			ids := []string{"PERSON", person.ID.String()}
+			for i, name := range person.Names {
+				ids = append(ids, "NAME"+string(rune('0'+i)), name.ID.String())
+			}
+			if person.Sex != nil {
+				ids = append(ids, "SEX", person.Sex.ID.String())
+			}
+			want := strings.NewReplacer(ids...).Replace(tt.want)
+			if !sameJSON(t, created, want) {
+				t.Errorf("created = %s, want %s", created, want)
+			}
+			if status, got := ask(handler, http.MethodGet, s.address()+"/"+person.ID.String(), ""); status != http.StatusOK || got != created {
+				t.Errorf("person = %d %s, want %s", status, got, created)
+			}
+		})
+	}
+}
+
+// sameJSON compares without the order of the fields.
+func sameJSON(t *testing.T, a, b string) bool {
+	t.Helper()
+	var texts [2]string
+	for i, text := range []string{a, b} {
+		var value any
+		if err := json.Unmarshal([]byte(text), &value); err != nil {
+			t.Fatalf("%s: %v", text, err)
+		}
+		sorted, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		texts[i] = string(sorted)
+	}
+	return texts[0] == texts[1]
+}
+
+// MAP-011
+func TestMAP011RefusedPersonHasACode(t *testing.T) {
+	const form = `{"language":"en","original":true,"fullName":"Olena"}`
+	tests := []struct {
+		body   string
+		status int
+		code   string
+	}{
+		{`{"sex":"unknown"}`, http.StatusUnprocessableEntity, "sex_malformed"},
+		{`{"names":[{"type":"wrong","forms":[` + form + `]}]}`, http.StatusUnprocessableEntity, "name_type_unknown"},
+		{`{"names":[{"type":"birth","forms":[]}]}`, http.StatusUnprocessableEntity, "name_without_form"},
+		{`{"names":[{"type":"birth"}]}`, http.StatusUnprocessableEntity, "name_without_form"},
+		{`{"names":[{"type":"birth","forms":[` + form + `,` + form + `]}]}`, http.StatusUnprocessableEntity, "name_not_one_original"},
+		{`{"names":[{"type":"birth","forms":[{"language":"en","original":true,"surname":" "}]}]}`, http.StatusUnprocessableEntity, "name_form_empty"},
+		{`{"names":[{"type":"birth","forms":[{"language":"e","original":true,"surname":"Koval"}]}]}`, http.StatusUnprocessableEntity, "language_malformed"},
+		{`{"names":`, http.StatusBadRequest, "bad_request"},
+		{``, http.StatusBadRequest, "bad_request"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.body, func(t *testing.T) {
+			s := newStore()
+			status, body := ask(handlerFor(s, s.owner), http.MethodPost, s.address(), tt.body)
+			if want := `{"code":"` + tt.code + `"}`; status != tt.status || body != want {
+				t.Errorf("answer = %d %s, want %d %s", status, body, tt.status, want)
+			}
+			if len(s.people) != 0 {
+				t.Error("a refused person was saved")
+			}
+		})
+	}
+}
+
+// MAP-003
+func TestMAP003HiddenAndMissingPeopleGiveTheSameAnswer(t *testing.T) {
+	s := newStore()
+	owner, stranger := handlerFor(s, s.owner), handlerFor(s, shared.NewID())
+	if status, body := ask(owner, http.MethodPost, s.address(), `{}`); status != http.StatusCreated {
+		t.Fatalf("answer = %d %s", status, body)
+	}
+	person := "/" + s.people[0].ID.String()
+	for _, tt := range []struct {
+		name           string
+		handler        http.Handler
+		method, target string
+	}{
+		{"missing person", owner, http.MethodGet, s.address() + "/" + shared.NewID().String()},
+		{"missing tree", owner, http.MethodGet, "/api/trees/" + shared.NewID().String() + "/people" + person},
+		{"tree of another user", stranger, http.MethodGet, s.address() + person},
+		{"adding to a missing tree", owner, http.MethodPost, "/api/trees/" + shared.NewID().String() + "/people"},
+		{"adding to a tree of another user", stranger, http.MethodPost, s.address()},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			// The sex is wrong, but a stranger must not get a code that only members get.
+			if status, body := ask(tt.handler, tt.method, tt.target, `{"sex":"wrong"}`); status != http.StatusNotFound || body != `{"code":"not_found"}` {
+				t.Errorf("answer = %d %s", status, body)
+			}
+		})
+	}
+	if len(s.people) != 1 {
+		t.Errorf("%d people, want 1", len(s.people))
+	}
+}

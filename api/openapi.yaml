@@ -130,6 +130,75 @@ paths:
                 $ref: "#/components/schemas/Error"
         default:
           $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people:
+    post:
+      operationId: addPerson
+      summary: Adds a person to a tree, with their names and sex.
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewPerson"
+      responses:
+        "201":
+          description: The new person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          description: The tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: >-
+            The code is name_type_unknown, name_without_form, name_not_one_original, name_form_empty, language_malformed
+            or sex_malformed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}:
+    get:
+      operationId: getPerson
+      summary: Gives one person with everything known about them.
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      responses:
+        "200":
+          description: The person.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Person"
+        "404":
+          description: The person or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   responses:
     Error:
@@ -220,6 +289,131 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Tree"
+    NameType:
+      type: string
+      enum: [birth, married, religious]
+    SexValue:
+      type: string
+      enum: [male, female, other]
+    ClaimStatus:
+      type: string
+      description: What the user decided about a claim. A new claim is open (GEN-001).
+      enum: [open]
+    NewPerson:
+      type: object
+      description: Everything can be left out (GEN-040).
+      properties:
+        names:
+          type: array
+          description: The order is kept. Without a birth name, the first name is the main one (GEN-015).
+          items:
+            $ref: "#/components/schemas/NewName"
+        sex:
+          $ref: "#/components/schemas/SexValue"
+    NewName:
+      type: object
+      required: [type, forms]
+      properties:
+        type:
+          $ref: "#/components/schemas/NameType"
+        forms:
+          type: array
+          description: At least one form. Exactly one is the original (ONT-040).
+          items:
+            $ref: "#/components/schemas/NewNameForm"
+    NewNameForm:
+      type: object
+      description: At least one part or the full name has a text. Spaces at both ends are removed.
+      required: [language, original]
+      properties:
+        language:
+          $ref: "#/components/schemas/Language"
+        original:
+          type: boolean
+        fullName:
+          type: string
+          description: Without it, the server makes it from the parts (GEN-040).
+        givenName:
+          type: string
+        patronymic:
+          type: string
+        surname:
+          type: string
+        prefix:
+          type: string
+        suffix:
+          type: string
+    Person:
+      type: object
+      required: [id, names]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        names:
+          type: array
+          description: In the order in which they were added.
+          items:
+            $ref: "#/components/schemas/Name"
+        mainNameId:
+          description: The ID of the main name (GEN-015). It is left out when the person has no name.
+          $ref: "#/components/schemas/ID"
+        sex:
+          description: It is left out when the sex is unknown (GEN-019).
+          $ref: "#/components/schemas/Sex"
+    Name:
+      type: object
+      required: [id, status, version, type, forms]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        status:
+          $ref: "#/components/schemas/ClaimStatus"
+        version:
+          $ref: "#/components/schemas/Version"
+        type:
+          $ref: "#/components/schemas/NameType"
+        forms:
+          type: array
+          description: In the order in which they were added.
+          items:
+            $ref: "#/components/schemas/NameForm"
+    NameForm:
+      type: object
+      description: A part without a text is left out.
+      required: [language, script, original, fullName]
+      properties:
+        language:
+          $ref: "#/components/schemas/Language"
+        script:
+          type: string
+          description: A code from ISO 15924, such as Cyrl.
+          examples: [Cyrl]
+        original:
+          type: boolean
+        fullName:
+          type: string
+        givenName:
+          type: string
+        patronymic:
+          type: string
+        surname:
+          type: string
+        prefix:
+          type: string
+        suffix:
+          type: string
+    Sex:
+      type: object
+      required: [id, status, version, value]
+      properties:
+        id:
+          $ref: "#/components/schemas/ID"
+        status:
+          $ref: "#/components/schemas/ClaimStatus"
+        version:
+          $ref: "#/components/schemas/Version"
+        value:
+          $ref: "#/components/schemas/SexValue"
     Error:
       type: object
       description: It never holds a text for users. The client chooses the text by the code (MAP-011).
@@ -236,5 +430,10 @@ components:
         - language_malformed
         - languages_equal
         - method_not_allowed
+        - name_form_empty
+        - name_not_one_original
+        - name_type_unknown
+        - name_without_form
         - not_found
+        - sex_malformed
         - tree_name_empty

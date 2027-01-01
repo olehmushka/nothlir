@@ -2,7 +2,7 @@
 id: T0028
 title: Show a person on the page
 epic: E002
-status: todo
+status: done
 depends: [T0021, T0023]
 spec: [ONT-040, GEN-019, MAP-010, MAP-011, MAP-012]
 decisions: [D0007, D0009]
@@ -25,12 +25,12 @@ A person has a page with their own address. It shows all names in all forms, and
 
 ## Acceptance criteria
 
-- [ ] ONT-040: the heading shows the Ukrainian and the English form together. When a language has no form, the original is shown, and never twice.
-- [ ] All names are shown with their types and all their forms.
-- [ ] GEN-019: a person without a sex or without a name has a text in the language of the user, such as "Name unknown".
-- [ ] MAP-012: in Hebrew, the page goes from right to left, and "Olena Koval" keeps its direction.
-- [ ] MAP-010, MAP-011: the page is in the browser tests for phone width and all three languages.
-- [ ] An unknown person or tree shows the "page not found" page.
+- [x] ONT-040: the heading shows the Ukrainian and the English form together. When a language has no form, the original is shown, and never twice.
+- [x] All names are shown with their types and all their forms.
+- [x] GEN-019: a person without a sex or without a name has a text in the language of the user, such as "Name unknown".
+- [x] MAP-012: in Hebrew, the page goes from right to left, and "Olena Koval" keeps its direction.
+- [x] MAP-010, MAP-011: the page is in the browser tests for phone width and all three languages.
+- [x] An unknown person or tree shows the "page not found" page.
 
 ## Verify
 

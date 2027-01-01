@@ -1,15 +1,17 @@
-import { expect, type Locator, test } from "@playwright/test";
+import { type APIRequestContext, expect, type Locator, test } from "@playwright/test";
 
 import { lowContrastTexts } from "./contrast";
 import { changeLanguage, english, expectWorkingPage, hebrew, languageButton, ukrainian } from "./languages";
+import { addPerson } from "./people";
 import { createTree } from "./trees";
 
 // Add every new page here, with a text that only it shows, so that MAP-010 and MAP-013 are checked for it too.
-// ":tree" stands for a tree that the test creates, with a name that is one very long word.
+// ":tree" and ":person" stand for a tree and a person that the test creates, with names that are one very long word.
 const pages = [
   { path: "/", text: "trees.heading" },
   { path: "/trees/new", text: "tree.mainLanguage" },
   { path: "/trees/:tree", text: "tree.settings" },
+  { path: "/trees/:tree/people/:person", text: "sex.heading" },
   { path: "/no/such/page", text: "notFound.heading" },
 ] as const;
 
@@ -75,11 +77,11 @@ for (const { path, text } of pages) {
     request,
   }) => {
     // The first page shows this tree too, in its list.
-    const { id } = await createTree(request, longName);
+    const address = await createPage(request, path);
     const backgrounds: string[] = [];
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      await page.goto(path.replace(":tree", id));
+      await page.goto(address);
       await expectWorkingPage(page, english, text);
       backgrounds.push(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
       expect(await page.evaluate(lowContrastTexts), `texts of the ${colorScheme} page`).toEqual([]);
@@ -97,8 +99,8 @@ test.describe("on a phone", () => {
 
   for (const { path, text } of pages) {
     test(`MAP-010: ${path} can't be moved sideways in any language`, async ({ page, request }) => {
-      const { id } = await createTree(request, longName);
-      await page.goto(path.replace(":tree", id));
+      const address = await createPage(request, path);
+      await page.goto(address);
 
       let current = english;
       for (const next of [english, ukrainian, hebrew]) {
@@ -115,6 +117,13 @@ test.describe("on a phone", () => {
     });
   }
 });
+
+/** Creates the tree and the person of the path, and returns the address of the page. */
+async function createPage(request: APIRequestContext, path: string) {
+  const tree = await createTree(request, longName);
+  const person = await addPerson(request, tree.id, { ukrainian: longName, english: longName });
+  return path.replace(":tree", tree.id).replace(":person", person.id);
+}
 
 /** The distance from the left edge of the screen. */
 async function leftEdge(element: Locator) {

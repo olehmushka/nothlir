@@ -111,7 +111,8 @@ function useKeepTree() {
   };
 }
 
-async function ask<T>(
+/** Sends a question and gives the answer, or throws a TreeError with the reason. */
+export async function ask<T>(
   signal: AbortSignal | undefined,
   send: (signal: AbortSignal) => Promise<{ data?: T; error?: unknown }>,
 ): Promise<T> {

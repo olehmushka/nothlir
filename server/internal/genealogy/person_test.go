@@ -149,6 +149,21 @@ func (p *ports) AddParentage(context.Context, shared.ID, genealogy.Parentage) er
 	return nil
 }
 
+func (p *ports) OtherBirthParents(context.Context, shared.ID, shared.ID) ([]genealogy.Parent, error) {
+	p.used = append(p.used, "other birth parents")
+	return nil, nil
+}
+
+func (p *ports) SaveParentage(context.Context, shared.ID, genealogy.Parentage) error {
+	p.used = append(p.used, "save parentage")
+	return nil
+}
+
+func (p *ports) DeleteParentage(context.Context, shared.ID, shared.ID) error {
+	p.used = append(p.used, "delete parentage")
+	return nil
+}
+
 func (p *ports) PrepareList(context.Context, shared.ID, genealogy.Language) error {
 	p.used = append(p.used, "prepare list")
 	return nil
@@ -219,6 +234,12 @@ func TestMAP003AccessIsCheckedFirst(t *testing.T) {
 			}
 			if _, err := service.AddParentage(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), genealogy.NewParentageValues{Kind: wrong}); !errors.Is(err, tt.wantAdd) {
 				t.Errorf("add a parentage = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.ChangeParentage(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), shared.NewID(), 1, wrong); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("change a parentage = %v, want %v", err, tt.wantAdd)
+			}
+			if _, err := service.DeleteParentage(t.Context(), shared.NewID(), shared.NewID(), shared.NewID(), shared.NewID(), 1); !errors.Is(err, tt.wantAdd) {
+				t.Errorf("delete a parentage = %v, want %v", err, tt.wantAdd)
 			}
 			if _, err := service.Get(t.Context(), shared.NewID(), shared.NewID(), shared.NewID()); !errors.Is(err, tt.wantGet) {
 				t.Errorf("get = %v, want %v", err, tt.wantGet)

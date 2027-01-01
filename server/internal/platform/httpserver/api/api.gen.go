@@ -172,6 +172,21 @@ func (e NameType) Valid() bool {
 	}
 }
 
+// Defines values for ParentageConflictCode.
+const (
+	ParentageChanged ParentageConflictCode = "parentage_changed"
+)
+
+// Valid indicates whether the value is a known member of the ParentageConflictCode enum.
+func (e ParentageConflictCode) Valid() bool {
+	switch e {
+	case ParentageChanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ParentageKind.
 const (
 	ParentageKindAdoptive ParentageKind = "adoptive"
@@ -455,6 +470,24 @@ type Parentage struct {
 	Version Version `json:"version"`
 }
 
+// ParentageChange defines model for ParentageChange.
+type ParentageChange struct {
+	// Kind Birth is what the records say. Genetic means that it was proved, for example by DNA (ONT-020).
+	Kind ParentageKind `json:"kind"`
+
+	// Version A number that grows with each change. A command to change something carries the version that the user saw.
+	Version Version `json:"version"`
+}
+
+// ParentageConflict defines model for ParentageConflict.
+type ParentageConflict struct {
+	Code      ParentageConflictCode `json:"code"`
+	Parentage Parentage             `json:"parentage"`
+}
+
+// ParentageConflictCode defines model for ParentageConflict.Code.
+type ParentageConflictCode string
+
 // ParentageKind Birth is what the records say. Genetic means that it was proved, for example by DNA (ONT-020).
 type ParentageKind string
 
@@ -605,6 +638,12 @@ type DeleteNameParams struct {
 	Version Version `form:"version" json:"version"`
 }
 
+// DeleteParentageParams defines parameters for DeleteParentage.
+type DeleteParentageParams struct {
+	// Version The version of the link that the user saw.
+	Version Version `form:"version" json:"version"`
+}
+
 // CreateTreeJSONRequestBody defines body for CreateTree for application/json ContentType.
 type CreateTreeJSONRequestBody = NewTree
 
@@ -625,6 +664,9 @@ type ChangeNameJSONRequestBody = NameChange
 
 // AddParentageJSONRequestBody defines body for AddParentage for application/json ContentType.
 type AddParentageJSONRequestBody = NewParentage
+
+// ChangeParentageJSONRequestBody defines body for ChangeParentage for application/json ContentType.
+type ChangeParentageJSONRequestBody = ParentageChange
 
 // ChangeSexJSONRequestBody defines body for ChangeSex for application/json ContentType.
 type ChangeSexJSONRequestBody = SexChange
@@ -670,6 +712,12 @@ type ServerInterface interface {
 	// AddParentage Links a person to one of their parents, who is already in the tree (ONT-020).
 	// (POST /api/trees/{treeId}/people/{personId}/parentages)
 	AddParentage(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
+	// DeleteParentage Deletes a link to a parent. Both people stay (ONT-020).
+	// (DELETE /api/trees/{treeId}/people/{personId}/parentages/{parentageId})
+	DeleteParentage(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, parentageId ID, params DeleteParentageParams)
+	// ChangeParentage Changes the kind of a link to a parent (ONT-020).
+	// (PUT /api/trees/{treeId}/people/{personId}/parentages/{parentageId})
+	ChangeParentage(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, parentageId ID)
 	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
 	// (PUT /api/trees/{treeId}/people/{personId}/sex)
 	ChangeSex(w http.ResponseWriter, r *http.Request, treeId ID, personId ID)
@@ -1103,6 +1151,110 @@ func (siw *ServerInterfaceWrapper) AddParentage(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteParentage operation middleware
+func (siw *ServerInterfaceWrapper) DeleteParentage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "parentageId" -------------
+	var parentageId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "parentageId", r.PathValue("parentageId"), &parentageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parentageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteParentageParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteParentage(w, r, treeId, personId, parentageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeParentage operation middleware
+func (siw *ServerInterfaceWrapper) ChangeParentage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "treeId" -------------
+	var treeId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "treeId", r.PathValue("treeId"), &treeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "treeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "personId" -------------
+	var personId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "personId", r.PathValue("personId"), &personId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "personId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "parentageId" -------------
+	var parentageId ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "parentageId", r.PathValue("parentageId"), &parentageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parentageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeParentage(w, r, treeId, personId, parentageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ChangeSex operation middleware
 func (siw *ServerInterfaceWrapper) ChangeSex(w http.ResponseWriter, r *http.Request) {
 
@@ -1272,6 +1424,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/main-name", wrapper.ChooseMainName)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/sex", wrapper.ChangeSex)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages", wrapper.AddParentage)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.DeleteParentage)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/trees/{treeId}/people/{personId}/parentages/{parentageId}", wrapper.ChangeParentage)
 
 	return m
 }
@@ -2107,6 +2261,154 @@ func (response AddParentagedefaultJSONResponse) VisitAddParentageResponse(w http
 	return err
 }
 
+type DeleteParentageRequestObject struct {
+	TreeId      ID `json:"treeId"`
+	PersonId    ID `json:"personId"`
+	ParentageId ID `json:"parentageId"`
+	Params      DeleteParentageParams
+}
+
+type DeleteParentageResponseObject interface {
+	VisitDeleteParentageResponse(w http.ResponseWriter) error
+}
+
+type DeleteParentage204Response struct {
+}
+
+func (response DeleteParentage204Response) VisitDeleteParentageResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteParentage404JSONResponse Error
+
+func (response DeleteParentage404JSONResponse) VisitDeleteParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteParentage409JSONResponse ParentageConflict
+
+func (response DeleteParentage409JSONResponse) VisitDeleteParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteParentagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteParentagedefaultJSONResponse) VisitDeleteParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeParentageRequestObject struct {
+	TreeId      ID `json:"treeId"`
+	PersonId    ID `json:"personId"`
+	ParentageId ID `json:"parentageId"`
+	Body        *ChangeParentageJSONRequestBody
+}
+
+type ChangeParentageResponseObject interface {
+	VisitChangeParentageResponse(w http.ResponseWriter) error
+}
+
+type ChangeParentage200JSONResponse Parentage
+
+func (response ChangeParentage200JSONResponse) VisitChangeParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeParentage404JSONResponse Error
+
+func (response ChangeParentage404JSONResponse) VisitChangeParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeParentage409JSONResponse ParentageConflict
+
+func (response ChangeParentage409JSONResponse) VisitChangeParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeParentage422JSONResponse Error
+
+func (response ChangeParentage422JSONResponse) VisitChangeParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeParentagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChangeParentagedefaultJSONResponse) VisitChangeParentageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ChangeSexRequestObject struct {
 	TreeId   ID `json:"treeId"`
 	PersonId ID `json:"personId"`
@@ -2231,6 +2533,12 @@ type StrictServerInterface interface {
 	// AddParentage Links a person to one of their parents, who is already in the tree (ONT-020).
 	// (POST /api/trees/{treeId}/people/{personId}/parentages)
 	AddParentage(ctx context.Context, request AddParentageRequestObject) (AddParentageResponseObject, error)
+	// DeleteParentage Deletes a link to a parent. Both people stay (ONT-020).
+	// (DELETE /api/trees/{treeId}/people/{personId}/parentages/{parentageId})
+	DeleteParentage(ctx context.Context, request DeleteParentageRequestObject) (DeleteParentageResponseObject, error)
+	// ChangeParentage Changes the kind of a link to a parent (ONT-020).
+	// (PUT /api/trees/{treeId}/people/{personId}/parentages/{parentageId})
+	ChangeParentage(ctx context.Context, request ChangeParentageRequestObject) (ChangeParentageResponseObject, error)
 	// ChangeSex Sets, changes or clears the sex of a person (GEN-019).
 	// (PUT /api/trees/{treeId}/people/{personId}/sex)
 	ChangeSex(ctx context.Context, request ChangeSexRequestObject) (ChangeSexResponseObject, error)
@@ -2662,6 +2970,70 @@ func (sh *strictHandler) AddParentage(w http.ResponseWriter, r *http.Request, tr
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddParentageResponseObject); ok {
 		if err := validResponse.VisitAddParentageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteParentage operation middleware
+func (sh *strictHandler) DeleteParentage(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, parentageId ID, params DeleteParentageParams) {
+	var request DeleteParentageRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+	request.ParentageId = parentageId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteParentage(ctx, request.(DeleteParentageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteParentage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteParentageResponseObject); ok {
+		if err := validResponse.VisitDeleteParentageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeParentage operation middleware
+func (sh *strictHandler) ChangeParentage(w http.ResponseWriter, r *http.Request, treeId ID, personId ID, parentageId ID) {
+	var request ChangeParentageRequestObject
+
+	request.TreeId = treeId
+	request.PersonId = personId
+	request.ParentageId = parentageId
+
+	var body ChangeParentageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeParentage(ctx, request.(ChangeParentageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeParentage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeParentageResponseObject); ok {
+		if err := validResponse.VisitChangeParentageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

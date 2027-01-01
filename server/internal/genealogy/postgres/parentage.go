@@ -36,15 +36,27 @@ func (s *Store) LockLinks(ctx context.Context, tree shared.ID) error {
 
 // Parents returns all links of the child to their parents, in no special order.
 func (s *Store) Parents(ctx context.Context, tree, child shared.ID) ([]genealogy.Parent, error) {
-	rows, _ := s.database.Connection(ctx).Query(ctx,
-		`SELECT parentages.id, parentages.status, parentages.version, parentages.kind, parentages.parent,
-			sexes.id, sexes.status, sexes.version, sexes.value
-		FROM nothlir.parentages LEFT JOIN nothlir.sexes ON sexes.tree = parentages.tree AND sexes.person = parentages.parent
-		WHERE parentages.tree = $1 AND parentages.child = $2`, tree, child)
+	return s.parents(ctx, selectParents+" WHERE parentages.tree = $1 AND parentages.child = $2", tree, child)
+}
+
+// OtherBirthParents returns the birth links from the birth children of the parent to their other parents.
+func (s *Store) OtherBirthParents(ctx context.Context, tree, parent shared.ID) ([]genealogy.Parent, error) {
+	return s.parents(ctx, selectParents+` JOIN nothlir.parentages AS own ON own.tree = parentages.tree AND own.child = parentages.child
+		WHERE own.tree = $1 AND own.parent = $2 AND own.kind = $3 AND parentages.kind = $3 AND parentages.parent <> $2`,
+		tree, parent, genealogy.BirthParent)
+}
+
+const selectParents = `SELECT parentages.id, parentages.status, parentages.version, parentages.kind, parentages.child, parentages.parent,
+		sexes.id, sexes.status, sexes.version, sexes.value
+	FROM nothlir.parentages LEFT JOIN nothlir.sexes ON sexes.tree = parentages.tree AND sexes.person = parentages.parent`
+
+// parents runs a query that starts with selectParents.
+func (s *Store) parents(ctx context.Context, query string, arguments ...any) ([]genealogy.Parent, error) {
+	rows, _ := s.database.Connection(ctx).Query(ctx, query, arguments...)
 	parents, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (genealogy.Parent, error) {
-		parent := genealogy.Parent{Parentage: genealogy.Parentage{Child: child}}
+		var parent genealogy.Parent
 		var sex sexColumns
-		err := row.Scan(&parent.ID, &parent.Status, &parent.Version, &parent.Kind, &parent.Parent,
+		err := row.Scan(&parent.ID, &parent.Status, &parent.Version, &parent.Kind, &parent.Child, &parent.Parent,
 			&sex.id, &sex.status, &sex.version, &sex.value)
 		parent.Sex = sex.claim()
 		return parent, err
@@ -72,6 +84,26 @@ func (s *Store) AddParentage(ctx context.Context, tree shared.ID, parentage gene
 		tree, parentage.ID, parentage.Child, parentage.Parent, parentage.Status, parentage.Version, parentage.Kind)
 	if err != nil {
 		return fmt.Errorf("cannot save the parentage: %w", err)
+	}
+	return nil
+}
+
+// SaveParentage saves the kind, the status and the version of a link that exists.
+func (s *Store) SaveParentage(ctx context.Context, tree shared.ID, parentage genealogy.Parentage) error {
+	_, err := s.database.Connection(ctx).Exec(ctx,
+		"UPDATE nothlir.parentages SET status = $3, version = $4, kind = $5 WHERE tree = $1 AND id = $2",
+		tree, parentage.ID, parentage.Status, parentage.Version, parentage.Kind)
+	if err != nil {
+		return fmt.Errorf("cannot save the parentage: %w", err)
+	}
+	return nil
+}
+
+// DeleteParentage removes a link, and no person.
+func (s *Store) DeleteParentage(ctx context.Context, tree, parentage shared.ID) error {
+	_, err := s.database.Connection(ctx).Exec(ctx, "DELETE FROM nothlir.parentages WHERE tree = $1 AND id = $2", tree, parentage)
+	if err != nil {
+		return fmt.Errorf("cannot delete the parentage: %w", err)
 	}
 	return nil
 }

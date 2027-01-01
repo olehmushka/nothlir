@@ -163,6 +163,9 @@ func (h *Handler) ChangeSex(ctx context.Context, request api.ChangeSexRequestObj
 	if code, refused := refusal(err); refused {
 		return api.ChangeSex422JSONResponse{Code: code}, nil
 	}
+	if code, refused := parentageRefusal(err); refused {
+		return api.ChangeSex422JSONResponse{Code: code}, nil
+	}
 	switch {
 	case errors.Is(err, genealogy.ErrNotFound):
 		return api.ChangeSex404JSONResponse{Code: api.NotFound}, nil
@@ -194,7 +197,49 @@ func (h *Handler) AddParentage(ctx context.Context, request api.AddParentageRequ
 	return api.AddParentage201JSONResponse(parentageMessage(parentage)), nil
 }
 
-// parentageRefusal gives the code for a link that breaks a rule.
+// ChangeParentage changes the kind of a link, or answers with the code of the refusal. The answer to an old version holds
+// the current link.
+func (h *Handler) ChangeParentage(ctx context.Context, request api.ChangeParentageRequestObject) (api.ChangeParentageResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	parentage, err := h.service.ChangeParentage(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId),
+		shared.ID(request.ParentageId), request.Body.Version, string(request.Body.Kind))
+	if code, refused := parentageRefusal(err); refused {
+		return api.ChangeParentage422JSONResponse{Code: code}, nil
+	}
+	switch {
+	case errors.Is(err, genealogy.ErrNotFound):
+		return api.ChangeParentage404JSONResponse{Code: api.NotFound}, nil
+	case errors.Is(err, genealogy.ErrChanged):
+		return api.ChangeParentage409JSONResponse{Code: api.ParentageChanged, Parentage: parentageMessage(parentage)}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.ChangeParentage200JSONResponse(parentageMessage(parentage)), nil
+}
+
+// DeleteParentage deletes a link between two people. The answer to an old version holds the current link.
+func (h *Handler) DeleteParentage(ctx context.Context, request api.DeleteParentageRequestObject) (api.DeleteParentageResponseObject, error) {
+	user, err := h.users.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	parentage, err := h.service.DeleteParentage(ctx, user, shared.ID(request.TreeId), shared.ID(request.PersonId),
+		shared.ID(request.ParentageId), request.Params.Version)
+	switch {
+	case errors.Is(err, genealogy.ErrNotFound):
+		return api.DeleteParentage404JSONResponse{Code: api.NotFound}, nil
+	case errors.Is(err, genealogy.ErrChanged):
+		return api.DeleteParentage409JSONResponse{Code: api.ParentageChanged, Parentage: parentageMessage(parentage)}, nil
+	case err != nil:
+		return nil, err
+	}
+	return api.DeleteParentage204Response{}, nil
+}
+
+// parentageRefusal gives the code for a link, or for a sex of a parent, that breaks a rule.
 func parentageRefusal(err error) (code api.ErrorCode, refused bool) {
 	switch {
 	case errors.Is(err, genealogy.ErrParentageKindUnknown):

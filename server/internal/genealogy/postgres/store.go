@@ -257,6 +257,13 @@ type (
 		Version int64  `json:"version"`
 		Value   string `json:"value"`
 	}
+	parentageBefore struct {
+		Child   string `json:"child"`
+		Parent  string `json:"parent"`
+		Status  string `json:"status"`
+		Version int64  `json:"version"`
+		Kind    string `json:"kind"`
+	}
 )
 
 func nameRecord(person shared.ID, name genealogy.Name) nameBefore {
@@ -296,7 +303,7 @@ func choiceRecord(person genealogy.Person) choiceBefore {
 // Record saves the change in the table that all contexts share.
 func (s *Store) Record(ctx context.Context, change genealogy.Change) error {
 	row := platform.Change{Tree: change.Tree, User: change.User, Command: change.Command, Subject: change.Subject}
-	name, sex, person := change.NameBefore, change.SexBefore, change.PersonBefore
+	name, sex, person, parentage := change.NameBefore, change.SexBefore, change.PersonBefore, change.ParentageBefore
 	switch {
 	case name != nil && person != nil:
 		row.Before = deletedNameRecord(*person, *name)
@@ -306,6 +313,11 @@ func (s *Store) Record(ctx context.Context, change genealogy.Change) error {
 		row.Before = choiceRecord(*person)
 	case sex != nil:
 		row.Before = sexBefore{Person: change.Person.String(), Status: string(sex.Status), Version: sex.Version, Value: string(sex.Value)}
+	case parentage != nil:
+		row.Before = parentageBefore{
+			Child: parentage.Child.String(), Parent: parentage.Parent.String(), Status: string(parentage.Status),
+			Version: parentage.Version, Kind: string(parentage.Kind),
+		}
 	}
 	return s.database.Record(ctx, row)
 }

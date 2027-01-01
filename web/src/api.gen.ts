@@ -178,6 +178,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trees/{treeId}/people/{personId}/parentages/{parentageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes the kind of a link to a parent (ONT-020). */
+        put: operations["changeParentage"];
+        post?: never;
+        /** Deletes a link to a parent. Both people stay (ONT-020). */
+        delete: operations["deleteParentage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -333,6 +351,15 @@ export interface components {
             kind: components["schemas"]["ParentageKind"];
             childId: components["schemas"]["ID"];
             parentId: components["schemas"]["ID"];
+        };
+        ParentageChange: {
+            version: components["schemas"]["Version"];
+            kind: components["schemas"]["ParentageKind"];
+        };
+        ParentageConflict: {
+            /** @enum {string} */
+            code: "parentage_changed";
+            parentage: components["schemas"]["Parentage"];
         };
         /** @description It holds the whole name, and not only the changed values. A form that is not here is removed. */
         NameChange: {
@@ -931,7 +958,7 @@ export interface operations {
                     "application/json": components["schemas"]["SexConflict"];
                 };
             };
-            /** @description The code is sex_malformed. */
+            /** @description The code is sex_malformed, or second_birth_mother or second_birth_father when a child of this person would have two of them (ONT-021). */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -985,6 +1012,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeParentage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                /** @description The child. */
+                personId: components["schemas"]["ID"];
+                parentageId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ParentageChange"];
+            };
+        };
+        responses: {
+            /** @description The changed link with its new version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Parentage"];
+                };
+            };
+            /** @description The link, the child or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The version is not the current one, so nothing was saved (MAP-009). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParentageConflict"];
+                };
+            };
+            /** @description The code is one of those for a new link, without own_parent. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteParentage: {
+        parameters: {
+            query: {
+                /** @description The version of the link that the user saw. */
+                version: components["schemas"]["Version"];
+            };
+            header?: never;
+            path: {
+                treeId: components["schemas"]["ID"];
+                /** @description The child. */
+                personId: components["schemas"]["ID"];
+                parentageId: components["schemas"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link, the child or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The version is not the current one, so nothing was deleted (MAP-009). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParentageConflict"];
                 };
             };
             default: components["responses"]["Error"];

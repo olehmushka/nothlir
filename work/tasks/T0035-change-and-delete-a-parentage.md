@@ -2,7 +2,7 @@
 id: T0035
 title: Change and delete the link to a parent
 epic: E003
-status: todo
+status: done
 depends: [T0034]
 spec: [ONT-020, ONT-021, ONT-022, MAP-006, MAP-009]
 decisions: [D0009, D0010]
@@ -24,11 +24,11 @@ The server changes the kind of a parentage, and deletes a parentage without touc
 
 ## Acceptance criteria
 
-- [ ] ONT-020: an adoptive link becomes a foster link, and a deleted link is gone, while both people stay.
-- [ ] ONT-021, ONT-022: a change from adoptive to birth is refused when it gives a third birth parent or a circle.
-- [ ] ONT-021: a change of sex that gives a child two birth mothers is refused with its own code. Without such a child, the same change is saved.
-- [ ] MAP-009: a change or a delete with an old version is refused, and the answer has the current value.
-- [ ] MAP-006: every change has one record with the value before.
+- [x] ONT-020: an adoptive link becomes a foster link, and a deleted link is gone, while both people stay.
+- [x] ONT-021, ONT-022: a change from adoptive to birth is refused when it gives a third birth parent or a circle.
+- [x] ONT-021: a change of sex that gives a child two birth mothers is refused with its own code. Without such a child, the same change is saved.
+- [x] MAP-009: a change or a delete with an old version is refused, and the answer has the current value.
+- [x] MAP-006: every change has one record with the value before.
 
 ## Verify
 

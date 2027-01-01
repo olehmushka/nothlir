@@ -469,7 +469,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/SexConflict"
         "422":
-          description: The code is sex_malformed.
+          description: >-
+            The code is sex_malformed, or second_birth_mother or second_birth_father when a child of this person would have two of
+            them (ONT-021).
           content:
             application/json:
               schema:
@@ -521,6 +523,105 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/trees/{treeId}/people/{personId}/parentages/{parentageId}:
+    put:
+      operationId: changeParentage
+      summary: Changes the kind of a link to a parent (ONT-020).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          description: The child.
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: parentageId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParentageChange"
+      responses:
+        "200":
+          description: The changed link with its new version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Parentage"
+        "404":
+          description: >-
+            The link, the child or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The version is not the current one, so nothing was saved (MAP-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParentageConflict"
+        "422":
+          description: The code is one of those for a new link, without own_parent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteParentage
+      summary: Deletes a link to a parent. Both people stay (ONT-020).
+      parameters:
+        - name: treeId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: personId
+          in: path
+          description: The child.
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: parentageId
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ID"
+        - name: version
+          in: query
+          description: The version of the link that the user saw.
+          required: true
+          schema:
+            $ref: "#/components/schemas/Version"
+      responses:
+        "204":
+          description: The link is deleted.
+        "404":
+          description: >-
+            The link, the child or the tree does not exist, or the user is not a member. The answer does not say which (MAP-003).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The version is not the current one, so nothing was deleted (MAP-009).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParentageConflict"
         default:
           $ref: "#/components/responses/Error"
 components:
@@ -797,6 +898,23 @@ components:
           $ref: "#/components/schemas/ID"
         parentId:
           $ref: "#/components/schemas/ID"
+    ParentageChange:
+      type: object
+      required: [version, kind]
+      properties:
+        version:
+          $ref: "#/components/schemas/Version"
+        kind:
+          $ref: "#/components/schemas/ParentageKind"
+    ParentageConflict:
+      type: object
+      required: [code, parentage]
+      properties:
+        code:
+          type: string
+          enum: [parentage_changed]
+        parentage:
+          $ref: "#/components/schemas/Parentage"
     NameChange:
       type: object
       description: It holds the whole name, and not only the changed values. A form that is not here is removed.

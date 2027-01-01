@@ -37,8 +37,14 @@ type Store interface {
 	Parents(ctx context.Context, tree, child shared.ID) ([]Parent, error)
 	// IsAncestor says if links of AncestorKinds lead up from the person to the ancestor.
 	IsAncestor(ctx context.Context, tree, ancestor, person shared.ID) (bool, error)
+	// OtherBirthParents returns the birth links from the birth children of the parent to their other parents.
+	OtherBirthParents(ctx context.Context, tree, parent shared.ID) ([]Parent, error)
 	// AddParentage saves a new link between two people of this tree.
 	AddParentage(ctx context.Context, tree shared.ID, parentage Parentage) error
+	// SaveParentage saves the kind, the status and the version of a link that exists.
+	SaveParentage(ctx context.Context, tree shared.ID, parentage Parentage) error
+	// DeleteParentage removes a link, and no person.
+	DeleteParentage(ctx context.Context, tree, parentage shared.ID) error
 	// PrepareList makes the list of the tree again if it was made for another main language, or never.
 	PrepareList(ctx context.Context, tree shared.ID, language Language) error
 	// SaveInList puts a new or changed person in their place, in the language that the list was made for.
@@ -50,15 +56,17 @@ type Store interface {
 
 // The names of the commands are in the records of users, so they must never change.
 const (
-	commandAdd            = "add_person"
-	commandAddName        = "add_name"
-	commandChangeName     = "change_name"
-	commandDeleteName     = "delete_name"
-	commandChooseMainName = "choose_main_name"
-	commandSetSex         = "set_sex"
-	commandChangeSex      = "change_sex"
-	commandClearSex       = "clear_sex"
-	commandAddParentage   = "add_parentage"
+	commandAdd             = "add_person"
+	commandAddName         = "add_name"
+	commandChangeName      = "change_name"
+	commandDeleteName      = "delete_name"
+	commandChooseMainName  = "choose_main_name"
+	commandSetSex          = "set_sex"
+	commandChangeSex       = "change_sex"
+	commandClearSex        = "clear_sex"
+	commandAddParentage    = "add_parentage"
+	commandChangeParentage = "change_parentage"
+	commandDeleteParentage = "delete_parentage"
 )
 
 // Change says who changed something in a tree, with which command, and what it was before (MAP-006).
@@ -68,13 +76,14 @@ type Change struct {
 	Command string
 	// Subject is the thing that changed: a person or a claim.
 	Subject shared.ID
-	// Person is the person whose claim changed, or the new person.
+	// Person is the person whose claim changed, or the new person. The claim of a parentage belongs to the child.
 	Person shared.ID
 	// These are nil when the command created the subject. Only a deleted name has both the name and the person, because
 	// the person says which place the name had, and if it was the chosen one.
-	NameBefore   *Name
-	SexBefore    *Sex
-	PersonBefore *Person
+	NameBefore      *Name
+	SexBefore       *Sex
+	PersonBefore    *Person
+	ParentageBefore *Parentage
 }
 
 // Changes keeps the records of all changes. It adds the time.
@@ -214,9 +223,11 @@ func (s *Service) ChooseMainName(ctx context.Context, user, tree, id shared.ID, 
 }
 
 // ChangeSex sets or changes the sex, or clears it when there is no value. Seen is nil when the user saw no sex. An older
-// value and an equal value give the same results as in ChangeName.
+// value and an equal value give the same results as in ChangeName. A sex that would give a child two birth mothers or two
+// birth fathers is refused (ONT-021).
 func (s *Service) ChangeSex(ctx context.Context, user, tree, id shared.ID, seen *SeenSex, value *string) (Person, error) {
-	return s.change(ctx, user, tree, id, func(ctx context.Context, person *Person) (*Change, error) {
+	// A new link at the same time could break the rule together with this change, so both use the same lock.
+	return s.changeAfter(ctx, user, tree, id, s.store.LockLinks, func(ctx context.Context, person *Person) (*Change, error) {
 		before := person.Sex
 		if !before.is(seen) {
 			return nil, ErrChanged
@@ -226,6 +237,9 @@ func (s *Service) ChangeSex(ctx context.Context, user, tree, id shared.ID, seen 
 			return nil, err
 		}
 		person.Sex = sex
+		if err := s.checkSex(ctx, *person); err != nil {
+			return nil, err
+		}
 		change := Change{Command: commandChangeSex, SexBefore: before}
 		switch {
 		case before == nil:
@@ -242,12 +256,22 @@ func (s *Service) ChangeSex(ctx context.Context, user, tree, id shared.ID, seen 
 // change runs the work on a locked person, and records the change that it returns. Without a change, nothing is recorded.
 // The work must not touch the person when it returns ErrChanged, because the caller then gets the current person.
 func (s *Service) change(ctx context.Context, user, tree, id shared.ID, work func(ctx context.Context, person *Person) (*Change, error)) (Person, error) {
+	noLock := func(context.Context, shared.ID) error { return nil }
+	return s.changeAfter(ctx, user, tree, id, noLock, work)
+}
+
+// changeAfter is like change, but takes a lock of the tree before the lock of the person.
+func (s *Service) changeAfter(ctx context.Context, user, tree, id shared.ID, lock func(ctx context.Context, tree shared.ID) error,
+	work func(ctx context.Context, person *Person) (*Change, error)) (Person, error) {
 	if err := found(s.access.MayChange(ctx, user, tree)); err != nil {
 		return Person{}, err
 	}
 	var person Person
 	err := s.transactions.InTransaction(ctx, func(ctx context.Context) error {
-		var err error
+		err := lock(ctx, tree)
+		if err != nil {
+			return err
+		}
 		if person, err = s.store.PersonForChange(ctx, tree, id); err != nil {
 			return err
 		}

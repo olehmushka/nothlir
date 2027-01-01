@@ -1,25 +1,17 @@
-import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { lowContrastTexts } from "./contrast";
 import { family } from "./family";
 import { changeLanguage, english, expectWorkingPage, hebrew, type Language, ukrainian } from "./languages";
 import { addPerson, addPersonWithParts, personHeading, personPanel, relativesIn } from "./people";
+import { button, card, choice, chooseInTree, nameOf, type Person, type Text, typeName, viewAround } from "./relatives";
 import { createTree, newName } from "./trees";
 
-type Person = (typeof family)[keyof typeof family];
-type Text = keyof typeof english.texts;
-
-const nameOf = ({ ukrainian, english }: Person) => `${ukrainian} ${english}`;
-const card = (page: Page, person: Person) => page.locator(".person-card", { hasText: person.english });
 /** The full name in one of the two languages of the tree. The form has them in this order. */
 const fullName = (page: Page, { texts }: Language, language: "uk" | "en") =>
   personPanel(page)
     .getByRole("textbox", { name: texts["name.fullName"], exact: true })
     .nth(language === "uk" ? 0 : 1);
-const button = (page: Page, { texts }: Language, text: Text) =>
-  page.getByRole("button", { name: texts[text], exact: true });
-/** A choice in the form. Its circle is hidden from the pointer, so a user presses the text. */
-const choice = (page: Page, name: string) => personPanel(page).getByText(name, { exact: true });
 
 async function placeOf(page: Page, person: Person) {
   const box = await card(page, person).boundingBox();
@@ -31,33 +23,6 @@ async function placeOf(page: Page, person: Person) {
 
 /** The ID of the chosen person is in the address. */
 const chosenId = (page: Page) => new URL(page.url()).searchParams.get("person") ?? "";
-
-async function viewAround(request: APIRequestContext, tree: string, person: string) {
-  const answer = await request.get(`/api/trees/${tree}/people/${person}/tree-view`);
-  expect(answer.status()).toBe(200);
-  return (await answer.json()) as { people: object[]; parentages: object[]; unions: object[] };
-}
-
-/** Types a given name and a surname in both languages. The list of people is filtered by these two (GEN-051). */
-async function typeName(page: Page, { ukrainian, english: inEnglish }: Person) {
-  const { texts } = english;
-  for (const [index, name] of [ukrainian, inEnglish].entries()) {
-    const [givenName = "", surname = ""] = name.split(" ");
-    await page.getByRole("textbox", { name: texts["name.givenName"], exact: true }).nth(index).fill(givenName);
-    await page.getByRole("textbox", { name: texts["name.surnameAtBirth"], exact: true }).nth(index).fill(surname);
-  }
-}
-
-/** Finds someone who is in the tree by the start of a name, and chooses them in the form. */
-async function chooseInTree(page: Page, language: Language, nameStart: string, person: Person) {
-  const { texts } = language;
-  await choice(page, texts["relative.inTree"]).click();
-  await personPanel(page).getByRole("searchbox", { name: texts["people.find"] }).fill(nameStart);
-  const rows = personPanel(page).getByRole("option");
-  await expect(rows).toHaveText([nameOf(person)]);
-  await rows.click();
-  await expect(button(page, language, "relative.chooseOther")).toBeFocused();
-}
 
 test("KIN-028, GEN-010, GEN-051, GEN-024, ONT-027: the whole family is entered through the tree only", async ({
   page,

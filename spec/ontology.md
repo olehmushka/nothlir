@@ -120,7 +120,8 @@ A person may have two birth parents and two genetic parents. One more of the sam
 or two birth fathers, are a conflict too. All of them are kept until the user decides, and the conflict is clearly marked on
 the card of the person and on their page.
 
-Until the application can resolve conflicts (M02), it refuses such a parent and gives the reason.
+Until the application can resolve conflicts (M02), it refuses such a parent and gives the reason. It also refuses a change of sex that would
+give a child two birth mothers or two birth fathers.
 
 - Given Ann with the birth mother Alice, when Olena is added as another birth mother, then both are kept and Ann is marked as having a conflict.
 - Given Ann with the birth mother Alice, when Olena is added as an adoptive mother, then there is no conflict.

@@ -123,3 +123,11 @@ covers the lower part of the screen. From the panel the user can show the tree a
 
 The chosen person has buttons in the tree to add a parent, a partner or a child. The form opens in the panel with this link already chosen, and the
 new person appears in the tree after saving.
+
+### KIN-029: A birth parent is always above the child
+
+People of one generation are in one row, and the rows are numbered as generations. A birth or genetic parent is always in a higher row than the
+child. Partners are in one row when this is possible. Other kinds of parentage do not decide the row.
+
+- Given Alice with the sons Bob and Chen, and Chen's daughter Nina, when Bob and Nina are a couple, then they are in one row, with Chen in the
+  row above and Alice above Chen.
